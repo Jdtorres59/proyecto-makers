@@ -32,6 +32,8 @@ export type Datos = {
   cerrarDecision(usuarioId: string, id: string, cierre: CierreDeDecision): Promise<Decision | null>;
   /** Borra todo lo que Luca sabe de la persona: perfil, deudas, documentos y archivos, lecturas, progreso, decisiones, ejecuciones de IA y eventos. */
   borrarTodo(usuarioId: string): Promise<void>;
+  /** Borra el usuario de Supabase Auth; arrastra lo que quedaba (autorizaciones). Va después de borrarTodo, que limpia los archivos. */
+  borrarUsuario(usuarioId: string): Promise<void>;
 };
 
 /** Todo lo que la API necesita de afuera. En producción lo arma index.ts; en pruebas son dobles. */
@@ -239,6 +241,13 @@ ${JSON.stringify({
       // ---------- Borrar todo ----------
       .delete("/yo", async (c) => {
         await d.datos.borrarTodo(c.get("usuarioId"));
+        return c.body(null, 204);
+      })
+      // Borrar la cuenta: lo mismo y además el usuario (lo pide Apple). Ruta aparte para que no se dispare por error.
+      .delete("/cuenta", async (c) => {
+        const usuarioId = c.get("usuarioId");
+        await d.datos.borrarTodo(usuarioId);
+        await d.datos.borrarUsuario(usuarioId);
         return c.body(null, 204);
       })
   );

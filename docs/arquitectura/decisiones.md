@@ -2,6 +2,10 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-11-20 · Borrar la cuenta
+
+**Borrar la cuenta es una ruta aparte, `DELETE /cuenta`, no un parámetro de `DELETE /yo`.** Hace lo mismo que `DELETE /yo` (archivos y filas) y después borra el usuario de Supabase Auth con la llave secreta, lo que arrastra las autorizaciones (`consents`). Ruta aparte porque es irreversible y se distingue a simple vista en el código y en los registros: un parámetro olvidado o mal puesto no debe borrar una cuenta. Lo pide Apple para publicar en la App Store. `DELETE /yo` sigue igual: borra lo que Luca sabe y conserva la cuenta.
+
 ## 2026-11-16 · Primer despliegue
 
 **Todo se despliega en el espacio personal de Vercel `juan-david-torres-casas-projects` (plan Hobby).** Lo decidió Juan David. Nunca en los equipos `topwdown` ni `nicolas-abril`. Proyectos: `luca-api` y `luca-demo`.

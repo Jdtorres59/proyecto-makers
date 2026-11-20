@@ -8,6 +8,7 @@ const AJENO = "22222222-2222-4222-8222-222222222222";
 
 /** Datos en memoria con dos usuarios: u1 tiene un PDF subido; el documento AJENO es de u2. */
 function memoria() {
+  const usuarios = new Set(["u1", "u2"]);
   const perfiles = new Map<string, PerfilFinanciero>();
   const lecturas = new Map<string, DocumentoLeido & { usuario: string }>();
   const progreso = new Map<string, Progreso>();
@@ -57,6 +58,9 @@ function memoria() {
       decisiones.set(id, { ...cerrada, usuario });
       return cerrada;
     },
+    borrarUsuario: async (u) => {
+      usuarios.delete(u);
+    },
     borrarTodo: async (u) => {
       perfiles.delete(u);
       progreso.delete(u);
@@ -64,7 +68,7 @@ function memoria() {
       for (const [id, x] of decisiones) if (x.usuario === u) decisiones.delete(id);
     },
   };
-  return { datos, perfiles, lecturas };
+  return { datos, perfiles, lecturas, usuarios };
 }
 
 function preparar(gastado = 0) {
@@ -73,7 +77,10 @@ function preparar(gastado = 0) {
   const app = crearApp({
     proveedor: proveedorSimulado(),
     topeDiarioUsd: 0.5,
-    verificarToken: async (token) => ({ bueno: "u1", otro: "u2" })[token] ?? null,
+    verificarToken: async (token) => {
+      const u = ({ bueno: "u1", otro: "u2" } as Record<string, string>)[token];
+      return u && mem.usuarios.has(u) ? u : null;
+    },
     gastoDeHoyUsd: async () => gastado,
     registrar: async (r) => `run_${registros.push(r)}`,
     datos: mem.datos,
@@ -217,6 +224,21 @@ test("borrar todo deja a Luca sin saber nada de la persona", async () => {
   expect(await (await pedir("/eventos")).json()).toEqual([]);
   expect(await (await pedir("/progreso")).json()).toEqual({ leccionesTerminadas: [], medallas: [] });
   expect((await pedir(`/documentos/${DOC}`)).status).toBe(404);
+});
+
+test("borrar la cuenta borra los datos y el usuario; borrar todo conserva la cuenta", async () => {
+  const { pedir, usuarios, perfiles } = preparar();
+  await pedir("/perfil", "PUT", valentina);
+  await pedir("/yo", "DELETE");
+  expect(usuarios.has("u1")).toBe(true);
+  await pedir("/perfil", "PUT", valentina);
+  expect((await pedir("/cuenta", "DELETE", undefined, "")).status).toBe(401);
+  expect((await pedir("/cuenta", "DELETE")).status).toBe(204);
+  expect(perfiles.has("u1")).toBe(false);
+  expect(usuarios.has("u1")).toBe(false);
+  expect(usuarios.has("u2")).toBe(true);
+  // El token del usuario borrado ya no sirve.
+  expect((await pedir("/me")).status).toBe(401);
 });
 
 test("CORS: solo los orígenes permitidos, y la consulta previa no exige sesión", async () => {

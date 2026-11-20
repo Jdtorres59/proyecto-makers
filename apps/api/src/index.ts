@@ -199,6 +199,11 @@ const datos: Datos = {
       o(await supabase.from(tabla).delete().eq("user_id", usuarioId));
     }
   },
+
+  async borrarUsuario(usuarioId) {
+    const { error } = await supabase.auth.admin.deleteUser(usuarioId);
+    if (error) throw error;
+  },
 };
 
 export default crearApp({

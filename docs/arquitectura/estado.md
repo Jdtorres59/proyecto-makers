@@ -157,6 +157,7 @@ Revisado en web con el árbol de accesibilidad: no hay controles sin nombre ni o
 | `POST /decisiones/:id/conversar` | Conversación con `acompanar_decision` (NDJSON como `/ai/run`); la app manda el historial y los documentos sumados |
 | `POST /decisiones/:id/cerrar` | La persona registra su camino, motivos y nota |
 | `DELETE /yo` | Borra todo lo que Luca sabe de la persona (conserva la cuenta y las autorizaciones) |
+| `DELETE /cuenta` | Lo mismo y además borra el usuario de Supabase Auth. Es la que llama el botón "Borrar mi cuenta" que pide Apple (204; después, cerrar la sesión en la app) |
 
 Las rutas con IA respetan el tope diario.
 
