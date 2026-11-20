@@ -166,6 +166,8 @@ export const fuenteDeMuestra: FuenteDeDatos = {
     documentosGuardados = [];
     progresoGuardado = { leccionesTerminadas: [], medallas: [] };
   },
+  // En la demostración no hay cuenta: solo se vuelve a empezar.
+  borrarCuenta: async () => reiniciarMuestra(),
 };
 
 /** Vuelve al estado inicial: cada vez que alguien entra a la demostración empieza de cero. */

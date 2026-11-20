@@ -107,4 +107,5 @@ export const fuenteDeApi: FuenteDeDatos = {
   cerrarDecision: (decisionId, cierre) => llamar(() => api.decisiones[':id'].cerrar.$post({ param: { id: decisionId }, json: cierre }), comoJson<Decision>),
 
   borrarTodo: () => llamar(() => api.yo.$delete(), async () => undefined),
+  borrarCuenta: () => llamar(() => api.cuenta.$delete(), async () => undefined),
 };

@@ -54,6 +54,8 @@ type Estado = {
   guardarPapel(cual: 'extracto' | 'oferta', docId: string): void;
   cerrarDecision(cierre: Cierre, resumen: ResumenDecision): Promise<void>;
   borrarTodo(): Promise<void>;
+  /** Borra la cuenta en el servidor. Quien llama cierra la sesión después. */
+  borrarCuenta(): Promise<void>;
   /** Solo en desarrollo: muestra desbloqueados los módulos con `publicado: false` para poder recorrerlos. */
   verBorradores: boolean;
   alternarBorradores?: () => void;
@@ -242,6 +244,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       await refrescarDerivados(p);
       setBienvenidaLista(false);
     },
+    borrarCuenta: () => fuente.borrarCuenta(),
     verBorradores: __DEV__ && verBorradores,
     alternarBorradores: __DEV__ ? () => setVerBorradores((v) => !v) : undefined,
   };

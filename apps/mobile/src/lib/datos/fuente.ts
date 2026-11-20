@@ -34,4 +34,6 @@ export interface FuenteDeDatos {
   cerrarDecision(decisionId: string, cierre: Cierre): Promise<Decision>;
   /** Borra todo lo que Luca sabe. */
   borrarTodo(): Promise<void>;
+  /** Borra la cuenta y todo lo que Luca sabe (Apple lo exige). Después hay que cerrar sesión. */
+  borrarCuenta(): Promise<void>;
 }

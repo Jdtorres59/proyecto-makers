@@ -34,9 +34,12 @@ const numero = (t: string) => Number(t.replace(/\D/g, '')) || 0;
 /** "Lo que Luca sabe de ti": todo lo que sabe, agrupado, editable y borrable. */
 export default function SobreMi() {
   const tema = useTema();
-  const { perfil, hoy, actualizarPerfil, borrarTodo, problemaGuardado, demo } = useLuca();
+  const { perfil, hoy, actualizarPerfil, borrarTodo, borrarCuenta, problemaGuardado, demo } = useLuca();
   const [borrando, setBorrando] = useState(false);
   const [problemaBorrar, setProblemaBorrar] = useState<ProblemaLuca | null>(null);
+  const [confirmarCuenta, setConfirmarCuenta] = useState(false);
+  const [borrandoCuenta, setBorrandoCuenta] = useState(false);
+  const [problemaCuenta, setProblemaCuenta] = useState<ProblemaLuca | null>(null);
   const { salir } = useSesion();
   const [editando, setEditando] = useState<Editable | null>(null);
   const [borrador, setBorrador] = useState({ a: '', b: '' });
@@ -186,6 +189,7 @@ export default function SobreMi() {
       </Entrada>
       <Entrada indice={7} style={{ gap: Espacio.xs }}>
         <Boton titulo="Borrar todo lo que sé" variante="texto" onPress={() => setConfirmarBorrar(true)} />
+        <Boton titulo="Borrar mi cuenta" variante="texto" onPress={() => (setProblemaCuenta(null), setConfirmarCuenta(true))} />
         <Boton titulo={demo ? 'Salir de la demostración' : 'Cerrar sesión'} variante="texto" onPress={salir} />
       </Entrada>
 
@@ -252,6 +256,37 @@ export default function SobreMi() {
               setProblemaBorrar(comoProblema(e));
             } finally {
               setBorrando(false);
+            }
+          }}
+        />
+      </Hoja>
+
+      <Hoja visible={confirmarCuenta} alCerrar={() => setConfirmarCuenta(false)} titulo="¿Borro tu cuenta?">
+        <View style={estilos.aviso}>
+          <Luca pose="atento" tamano={72} gesto="quieto" />
+          <Texto style={{ flex: 1 }}>
+            {demo
+              ? 'Estás en la demostración: no hay cuenta que borrar. Salgo y los datos de prueba se van.'
+              : 'Tu cuenta y todo lo que sé de ti: documentos, respuestas, lecciones y planes. No se puede deshacer. Si vuelves, empiezas de cero.'}
+          </Texto>
+        </View>
+        <Boton titulo="Mejor no" onPress={() => setConfirmarCuenta(false)} />
+        {problemaCuenta ? <Aviso texto={problemaCuenta.mensaje} /> : null}
+        <Boton
+          titulo={demo ? 'Salir de la demostración' : 'Sí, borrar mi cuenta'}
+          variante="texto"
+          cargando={borrandoCuenta}
+          onPress={async () => {
+            haptica.firme();
+            if (demo) return salir();
+            setBorrandoCuenta(true);
+            setProblemaCuenta(null);
+            try {
+              await borrarCuenta();
+              await salir(); // sin sesión, el layout vuelve al login
+            } catch (e) {
+              setProblemaCuenta(comoProblema(e));
+              setBorrandoCuenta(false);
             }
           }}
         />
