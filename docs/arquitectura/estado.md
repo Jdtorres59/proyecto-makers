@@ -213,7 +213,7 @@ Todo vive en `apps/mobile` y los comandos de EAS se corren desde ahí. Identific
 
 Los dos perfiles fijan Node 24.22.3 y pnpm 12.21.0, porque la imagen `sdk-58` de EAS trae Node 22 y pnpm 11 y el repo pide 24 y 12. Cada perfil lee las variables del entorno de EAS con su mismo nombre (`environment`).
 
-**Variables** (en EAS, entornos `preview` y `production`; nunca en el repo): `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (visibilidad sensible), `EXPO_PUBLIC_API_URL=https://luca-api-flax.vercel.app` y `EXPO_PUBLIC_MODO_DEMO=si`. Se cargan con `eas env:set` (`env:create` está obsoleto). Pendiente: cargarlas cuando Juan David entre a EAS.
+**Variables** (en EAS, entornos `preview` y `production`; nunca en el repo): `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (visibilidad sensible), `EXPO_PUBLIC_API_URL=https://luca-api-flax.vercel.app` y `EXPO_PUBLIC_MODO_DEMO=si`. Se cargan con `eas env:set` (`env:create` está obsoleto). Cargadas el 20 de noviembre en el proyecto de EAS `@jdtorres59/makers` (cuenta personal de Juan David; `projectId` y `owner` en `app.json`). El entorno `development` está vacío.
 
 **Cómo lanzar cada build:**
 
@@ -224,8 +224,15 @@ npx eas-cli@latest build -p ios --profile production --auto-submit
 ```
 
 - Android no pide credenciales: EAS genera y guarda la llave de firma.
-- iPhone lo corre Juan David en su terminal, porque pide su Apple ID y el código de dos pasos. La primera vez: dejar que EAS maneje el certificado y el perfil de aprovisionamiento, y aceptar que genere la llave de la API de App Store Connect, así los siguientes envíos no piden nada. El build queda en TestFlight unos 10 a 15 minutos después de subir.
-- Plan gratis de EAS: 15 builds de iOS y 15 de Android al mes.
+- iPhone: la primera vez lo corrió Juan David porque pidió su Apple ID y el código de dos pasos. Ya quedó todo guardado en EAS, así que los siguientes builds con `--auto-submit` no deberían pedir nada:
+  - Certificado de distribución y perfil de aprovisionamiento (equipo B5PBFJ579Z, individual), los dos vencen el 20 de noviembre de 2027.
+  - App en App Store Connect con ASC App ID `6837405983` (en `submit.production.ios.ascAppId` de `eas.json`). "Luca" estaba tomado y quedó como "Luca (eec821)"; el nombre se cambia en App Store Connect.
+  - Llave de la API de App Store Connect con rol `APP_MANAGER` (el de menos permisos), guardada en EAS.
+  - Grupo interno de TestFlight "Team (Expo)", con Juan David adentro.
+- Para mandar a TestFlight un build que ya existe: `npx eas-cli@latest submit -p ios --id <id del build>`. Apple tarda unos 10 a 15 minutos en procesarlo.
+- Si Apple publica un acuerdo nuevo del programa de desarrolladores, los builds fallan con "agreement updates that must be resolved" hasta que Juan David lo acepte en https://developer.apple.com/account. Pasó el 20 de noviembre.
+- Los comandos se corren desde una copia que tenga esta configuración. La primera vez se corrió desde la copia principal en `v1`, que todavía no la tenía, y EAS generó un `eas.json` por defecto; se descartó.
+- Plan gratis de EAS: 15 builds de iOS y 15 de Android al mes. Usados el 20 de noviembre: 1 de iOS y 1 de Android.
 
 **Límite de este Mac:** SDK 58 pide Xcode 26.4 o más nuevo y el Mac tiene 26.1.1. Por eso `npx expo run:ios --configuration Release` falla (un error de concurrencia de Swift en `expo-modules-jsi`), y el respaldo `eas build --local` también fallaría. Los builds van por la nube de EAS, que usa Xcode 27.1. Para compilar en local hay que actualizar Xcode a 26.4 o más. Tampoco hay SDK de Android en el Mac.
 
