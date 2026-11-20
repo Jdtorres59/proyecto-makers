@@ -1,7 +1,8 @@
 import type { Provider } from '@supabase/supabase-js';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 
@@ -26,6 +27,15 @@ const PROVEEDORES: { id: Provider; titulo: string; variante: 'google' | 'apple' 
   { id: 'apple', titulo: 'Seguir con Apple', variante: 'apple' },
 ];
 
+// Un proveedor solo se muestra si está activo en Supabase, para no ofrecer un botón que falla.
+// "si" lo muestra en todas partes. Apple acepta además "ios": solo el ingreso nativo del iPhone,
+// que en Supabase pide únicamente el Client ID co.makers.luca (Android y web necesitan el OAuth web de Apple).
+const ACTIVO: Partial<Record<Provider, string>> = {
+  google: process.env.EXPO_PUBLIC_INGRESO_GOOGLE,
+  apple: process.env.EXPO_PUBLIC_INGRESO_APPLE,
+};
+const appleNativoActivo = ACTIVO.apple === 'si' || ACTIVO.apple === 'ios';
+
 // A dónde vuelve la persona después de autenticarse con Google o Apple. Debe estar en la lista
 // de Redirect URLs del proyecto de Supabase (makers://** y la de Expo Go en desarrollo).
 const REGRESO = Linking.createURL('/');
@@ -40,6 +50,15 @@ export default function Login() {
   const [hojaCorreo, setHojaCorreo] = useState(false);
   const [cargando, setCargando] = useState<Provider | 'correo' | null>(null);
   const [error, setError] = useState('');
+  const [appleNativo, setAppleNativo] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'ios' && appleNativoActivo) AppleAuthentication.isAvailableAsync().then(setAppleNativo);
+  }, []);
+
+  const visibles = PROVEEDORES.filter(({ id }) =>
+    id === 'apple' && Platform.OS === 'ios' ? appleNativo : ACTIVO[id] === 'si',
+  );
 
   /** Corre un paso de ingreso mostrando carga y error. Devuelve true si salió bien. */
   async function intentar(quien: Provider | 'correo', paso: () => Promise<void>) {
@@ -73,6 +92,27 @@ export default function Login() {
       if (!codigoDeAcceso) throw new Error('El proveedor no devolvió un código de acceso.');
       const canje = await supabase.auth.exchangeCodeForSession(codigoDeAcceso);
       if (canje.error) throw canje.error;
+    });
+
+  // En el iPhone, Apple se hace con la hoja nativa del sistema y Supabase valida el token que devuelve.
+  const conAppleNativo = () =>
+    intentar('apple', async () => {
+      let credencial: AppleAuthentication.AppleAuthenticationCredential;
+      try {
+        credencial = await AppleAuthentication.signInAsync({
+          requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+        });
+      } catch (e) {
+        if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return; // la persona cerró la hoja de Apple
+        throw e;
+      }
+      if (!credencial.identityToken) throw new Error('Apple no devolvió un token de identidad.');
+      const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credencial.identityToken });
+      if (error) throw error;
+      // Apple manda el nombre solo la primera vez que la persona autoriza la app: se guarda en la cuenta.
+      const { givenName, familyName } = credencial.fullName ?? {};
+      const nombre = [givenName, familyName].filter(Boolean).join(' ');
+      if (nombre) await supabase.auth.updateUser({ data: { full_name: nombre, given_name: givenName, family_name: familyName } });
     });
 
   const pedirCodigo = async () => {
@@ -112,7 +152,7 @@ export default function Login() {
       <View style={{ flexGrow: 1 }} />
 
       <Entrada indice={3} style={estilos.acciones}>
-        {PROVEEDORES.map(({ id, titulo, variante }) => (
+        {visibles.map(({ id, titulo, variante }) => (
           <Boton
             key={id}
             titulo={titulo}
@@ -120,7 +160,7 @@ export default function Login() {
             icono={variante === 'google' ? <LogoGoogle /> : <LogoApple color={oscuro ? '#000000' : '#FFFFFF'} />}
             cargando={cargando === id}
             disabled={ocupado}
-            onPress={() => conProveedor(id)}
+            onPress={() => (id === 'apple' && Platform.OS === 'ios' ? conAppleNativo() : conProveedor(id))}
           />
         ))}
         <Boton titulo="Seguir con correo" variante="texto" disabled={ocupado} onPress={() => (setError(''), setHojaCorreo(true))} />

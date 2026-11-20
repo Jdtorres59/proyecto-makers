@@ -3,6 +3,12 @@
     "name": "Luca",
     "slug": "makers",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/dce5b77c-94ea-4728-980c-51fa17d546c2"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "makers",
@@ -13,7 +19,8 @@
       "backgroundColor": "#F6EEDC",
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "co.makers.luca",
@@ -55,7 +62,8 @@
           "photosPermission": "Luca abre tus fotos para que elijas un documento."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,
