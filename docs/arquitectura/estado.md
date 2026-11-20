@@ -13,7 +13,7 @@ Lo que falta para cerrar la app 1.0, en orden:
 1. Hecho el 16 de noviembre: API desplegada, web conectada y primeras llamadas reales al modelo (ver "Producción").
 2. Juan David: URL de la web agregada en Supabase el 20 de noviembre. Falta probar un ingreso real con Google y con código al correo. Apple está sin configurar.
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
-4. Builds para teléfonos: configurados el 20 de noviembre (ver "Builds para teléfonos"). Falta que Juan David entre a EAS, el APK de Android y el build de iPhone para TestFlight.
+4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): APK de Android listo para instalar y build de iPhone subido a App Store Connect. Falta: agregar testers en TestFlight, probar los dos en un teléfono real y permitir `makers://` en Supabase para entrar con Google.
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
@@ -235,6 +235,11 @@ npx eas-cli@latest build -p ios --profile production --auto-submit
 - Plan gratis de EAS: 15 builds de iOS y 15 de Android al mes. Usados el 20 de noviembre: 1 de iOS y 1 de Android.
 
 **Límite de este Mac:** SDK 58 pide Xcode 26.4 o más nuevo y el Mac tiene 26.1.1. Por eso `npx expo run:ios --configuration Release` falla (un error de concurrencia de Swift en `expo-modules-jsi`), y el respaldo `eas build --local` también fallaría. Los builds van por la nube de EAS, que usa Xcode 27.1. Para compilar en local hay que actualizar Xcode a 26.4 o más. Tampoco hay SDK de Android en el Mac.
+
+**Primeros builds (20 de noviembre, desde `eabe8c1`):**
+
+- Android `preview`, versión 1.0.0 (versionCode 1): página de instalación https://expo.dev/accounts/jdtorres59/projects/makers/builds/83a3ae20-7e05-43b0-9ec7-c3cb72890e8b y APK directo https://expo.dev/artifacts/eas/LVOAUunvRWLh1nZIInVZQsRTwuGiS7JInyaffldSYeo.apk. Para instalarlo, el teléfono tiene que permitir apps de fuentes desconocidas. Tardó 30 minutos, casi todo en la cola del plan gratis.
+- iPhone `production`, versión 1.0.0 (build 2): compiló en EAS en 6 minutos y se subió a App Store Connect (https://appstoreconnect.apple.com/apps/6837405983/testflight/ios). Para que el equipo lo instale: en TestFlight, agregar testers internos (tienen que ser usuarios de la cuenta de App Store Connect) o un grupo externo con enlace público. El primer build externo pasa por una revisión corta de Apple.
 
 **Verificado el 20 de noviembre:**
 
