@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 16 de noviembre de 2026 (rama `v1`; primer despliegue a producción).
+Última actualización: 20 de noviembre de 2026 (rama `claude/builds-9b928c`; configuración de builds para teléfonos).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -13,7 +13,7 @@ Lo que falta para cerrar la app 1.0, en orden:
 1. Hecho el 16 de noviembre: API desplegada, web conectada y primeras llamadas reales al modelo (ver "Producción").
 2. Juan David: URL de la web agregada en Supabase el 20 de noviembre. Falta probar un ingreso real con Google y con código al correo. Apple está sin configurar.
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
-4. Build de iPhone, después de la web.
+4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): APK de Android listo para instalar y build de iPhone subido a App Store Connect. Falta: agregar testers en TestFlight, probar los dos en un teléfono real y permitir `makers://` en Supabase para entrar con Google.
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
@@ -202,6 +202,57 @@ vercel link --yes --scope juan-david-torres-casas-projects --project luca-api &&
 **Sin probar en producción:** ingreso real con Google o con código al correo (falta la URL en Supabase), la explicación de renglones y la decisión con el modelo real, el tope 429 en vivo, los evals contra el modelo real.
 
 **Para Juan David** (Supabase > Authentication > URL Configuration): agregar en Redirect URLs `https://luca-demo-delta.vercel.app/**`. Si se quiere que sea la dirección principal, poner `https://luca-demo-delta.vercel.app` en Site URL. Para probar: abrir la web, "Seguir con correo", escribir un correo de un miembro del proyecto y entrar con el código (la plantilla Magic Link debe incluir `{{ .Token }}`). Google necesita además activarse en Providers.
+
+## Builds para teléfonos (20 de noviembre de 2026)
+
+Todo vive en `apps/mobile` y los comandos de EAS se corren desde ahí. Identificador `co.makers.luca` en iOS y Android; `ios.config.usesNonExemptEncryption: false`. Si Apple rechaza el identificador por tomado, se cambia a `com.jdtorres59.luca` en `app.json`.
+
+| Perfil de `eas.json` | Para qué | Qué sale |
+|---|---|---|
+| `preview` | Android para el equipo y quienes dan feedback | APK de distribución interna, se instala desde el enlace de EAS |
+| `production` | iPhone por TestFlight | Build de tienda. El número de compilación lo lleva EAS (`appVersionSource: remote`) y sube solo (`autoIncrement`) |
+
+Los dos perfiles fijan Node 24.22.3 y pnpm 12.21.0, porque la imagen `sdk-58` de EAS trae Node 22 y pnpm 11 y el repo pide 24 y 12. Cada perfil lee las variables del entorno de EAS con su mismo nombre (`environment`).
+
+**Variables** (en EAS, entornos `preview` y `production`; nunca en el repo): `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (visibilidad sensible), `EXPO_PUBLIC_API_URL=https://luca-api-flax.vercel.app` y `EXPO_PUBLIC_MODO_DEMO=si`. Se cargan con `eas env:set` (`env:create` está obsoleto). Cargadas el 20 de noviembre en el proyecto de EAS `@jdtorres59/makers` (cuenta personal de Juan David; `projectId` y `owner` en `app.json`). El entorno `development` está vacío.
+
+**Cómo lanzar cada build:**
+
+```bash
+cd apps/mobile
+npx eas-cli@latest build -p android --profile preview
+npx eas-cli@latest build -p ios --profile production --auto-submit
+```
+
+- Android no pide credenciales: EAS genera y guarda la llave de firma.
+- iPhone: la primera vez lo corrió Juan David porque pidió su Apple ID y el código de dos pasos. Ya quedó todo guardado en EAS, así que los siguientes builds con `--auto-submit` no deberían pedir nada:
+  - Certificado de distribución y perfil de aprovisionamiento (equipo B5PBFJ579Z, individual), los dos vencen el 20 de noviembre de 2027.
+  - App en App Store Connect con ASC App ID `6837405983` (en `submit.production.ios.ascAppId` de `eas.json`). "Luca" estaba tomado y quedó como "Luca (eec821)"; el nombre se cambia en App Store Connect.
+  - Llave de la API de App Store Connect con rol `APP_MANAGER` (el de menos permisos), guardada en EAS.
+  - Grupo interno de TestFlight "Team (Expo)", con Juan David adentro.
+- Para mandar a TestFlight un build que ya existe: `npx eas-cli@latest submit -p ios --id <id del build>`. Apple tarda unos 10 a 15 minutos en procesarlo.
+- Si Apple publica un acuerdo nuevo del programa de desarrolladores, los builds fallan con "agreement updates that must be resolved" hasta que Juan David lo acepte en https://developer.apple.com/account. Pasó el 20 de noviembre.
+- Los comandos se corren desde una copia que tenga esta configuración. La primera vez se corrió desde la copia principal en `v1`, que todavía no la tenía, y EAS generó un `eas.json` por defecto; se descartó.
+- Plan gratis de EAS: 15 builds de iOS y 15 de Android al mes. Usados el 20 de noviembre: 1 de iOS y 1 de Android.
+
+**Límite de este Mac:** SDK 58 pide Xcode 26.4 o más nuevo y el Mac tiene 26.1.1. Por eso `npx expo run:ios --configuration Release` falla (un error de concurrencia de Swift en `expo-modules-jsi`), y el respaldo `eas build --local` también fallaría. Los builds van por la nube de EAS, que usa Xcode 27.1. Para compilar en local hay que actualizar Xcode a 26.4 o más. Tampoco hay SDK de Android en el Mac.
+
+**Primeros builds (20 de noviembre, desde `eabe8c1`):**
+
+- Android `preview`, versión 1.0.0 (versionCode 1): página de instalación https://expo.dev/accounts/jdtorres59/projects/makers/builds/83a3ae20-7e05-43b0-9ec7-c3cb72890e8b y APK directo https://expo.dev/artifacts/eas/LVOAUunvRWLh1nZIInVZQsRTwuGiS7JInyaffldSYeo.apk. Para instalarlo, el teléfono tiene que permitir apps de fuentes desconocidas. Tardó 30 minutos, casi todo en la cola del plan gratis.
+- iPhone `production`, versión 1.0.0 (build 2): compiló en EAS en 6 minutos y se subió a App Store Connect (https://appstoreconnect.apple.com/apps/6837405983/testflight/ios). Para que el equipo lo instale: en TestFlight, agregar testers internos (tienen que ser usuarios de la cuenta de App Store Connect) o un grupo externo con enlace público. El primer build externo pasa por una revisión corta de Apple.
+
+**Verificado el 20 de noviembre:**
+
+- `expo-doctor` 20/20, después de alinear `expo`, `expo-router`, `expo-web-browser` y `@expo/ui` con `npx expo install --fix`.
+- Los pods de iOS se instalan completos. Prebuild de iOS y de Android con `co.makers.luca`. `expo export` de Android compila.
+- En Expo Go en modo producción (`--no-dev --minify`, con las 4 variables): aparece "Probar sin cuenta" y el recorrido llega al inicio sin errores.
+- typecheck, test, eval y lint.
+
+**No verificado:**
+
+- La compilación nativa en local (ver el límite).
+- El ingreso real en el teléfono. Con Google, la app nativa regresa por el esquema `makers://` (`Linking.createURL`), que hay que permitir en Redirect URLs de Supabase. El código al correo no lo necesita.
 
 ## Despliegue de la API en Vercel (instrucciones originales)
 
