@@ -54,7 +54,8 @@
           "cameraPermission": "Luca usa la cámara para tomarle una foto a tu desprendible o a tus papeles.",
           "photosPermission": "Luca abre tus fotos para que elijas un documento."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
