@@ -8,10 +8,15 @@
     "scheme": "makers",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "co.makers.luca",
       "icon": "./assets/images/icon.png",
-      "backgroundColor": "#F6EEDC"
+      "backgroundColor": "#F6EEDC",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "co.makers.luca",
       "adaptiveIcon": {
         "backgroundColor": "#D99A2B",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
