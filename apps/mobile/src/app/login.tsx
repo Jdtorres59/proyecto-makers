@@ -103,8 +103,11 @@ export default function Login() {
           requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
         });
       } catch (e) {
-        if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return; // la persona cerró la hoja de Apple
-        throw e;
+        const codigo = (e as { code?: string }).code;
+        if (codigo === 'ERR_REQUEST_CANCELED') return; // la persona cerró la hoja de Apple
+        console.warn('Ingreso con Apple', codigo, e);
+        // Apple da mensajes genéricos en inglés (por ejemplo, si el iPhone no tiene cuenta de Apple).
+        throw new Error('Apple no me dejó terminar. Revisa que tu iPhone tenga una cuenta de Apple activa, o sigue con tu correo.');
       }
       if (!credencial.identityToken) throw new Error('Apple no devolvió un token de identidad.');
       const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credencial.identityToken });
