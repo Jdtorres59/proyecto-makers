@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 20 de noviembre de 2026 (rama `claude/builds-9b928c`; configuración de builds para teléfonos).
+Última actualización: 20 de noviembre de 2026 (rama `claude/builds-9b928c`; Fase B de los builds para teléfonos).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -13,7 +13,7 @@ Lo que falta para cerrar la app 1.0, en orden:
 1. Hecho el 16 de noviembre: API desplegada, web conectada y primeras llamadas reales al modelo (ver "Producción").
 2. Juan David: URL de la web agregada en Supabase el 20 de noviembre. Falta probar un ingreso real con Google y con código al correo. Apple está sin configurar.
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
-4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): APK de Android listo para instalar y build de iPhone subido a App Store Connect. Falta: agregar testers en TestFlight, probar los dos en un teléfono real y permitir `makers://` en Supabase para entrar con Google.
+4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): APK de Android listo para instalar y build de iPhone subido a App Store Connect. Falta: agregar testers en TestFlight, probar los dos en un teléfono real y permitir `makers://` en Supabase para entrar con Google. La Fase B (Apple nativo, borrar cuenta, actualizaciones) está lista para el build 3, que espera la prueba del build 2 y el despliegue de `DELETE /cuenta` en la API.
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
@@ -253,6 +253,34 @@ npx eas-cli@latest build -p ios --profile production --auto-submit
 
 - La compilación nativa en local (ver el límite).
 - El ingreso real en el teléfono. Con Google, la app nativa regresa por el esquema `makers://` (`Linking.createURL`), que hay que permitir en Redirect URLs de Supabase. El código al correo no lo necesita.
+
+### Fase B, lista para el build 3 (20 de noviembre, sin lanzar)
+
+En la rama `claude/builds-9b928c`, encima de `v1` (`2cee698`). No se lanzó ningún build: primero Juan David prueba el build 2 en su iPhone y lo que salga entra en el build 3.
+
+**Ingreso con Apple nativo en iOS** (`src/app/login.tsx`): `expo-apple-authentication` con `signInAsync` y `supabase.auth.signInWithIdToken({ provider: 'apple', token })`, como dice la guía vigente de Supabase para Expo (sin nonce; el nombre se guarda en la cuenta solo la primera vez, que es cuando Apple lo manda). `ios.usesAppleSignIn: true` y el plugin en `app.json`. Cancelar la hoja de Apple no muestra nada; cualquier otro error de Apple sale en la voz de Luca. En Android y web, Apple sigue por OAuth.
+
+**Botones solo para proveedores activos:** `EXPO_PUBLIC_INGRESO_GOOGLE` y `EXPO_PUBLIC_INGRESO_APPLE`, en `.env.example` y en EAS (`preview` y `production`, hoy en `no`). Con `si` el botón aparece en todas partes. Apple acepta además `ios`: solo el ingreso nativo del iPhone. Hoy no se muestra ninguno de los dos, porque Supabase responde "provider is not enabled". La web en Vercel también lee estas variables: hay que agregarlas allá cuando se active un proveedor.
+
+**Para activar Apple en el iPhone (Juan David):**
+
+1. Supabase > Authentication > Sign In / Providers > Apple: activar y poner `co.makers.luca` en Client IDs. Para el ingreso nativo no hace falta Services ID ni llave secreta. Para probar en Expo Go, agregar también `host.exp.Exponent`.
+2. En EAS: `npx eas-cli@latest env:set --name EXPO_PUBLIC_INGRESO_APPLE --value ios --environment preview --environment production --visibility plaintext`.
+3. Build 3 de iPhone. Como agrega la capacidad Sign in with Apple, EAS la activa en el App ID y regenera el perfil de aprovisionamiento; puede pedir entrar a la cuenta de Apple.
+4. Apple en Android y web (valor `si`) necesita además la configuración OAuth web de Apple (Services ID y una llave secreta que se renueva cada 6 meses).
+
+**Borrar mi cuenta** (Sobre mí, debajo de "Borrar todo lo que sé"): confirmación, `DELETE /cuenta` y cierre de sesión. En la demostración solo sale. **Dependencia:** la API publicada todavía no tiene `DELETE /cuenta` (está en `v1`); hay que desplegarla antes del build 3, o el botón falla.
+
+**Actualizaciones sin build nuevo:** `expo-updates` con `updates.url` de EAS, un canal por perfil (`preview` y `production` en `eas.json`) y `runtimeVersion` con la política `fingerprint`, que la doc recomienda para que una actualización no llegue a un binario con otro código nativo: cualquier cambio nativo (un módulo nuevo, un plugin, el SDK) cambia el fingerprint y exige build nuevo. Los builds 1 y 2 no tienen `expo-updates`, así que no reciben actualizaciones; empiezan a recibirlas desde el build 3. No se publicó ninguna. Para publicar después de que alguien tenga el build 3:
+
+```bash
+cd apps/mobile
+npx eas-cli@latest update --channel preview --environment preview --message "qué cambió"
+```
+
+**Verificado el 20 de noviembre:** typecheck, 63 pruebas, 7 evals, lint y `expo-doctor` 20/20. `expo export` de iOS y Android compila. Prebuild: entitlement de Sign in with Apple en iOS y URL de actualizaciones con `runtimeVersion` fingerprint en iOS y Android. En Expo Go en modo producción: sin variables de ingreso solo aparecen el correo y "Probar sin cuenta"; con `EXPO_PUBLIC_INGRESO_APPLE=ios` aparece Apple (y Google no), abre la hoja nativa de Apple y, al cerrarla sin cuenta en el simulador, muestra el aviso en español; "Borrar mi cuenta" en la demostración muestra su confirmación y vuelve al login.
+
+**No verificado:** un ingreso real con Apple (el simulador no tiene cuenta de Apple y Supabase no tiene Apple activo), `DELETE /cuenta` contra una API con la ruta, y que una actualización llegue a un build (no hay build con `expo-updates`). Apple pide que el botón diga "Continuar con Apple" o "Iniciar sesión con Apple"; hoy dice "Seguir con Apple", lo que puede importar en la revisión de la App Store, no en TestFlight.
 
 ## Despliegue de la API en Vercel (instrucciones originales)
 
