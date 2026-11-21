@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 20 de noviembre de 2026 (rama `claude/builds-9b928c`; Fase B de los builds para teléfonos).
+Última actualización: 20 de noviembre de 2026 (rama `claude/builds-9b928c`; tercera tanda de builds para teléfonos).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -13,7 +13,7 @@ Lo que falta para cerrar la app 1.0, en orden:
 1. Hecho el 16 de noviembre: API desplegada, web conectada y primeras llamadas reales al modelo (ver "Producción").
 2. Juan David: URL de la web agregada en Supabase el 20 de noviembre. Falta probar un ingreso real con Google y con código al correo. Apple está sin configurar.
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
-4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): APK de Android listo para instalar y build de iPhone subido a App Store Connect. Falta: agregar testers en TestFlight, probar los dos en un teléfono real y permitir `makers://` en Supabase para entrar con Google. La Fase B (Apple nativo, borrar cuenta, actualizaciones) está lista para el build 3, que espera la prueba del build 2 y el despliegue de `DELETE /cuenta` en la API.
+4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): la tercera tanda, desde `v1` en `5e75007`, trae la Fase B y Configuración. APK de Android listo para instalar y build 4 de iPhone subido a App Store Connect. Falta: agregar testers en TestFlight, probar los dos en un teléfono real (lista en "Tercera tanda") y permitir `makers://` en Supabase para entrar con Google.
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
@@ -259,7 +259,7 @@ npx eas-cli@latest build -p ios --profile production --auto-submit
 - Para mandar a TestFlight un build que ya existe: `npx eas-cli@latest submit -p ios --id <id del build>`. Apple tarda unos 10 a 15 minutos en procesarlo.
 - Si Apple publica un acuerdo nuevo del programa de desarrolladores, los builds fallan con "agreement updates that must be resolved" hasta que Juan David lo acepte en https://developer.apple.com/account. Pasó el 20 de noviembre.
 - Los comandos se corren desde una copia que tenga esta configuración. La primera vez se corrió desde la copia principal en `v1`, que todavía no la tenía, y EAS generó un `eas.json` por defecto; se descartó.
-- Plan gratis de EAS: 15 builds de iOS y 15 de Android al mes. Usados el 20 de noviembre: 1 de iOS y 1 de Android.
+- Plan gratis de EAS: 15 builds de iOS y 15 de Android al mes. Usados el 20 de noviembre: 2 de iOS y 2 de Android.
 
 **Límite de este Mac:** SDK 58 pide Xcode 26.4 o más nuevo y el Mac tiene 26.1.1. Por eso `npx expo run:ios --configuration Release` falla (un error de concurrencia de Swift en `expo-modules-jsi`), y el respaldo `eas build --local` también fallaría. Los builds van por la nube de EAS, que usa Xcode 27.1. Para compilar en local hay que actualizar Xcode a 26.4 o más. Tampoco hay SDK de Android en el Mac.
 
@@ -280,7 +280,7 @@ npx eas-cli@latest build -p ios --profile production --auto-submit
 - La compilación nativa en local (ver el límite).
 - El ingreso real en el teléfono. Con Google, la app nativa regresa por el esquema `makers://` (`Linking.createURL`), que hay que permitir en Redirect URLs de Supabase. El código al correo no lo necesita.
 
-### Fase B, lista para el build 3 (20 de noviembre, sin lanzar)
+### Fase B (20 de noviembre; va en la tercera tanda)
 
 En la rama `claude/builds-9b928c`, encima de `v1` (`2cee698`). No se lanzó ningún build: primero Juan David prueba el build 2 en su iPhone y lo que salga entra en el build 3.
 
@@ -292,10 +292,10 @@ En la rama `claude/builds-9b928c`, encima de `v1` (`2cee698`). No se lanzó ning
 
 1. Supabase > Authentication > Sign In / Providers > Apple: activar y poner `co.makers.luca` en Client IDs. Para el ingreso nativo no hace falta Services ID ni llave secreta. Para probar en Expo Go, agregar también `host.exp.Exponent`.
 2. En EAS: `npx eas-cli@latest env:set --name EXPO_PUBLIC_INGRESO_APPLE --value ios --environment preview --environment production --visibility plaintext`.
-3. Build 3 de iPhone. Como agrega la capacidad Sign in with Apple, EAS la activa en el App ID y regenera el perfil de aprovisionamiento; puede pedir entrar a la cuenta de Apple.
+3. Publicar una actualización al canal `production` (comando más abajo, con `--channel production --environment production`). La capacidad Sign in with Apple ya quedó activa en el App ID con el build 4 de iPhone, así que no hace falta otro build.
 4. Apple en Android y web (valor `si`) necesita además la configuración OAuth web de Apple (Services ID y una llave secreta que se renueva cada 6 meses).
 
-**Borrar mi cuenta** (Sobre mí, debajo de "Borrar todo lo que sé"): confirmación, `DELETE /cuenta` y cierre de sesión. En la demostración solo sale. **Dependencia:** la API publicada todavía no tiene `DELETE /cuenta` (está en `v1`); hay que desplegarla antes del build 3, o el botón falla.
+**Borrar mi cuenta** (Sobre mí, debajo de "Borrar todo lo que sé"): confirmación, `DELETE /cuenta` y cierre de sesión. En la demostración solo sale. **Dependencia:** la API publicada tiene que tener `DELETE /cuenta`, o el botón falla. Según la sesión de infraestructura, ya está desplegada (ver "Tercera tanda").
 
 **Actualizaciones sin build nuevo:** `expo-updates` con `updates.url` de EAS, un canal por perfil (`preview` y `production` en `eas.json`) y `runtimeVersion` con la política `fingerprint`, que la doc recomienda para que una actualización no llegue a un binario con otro código nativo: cualquier cambio nativo (un módulo nuevo, un plugin, el SDK) cambia el fingerprint y exige build nuevo. Los builds 1 y 2 no tienen `expo-updates`, así que no reciben actualizaciones; empiezan a recibirlas desde el build 3. No se publicó ninguna. Para publicar después de que alguien tenga el build 3:
 
@@ -307,6 +307,22 @@ npx eas-cli@latest update --channel preview --environment preview --message "qu�
 **Verificado el 20 de noviembre:** typecheck, 63 pruebas, 7 evals, lint y `expo-doctor` 20/20. `expo export` de iOS y Android compila. Prebuild: entitlement de Sign in with Apple en iOS y URL de actualizaciones con `runtimeVersion` fingerprint en iOS y Android. En Expo Go en modo producción: sin variables de ingreso solo aparecen el correo y "Probar sin cuenta"; con `EXPO_PUBLIC_INGRESO_APPLE=ios` aparece Apple (y Google no), abre la hoja nativa de Apple y, al cerrarla sin cuenta en el simulador, muestra el aviso en español; "Borrar mi cuenta" en la demostración muestra su confirmación y vuelve al login.
 
 **No verificado:** un ingreso real con Apple (el simulador no tiene cuenta de Apple y Supabase no tiene Apple activo), `DELETE /cuenta` contra una API con la ruta, y que una actualización llegue a un build (no hay build con `expo-updates`). Apple pide que el botón diga "Continuar con Apple" o "Iniciar sesión con Apple"; hoy dice "Seguir con Apple", lo que puede importar en la revisión de la App Store, no en TestFlight.
+
+### Tercera tanda (20 de noviembre, desde `v1` en `5e75007`)
+
+Trae la Fase B y la pantalla de Configuración. Las variables de ingreso siguen en `no`: Google y Apple no se muestran. Apple se puede prender después cambiando la variable y publicando una actualización. No se publicó ninguna actualización.
+
+- **Android `preview`**, versión 1.0.0 (versionCode 1), canal `preview`, fingerprint `966f739`. Build `722be335-055f-4e3c-84d7-7d6f7f08d19d`, terminado en 24 minutos. Página de instalación: https://expo.dev/accounts/jdtorres59/projects/makers/builds/722be335-055f-4e3c-84d7-7d6f7f08d19d. APK directo: https://expo.dev/artifacts/eas/DEf9Ajbk7g5nsOqzniPkEdqNzPZm7LIDqZeDoV-LULM.apk. Tiene el mismo versionCode que el primer APK; si el teléfono no deja instalarlo encima, hay que desinstalar el anterior.
+- **iPhone `production`**, versión 1.0.0 (build 4), canal `production`, fingerprint `fc875ff`. Build `72866502-ec7c-4821-ad8c-14be0b869be6`, terminado en 6 minutos. Envío `d61527f3-40f5-41fc-bafe-252e2b414df5` en estado Succeeded: subido a App Store Connect y metadatos de TestFlight actualizados. Sale como build 4 y no 3 porque un primer intento subió el número y se canceló en la pregunta de la cuenta de Apple, sin crear build. Juan David lo lanzó desde su terminal: entró a Apple y EAS activó Sign in with Apple en el App ID y regeneró el perfil.
+
+**Verificado antes de lanzar:** typecheck, 63 pruebas, 7 evals, lint, `expo-doctor` 20/20 y `expo export` de iOS y Android. Para que pase typecheck hay que regenerar los tipos de rutas, que no están en git: basta con correr `expo start` una vez. Después de lanzar: los dos builds en FINISHED (`eas build:view`) y el envío en Succeeded (página del envío en expo.dev).
+
+**Por verificar en el teléfono:**
+
+- Al pie de Configuración: versión 1.0.0, el build (4 en iPhone, 1 en Android) y el id de la actualización. Mientras no se publique ninguna, debería correr el paquete embebido y no mostrar id.
+- Cambiar la apariencia (Automático, Clara, Oscura) y que se mantenga al cerrar y abrir la app.
+- "Borrar mi cuenta" con una cuenta real. Según la sesión de infraestructura, la API publicada ya tiene `DELETE /cuenta`. No lo comprobé: la API pide sesión antes de buscar la ruta, así que sin sesión cualquier ruta responde 401.
+- Que Apple termine de procesar el build 4 y aparezca en TestFlight.
 
 ## Despliegue de la API en Vercel (instrucciones originales)
 
