@@ -223,6 +223,8 @@ vercel link --yes --scope juan-david-torres-casas-projects --project luca-api &&
 
 **20 de noviembre de 2026:** web (`luca-demo`) publicada de nuevo desde `4e179c3` con la pasada final; la API no cambió. Verificado en https://luca-demo-delta.vercel.app a 375 px: favicon de Luca (no el de Expo), estilo de foco visible (`#luca-foco`) cargado, recorrido con "Probar sin cuenta" de login a inicio con "Lo que viene", consola sin errores y ninguna petición a la API ni a Supabase. Sin llamadas al modelo ni cuentas nuevas.
 
+**20 de noviembre de 2026, más tarde:** API (`luca-api`) publicada de nuevo desde `d11cf34`, que trae `DELETE /cuenta`. Juan David la autorizó en la sesión de despliegue, porque el clasificador de permisos la había bloqueado. El despliegue quedó en Ready, el alias `luca-api-flax.vercel.app` apunta a él y `/health` da 200. La ruta está en el `app.ts` de la copia que se subió. No se probó con un token real: sin sesión, cualquier ruta responde 401, así que esa prueba queda para el build 4. La web no se volvió a publicar y no tiene la pantalla de Configuración.
+
 **Gasto real en modelo:** dos llamadas, unos US$0,0013 en total.
 
 **Sin probar en producción:** ingreso real con Google o con código al correo (falta la URL en Supabase), la explicación de renglones y la decisión con el modelo real, el tope 429 en vivo, los evals contra el modelo real.
@@ -295,9 +297,11 @@ En la rama `claude/builds-9b928c`, encima de `v1` (`2cee698`). No se lanzó ning
 3. Sign in with Apple quedó activo en el App ID con el build 4 de iPhone, y la actualización `01a1fb9b` prende el botón sin build nuevo.
 4. Apple en Android y web (valor `si`) necesita además la configuración OAuth web de Apple (Services ID y una llave secreta que se renueva cada 6 meses).
 
-**Borrar mi cuenta** (Sobre mí, debajo de "Borrar todo lo que sé"): confirmación, `DELETE /cuenta` y cierre de sesión. En la demostración solo sale. **Dependencia:** la API publicada tiene que tener `DELETE /cuenta`, o el botón falla. Según la sesión de infraestructura, ya está desplegada (ver "Tercera tanda").
+**Google, revisado el 20 de noviembre:** en Supabase el proveedor está activo, con Client ID y secreto. En Google Cloud (proyecto `luca-514914`, Google Auth Platform) la app está en estado "Prueba": solo entran los usuarios de prueba, que hoy son 1. "Publicar app" está deshabilitado hasta completar la información de marca. Los campos vacíos son la página principal y el vínculo a la política de privacidad; nombre, correo de asistencia y contacto ya están. Con solo los alcances básicos (correo y perfil) no hace falta la verificación de Google, siempre que no se suba un logo. Mientras tanto, `EXPO_PUBLIC_INGRESO_GOOGLE` sigue en `no`. Para el equipo basta con agregarlos como usuarios de prueba (hasta 100).
 
-**Actualizaciones sin build nuevo:** `expo-updates` con `updates.url` de EAS, un canal por perfil (`preview` y `production` en `eas.json`) y `runtimeVersion` con la política `fingerprint`, que la doc recomienda para que una actualización no llegue a un binario con otro código nativo: cualquier cambio nativo (un módulo nuevo, un plugin, el SDK) cambia el fingerprint y exige build nuevo. Los builds 1 y 2 no tienen `expo-updates`, así que no reciben actualizaciones; empiezan a recibirlas desde el build 3. No se publicó ninguna. Para publicar después de que alguien tenga el build 3:
+**Borrar mi cuenta** (desde `5e75007` está en Configuración > Tu cuenta, a la que se entra desde Sobre mí): confirmación, `DELETE /cuenta` y cierre de sesión. En la demostración solo sale. **Dependencia:** la API publicada tiene que tener `DELETE /cuenta`, o el botón falla. Según la sesión de infraestructura, ya está desplegada (ver "Tercera tanda").
+
+**Actualizaciones sin build nuevo:** `expo-updates` con `updates.url` de EAS, un canal por perfil (`preview` y `production` en `eas.json`) y `runtimeVersion` con la política `fingerprint`, que la doc recomienda para que una actualización no llegue a un binario con otro código nativo: cualquier cambio nativo (un módulo nuevo, un plugin, el SDK) cambia el fingerprint y exige build nuevo. Los builds 1 y 2 no tienen `expo-updates`, así que no reciben actualizaciones; empiezan a recibirlas desde el build 3. En la Fase B no se publicó ninguna; la primera es la de Apple, en la tercera tanda. Para publicar después de que alguien tenga el build 3:
 
 ```bash
 cd apps/mobile
