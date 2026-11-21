@@ -18,6 +18,7 @@ import { Problema } from '@/components/problema';
 import { Forma, useTema } from '@/constants/tema';
 import { grabado } from '@/lib/assets';
 import { ProveedorLuca, useLuca } from '@/lib/datos/contexto';
+import '@/lib/apariencia';
 import '@/lib/foco-web';
 import { ProveedorSesion, useSesion } from '@/lib/sesion';
 
@@ -150,6 +151,7 @@ function Pantallas() {
       <Stack.Screen name="decision/index" />
       <Stack.Screen name="decision/leyendo" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="decision/caminos" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="configuracion" />
     </Stack>
   );
 }

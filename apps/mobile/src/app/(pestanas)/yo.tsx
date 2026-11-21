@@ -1,4 +1,5 @@
 import { formatearCOP, netoDelMes, type PerfilFinanciero } from '@makers/core';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -10,15 +11,13 @@ import { Chip } from '@/components/chip';
 import { Entrada } from '@/components/entrada';
 import { Hoja } from '@/components/hoja';
 import { Icono } from '@/components/icono';
-import { BurbujaLuca, Luca } from '@/components/luca';
+import { BurbujaLuca } from '@/components/luca';
 import { Pantalla } from '@/components/pantalla';
 import { Texto } from '@/components/texto';
 import { Espacio, Forma, useTema } from '@/constants/tema';
 import { useLuca } from '@/lib/datos/contexto';
-import { comoProblema, type ProblemaLuca } from '@/lib/datos/errores';
 import { fechaLarga } from '@/lib/fechas';
 import { haptica } from '@/lib/haptica';
-import { useSesion } from '@/lib/sesion';
 
 type Editable = 'empresa' | 'salario' | 'diaDePago' | 'celular' | 'meta' | 'vivienda';
 type Fila = { etiqueta: string; valor: string; editar?: Editable };
@@ -34,16 +33,9 @@ const numero = (t: string) => Number(t.replace(/\D/g, '')) || 0;
 /** "Lo que Luca sabe de ti": todo lo que sabe, agrupado, editable y borrable. */
 export default function SobreMi() {
   const tema = useTema();
-  const { perfil, hoy, actualizarPerfil, borrarTodo, borrarCuenta, problemaGuardado, demo } = useLuca();
-  const [borrando, setBorrando] = useState(false);
-  const [problemaBorrar, setProblemaBorrar] = useState<ProblemaLuca | null>(null);
-  const [confirmarCuenta, setConfirmarCuenta] = useState(false);
-  const [borrandoCuenta, setBorrandoCuenta] = useState(false);
-  const [problemaCuenta, setProblemaCuenta] = useState<ProblemaLuca | null>(null);
-  const { salir } = useSesion();
+  const { perfil, hoy, actualizarPerfil, problemaGuardado } = useLuca();
   const [editando, setEditando] = useState<Editable | null>(null);
   const [borrador, setBorrador] = useState({ a: '', b: '' });
-  const [confirmarBorrar, setConfirmarBorrar] = useState(false);
   const [cambiadas, setCambiadas] = useState<Editable[]>([]);
   const [error, setError] = useState(false);
   if (!perfil) return null;
@@ -187,10 +179,20 @@ export default function SobreMi() {
           </View>
         </View>
       </Entrada>
-      <Entrada indice={7} style={{ gap: Espacio.xs }}>
-        <Boton titulo="Borrar todo lo que sé" variante="texto" onPress={() => setConfirmarBorrar(true)} />
-        <Boton titulo="Borrar mi cuenta" variante="texto" onPress={() => (setProblemaCuenta(null), setConfirmarCuenta(true))} />
-        <Boton titulo={demo ? 'Salir de la demostración' : 'Cerrar sesión'} variante="texto" onPress={salir} />
+      <Entrada indice={7}>
+        <Pressable
+          onPress={() => (haptica.toque(), router.push('/configuracion'))}
+          accessibilityRole="button"
+          accessibilityLabel="Configuración. Cómo me ves, tu cuenta y la versión"
+          style={({ pressed }) => [estilos.grupo, estilos.fila, { borderColor: tema.linea, backgroundColor: pressed ? tema.superficie : tema.papel }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Texto tipo="cuerpoFuerte">Configuración</Texto>
+            <Texto tipo="pequeno" suave>
+              Cómo me ves, tu cuenta y la versión
+            </Texto>
+          </View>
+          <Icono nombre="flecha" tamano={20} color={tema.textoSuave} />
+        </Pressable>
       </Entrada>
 
       <Hoja visible={editando !== null} alCerrar={() => setEditando(null)} titulo={editando ? TITULOS[editando] : ''}>
@@ -234,63 +236,6 @@ export default function SobreMi() {
         ) : null}
       </Hoja>
 
-      <Hoja visible={confirmarBorrar} alCerrar={() => setConfirmarBorrar(false)} titulo="¿Borro todo lo que sé?">
-        <View style={estilos.aviso}>
-          <Luca pose="atento" tamano={72} gesto="quieto" />
-          <Texto style={{ flex: 1 }}>Tus documentos, tus respuestas, tus lecciones y tus planes. No se puede deshacer. Tu cuenta se queda.</Texto>
-        </View>
-        <Boton titulo="Mejor no" onPress={() => setConfirmarBorrar(false)} />
-        {problemaBorrar ? <Aviso texto={problemaBorrar.mensaje} /> : null}
-        <Boton
-          titulo="Sí, borrar todo"
-          variante="texto"
-          cargando={borrando}
-          onPress={async () => {
-            haptica.firme();
-            setBorrando(true);
-            setProblemaBorrar(null);
-            try {
-              await borrarTodo();
-              setConfirmarBorrar(false);
-            } catch (e) {
-              setProblemaBorrar(comoProblema(e));
-            } finally {
-              setBorrando(false);
-            }
-          }}
-        />
-      </Hoja>
-
-      <Hoja visible={confirmarCuenta} alCerrar={() => setConfirmarCuenta(false)} titulo="¿Borro tu cuenta?">
-        <View style={estilos.aviso}>
-          <Luca pose="atento" tamano={72} gesto="quieto" />
-          <Texto style={{ flex: 1 }}>
-            {demo
-              ? 'Estás en la demostración: no hay cuenta que borrar. Salgo y los datos de prueba se van.'
-              : 'Tu cuenta y todo lo que sé de ti: documentos, respuestas, lecciones y planes. No se puede deshacer. Si vuelves, empiezas de cero.'}
-          </Texto>
-        </View>
-        <Boton titulo="Mejor no" onPress={() => setConfirmarCuenta(false)} />
-        {problemaCuenta ? <Aviso texto={problemaCuenta.mensaje} /> : null}
-        <Boton
-          titulo={demo ? 'Salir de la demostración' : 'Sí, borrar mi cuenta'}
-          variante="texto"
-          cargando={borrandoCuenta}
-          onPress={async () => {
-            haptica.firme();
-            if (demo) return salir();
-            setBorrandoCuenta(true);
-            setProblemaCuenta(null);
-            try {
-              await borrarCuenta();
-              await salir(); // sin sesión, el layout vuelve al login
-            } catch (e) {
-              setProblemaCuenta(comoProblema(e));
-              setBorrandoCuenta(false);
-            }
-          }}
-        />
-      </Hoja>
     </Pantalla>
   );
 }
@@ -302,5 +247,4 @@ const estilos = StyleSheet.create({
   cambiada: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   pronto: { flexDirection: 'row', alignItems: 'center', gap: Espacio.m, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: Forma.radio, padding: Espacio.m },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.s },
-  aviso: { flexDirection: 'row', alignItems: 'center', gap: Espacio.m },
 });

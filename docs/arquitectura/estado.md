@@ -137,6 +137,32 @@ Revisado en web con el árbol de accesibilidad: no hay controles sin nombre ni o
 - Android: no hay SDK ni emulador en este Mac.
 - VoiceOver real. Se revisó el árbol de accesibilidad en web.
 
+## App: Configuración (para el build 3)
+
+**Dónde:** "Configuración" es la última fila de Sobre mí y abre su propia pantalla (`app/configuracion.tsx`). Sobre mí es "lo que Luca sabe de ti"; la apariencia y la cuenta son de la app, no de la persona, y así esa pestaña queda con un solo trabajo. Cerrar sesión, borrar todo y borrar mi cuenta se mudaron tal cual (misma lógica y mismas hojas de confirmación).
+
+**Apariencia** ("Cómo me ves"): Automático, Clara u Oscura.
+- `lib/apariencia.ts` guarda la elección en `expo-secure-store` y la aplica con `Appearance.setColorScheme`. En RN 0.88, `'auto'` quita la elección y vuelve a seguir al sistema (verificado en `Libraries/Utilities/Appearance.js`).
+- Se aplica al importar el módulo desde `_layout`, antes del primer render: al abrir no parpadea.
+- Para lectores de pantalla, el selector es un `radiogroup` con `radio` y `aria-checked`.
+- En web, RN-web no trae `setColorScheme`, así que la sección no se muestra y la web sigue al navegador.
+
+**Al pie:** versión (`expo-constants`), build nativo (`Constants.platform.ios.buildNumber` o `android.versionCode`) e id corto de la actualización (`expo-updates`). El id solo aparece fuera de desarrollo y si la app no está corriendo el paquete embebido. No hay dependencias nuevas.
+
+**Verificado** en iPhone 16e con Expo Go (capturas en `apps/mobile/capturas/configuracion/`, fuera de git):
+- La pantalla en claro y en oscuro.
+- Cambiar a Oscura en vivo.
+- Cerrar Expo Go y reabrir: queda oscura desde el primer cuadro con el sistema en claro.
+- Automático siguiendo al simulador: claro, oscuro y de nuevo claro.
+- En web, la sección se esconde, la cuenta y la versión salen, y no hay errores en la consola.
+
+**No verificado:**
+- El número de build y el id de actualización en un build real. Expo Go no los trae, así que se ven en el build 3.
+- VoiceOver real.
+- Android.
+
+**Falta un ícono de engranaje** en `assets/iconos` para la fila (hoy usa la flecha). Es trabajo de diseño.
+
 ## Backend de Luca 1.0
 
 **Cuentas** (`packages/core/src/cuentas.ts`): neto del mes, prima, cesantías e intereses en año de 360 días, tarjeta diferida, pago mínimo (supuesto: 36 cuotas), préstamo de cuota fija con seguro, porcentaje del sueldo y `eventosDePlata(perfil, hoy)`. Leen las cifras legales de `conocimiento` en la fecha de la cuenta.
