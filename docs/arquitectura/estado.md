@@ -13,7 +13,7 @@ Lo que falta para cerrar la app 1.0, en orden:
 1. Hecho el 16 de noviembre: API desplegada, web conectada y primeras llamadas reales al modelo (ver "Producción").
 2. Juan David: URL de la web agregada en Supabase el 20 de noviembre. Falta probar un ingreso real con Google y con código al correo. Apple está sin configurar.
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
-4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): la tercera tanda, desde `v1` en `5e75007`, trae la Fase B y Configuración. APK de Android listo para instalar y build 4 de iPhone subido a App Store Connect. Falta: agregar testers en TestFlight, probar los dos en un teléfono real (lista en "Tercera tanda") y permitir `makers://` en Supabase para entrar con Google.
+4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): la tercera tanda, desde `v1` en `5e75007`, trae la Fase B y Configuración. APK de Android listo para instalar y build 4 de iPhone subido a App Store Connect; una actualización prendió el ingreso con Apple en el iPhone. Falta: agregar testers en TestFlight, probar los dos en un teléfono real (lista en "Tercera tanda") y permitir `makers://` en Supabase para entrar con Google.
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
@@ -286,13 +286,13 @@ En la rama `claude/builds-9b928c`, encima de `v1` (`2cee698`). No se lanzó ning
 
 **Ingreso con Apple nativo en iOS** (`src/app/login.tsx`): `expo-apple-authentication` con `signInAsync` y `supabase.auth.signInWithIdToken({ provider: 'apple', token })`, como dice la guía vigente de Supabase para Expo (sin nonce; el nombre se guarda en la cuenta solo la primera vez, que es cuando Apple lo manda). `ios.usesAppleSignIn: true` y el plugin en `app.json`. Cancelar la hoja de Apple no muestra nada; cualquier otro error de Apple sale en la voz de Luca. En Android y web, Apple sigue por OAuth.
 
-**Botones solo para proveedores activos:** `EXPO_PUBLIC_INGRESO_GOOGLE` y `EXPO_PUBLIC_INGRESO_APPLE`, en `.env.example` y en EAS (`preview` y `production`, hoy en `no`). Con `si` el botón aparece en todas partes. Apple acepta además `ios`: solo el ingreso nativo del iPhone. Hoy no se muestra ninguno de los dos, porque Supabase responde "provider is not enabled". La web en Vercel también lee estas variables: hay que agregarlas allá cuando se active un proveedor.
+**Botones solo para proveedores activos:** `EXPO_PUBLIC_INGRESO_GOOGLE` y `EXPO_PUBLIC_INGRESO_APPLE`, en `.env.example` y en EAS. Con `si` el botón aparece en todas partes. Apple acepta además `ios`: solo el ingreso nativo del iPhone. En EAS cada una es una sola variable compartida entre `preview` y `production`: al cambiarla, cambia en los dos. Desde el 20 de noviembre Apple está en `ios`, lo que en Android no tiene efecto, y Google sigue en `no`, porque su app en Google Cloud está en modo de prueba y solo deja entrar a un usuario. La web en Vercel también lee estas variables: hay que agregarlas allá cuando se active un proveedor.
 
-**Para activar Apple en el iPhone (Juan David):**
+**Apple en el iPhone, activado el 20 de noviembre** (detalle en "Tercera tanda"):
 
-1. Supabase > Authentication > Sign In / Providers > Apple: activar y poner `co.makers.luca` en Client IDs. Para el ingreso nativo no hace falta Services ID ni llave secreta. Para probar en Expo Go, agregar también `host.exp.Exponent`.
-2. En EAS: `npx eas-cli@latest env:set --name EXPO_PUBLIC_INGRESO_APPLE --value ios --environment preview --environment production --visibility plaintext`.
-3. Publicar una actualización al canal `production` (comando más abajo, con `--channel production --environment production`). La capacidad Sign in with Apple ya quedó activa en el App ID con el build 4 de iPhone, así que no hace falta otro build.
+1. Supabase > Authentication > Sign In / Providers > Apple: activo, con `co.makers.luca` en Client IDs y sin llave secreta. Para probar en Expo Go habría que agregar también `host.exp.Exponent`.
+2. EAS: `EXPO_PUBLIC_INGRESO_APPLE` en `ios`.
+3. Sign in with Apple quedó activo en el App ID con el build 4 de iPhone, y la actualización `01a1fb9b` prende el botón sin build nuevo.
 4. Apple en Android y web (valor `si`) necesita además la configuración OAuth web de Apple (Services ID y una llave secreta que se renueva cada 6 meses).
 
 **Borrar mi cuenta** (Sobre mí, debajo de "Borrar todo lo que sé"): confirmación, `DELETE /cuenta` y cierre de sesión. En la demostración solo sale. **Dependencia:** la API publicada tiene que tener `DELETE /cuenta`, o el botón falla. Según la sesión de infraestructura, ya está desplegada (ver "Tercera tanda").
@@ -310,19 +310,32 @@ npx eas-cli@latest update --channel preview --environment preview --message "qu�
 
 ### Tercera tanda (20 de noviembre, desde `v1` en `5e75007`)
 
-Trae la Fase B y la pantalla de Configuración. Las variables de ingreso siguen en `no`: Google y Apple no se muestran. Apple se puede prender después cambiando la variable y publicando una actualización. No se publicó ninguna actualización.
+Trae la Fase B y la pantalla de Configuración. Los builds salieron con las dos variables de ingreso en `no`. Después, una actualización prendió Apple en el iPhone (ver abajo).
 
 - **Android `preview`**, versión 1.0.0 (versionCode 1), canal `preview`, fingerprint `966f739`. Build `722be335-055f-4e3c-84d7-7d6f7f08d19d`, terminado en 24 minutos. Página de instalación: https://expo.dev/accounts/jdtorres59/projects/makers/builds/722be335-055f-4e3c-84d7-7d6f7f08d19d. APK directo: https://expo.dev/artifacts/eas/DEf9Ajbk7g5nsOqzniPkEdqNzPZm7LIDqZeDoV-LULM.apk. Tiene el mismo versionCode que el primer APK; si el teléfono no deja instalarlo encima, hay que desinstalar el anterior.
 - **iPhone `production`**, versión 1.0.0 (build 4), canal `production`, fingerprint `fc875ff`. Build `72866502-ec7c-4821-ad8c-14be0b869be6`, terminado en 6 minutos. Envío `d61527f3-40f5-41fc-bafe-252e2b414df5` en estado Succeeded: subido a App Store Connect y metadatos de TestFlight actualizados. Sale como build 4 y no 3 porque un primer intento subió el número y se canceló en la pregunta de la cuenta de Apple, sin crear build. Juan David lo lanzó desde su terminal: entró a Apple y EAS activó Sign in with Apple en el App ID y regeneró el perfil.
 
 **Verificado antes de lanzar:** typecheck, 63 pruebas, 7 evals, lint, `expo-doctor` 20/20 y `expo export` de iOS y Android. Para que pase typecheck hay que regenerar los tipos de rutas, que no están en git: basta con correr `expo start` una vez. Después de lanzar: los dos builds en FINISHED (`eas build:view`) y el envío en Succeeded (página del envío en expo.dev).
 
+**Actualización "Ingreso con Apple en iPhone" (20 de noviembre):** cambia solo `EXPO_PUBLIC_INGRESO_APPLE` a `ios`; el código es el del build 4 (commit `1f0215e`, que frente a `5e75007` solo toca este archivo). Juan David la publicó desde su terminal, porque el clasificador de permisos bloqueó a la sesión de builds:
+
+```bash
+cd apps/mobile
+npx eas-cli@latest update --channel production --platform ios --environment production --message "Ingreso con Apple en iPhone"
+```
+
+- Grupo `8fb5b290-ea30-49fc-acab-18f899ba140f`, id de iOS `01a1fb9b-6df8-7bae-9837-db219a6845f5`, rama y canal `production`.
+- Runtime `fc875ff0bc73899b6f38a8528b7a77a860ed39cf`, la misma del build 4. Antes de publicar coincidió con `npx expo-updates runtimeversion:resolve --platform ios`; después, `eas channel:view production` mostró el canal apuntando a ese grupo.
+- Un export de iOS con las variables de `production` (`eas env:exec production`) trae `{google:"no",apple:"ios"}` en el bundle.
+- Llega así: la app la baja en la primera apertura y la aplica en la segunda.
+
 **Por verificar en el teléfono:**
 
-- Al pie de Configuración: versión 1.0.0, el build (4 en iPhone, 1 en Android) y el id de la actualización. Mientras no se publique ninguna, debería correr el paquete embebido y no mostrar id.
-- Cambiar la apariencia (Automático, Clara, Oscura) y que se mantenga al cerrar y abrir la app.
-- "Borrar mi cuenta" con una cuenta real. Según la sesión de infraestructura, la API publicada ya tiene `DELETE /cuenta`. No lo comprobé: la API pide sesión antes de buscar la ruta, así que sin sesión cualquier ruta responde 401.
 - Que Apple termine de procesar el build 4 y aparezca en TestFlight.
+- Abrir la app, cerrarla y abrirla de nuevo: al pie de Configuración debería decir "Versión 1.0.0 · build 4 · actualización 01a1fb9b". En Android, "build 1" y sin actualización.
+- Que aparezca "Seguir con Apple" y que un ingreso real con Apple funcione.
+- Cambiar la apariencia (Automático, Clara, Oscura) y que se mantenga al cerrar y abrir la app.
+- "Borrar mi cuenta" con una cuenta de prueba. Según la sesión de infraestructura, la API publicada ya tiene `DELETE /cuenta`. No lo comprobé: la API pide sesión antes de buscar la ruta, así que sin sesión cualquier ruta responde 401.
 
 ## Despliegue de la API en Vercel (instrucciones originales)
 
