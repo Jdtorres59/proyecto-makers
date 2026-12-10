@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 9 de diciembre de 2026 (rama `claude/m0-backend-0abc06`; backend del Módulo 0).
+Última actualización: 10 de diciembre de 2026 (rama `claude/m0-app-a4a6ef`; app del Módulo 0).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -15,7 +15,7 @@ Lo que falta para cerrar la app 1.0, en orden:
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
 4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): la tercera tanda, desde `v1` en `5e75007`, trae la Fase B y Configuración. APK de Android listo para instalar y build 4 de iPhone subido a App Store Connect; una actualización prendió el ingreso con Apple en el iPhone. Falta: agregar testers en TestFlight, probar los dos en un teléfono real (lista en "Tercera tanda") y permitir `makers://` en Supabase para entrar con Google.
 
-Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (seis lecciones sin IA antes de pedir documentos, la transición y el límite con el Módulo 1). Decisión en `decisiones.md`. Falta el visto bueno de Juan David y la revisión de Juanjo; después se construye en tres partes: backend (esquema con `orden` 0, pasos `clasificar` y `simular`, contenido, `onboarded_at`), diseño (6 escenas, portada y medalla) y app (pasos nuevos, bienvenida sin pedir el desprendible). El backend está hecho en `claude/m0-backend-0abc06` (ver "Módulo 0: backend"); faltan diseño y app.
+Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (seis lecciones sin IA antes de pedir documentos, la transición y el límite con el Módulo 1). Decisión en `decisiones.md`. Falta el visto bueno de Juan David y la revisión de Juanjo; después se construye en tres partes: backend (esquema con `orden` 0, pasos `clasificar` y `simular`, contenido, `onboarded_at`), diseño (6 escenas, portada y medalla) y app (pasos nuevos, bienvenida sin pedir el desprendible). El backend está hecho en `claude/m0-backend-0abc06` (ver "Módulo 0: backend") y la app en `claude/m0-app-a4a6ef` (ver "Módulo 0: app"); falta diseño.
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
@@ -38,6 +38,33 @@ Rama `claude/m0-backend-0abc06`, cortada de `v1`. Contrato para la sesión de ap
 Cuentas nuevas en core, con prueba: `ahorroMensual(aporte, tasaEA, meses)` (aporte al final del mes, capitalización mensual con `tasaMensual`), `valorFuturo(monto, tasaAnual, años)` (precio con inflación o plata que rinde), `poderDeCompra(monto, inflacion, años)` y `simular`. Los supuestos del contenido (10 %, 28 %, 5 %, los gastos de Valentina) son constantes con nombre en `00-lo-basico.ts`, y el texto dice que son de ejemplo.
 
 Verificado: `pnpm typecheck` limpio (los 6 paquetes), `pnpm test` con 76 de 77 (la falla es la norma de usura vencida, que no se toca sin verificación humana), `pnpm eval` 7 de 7 y `expo lint` sin errores. **Pendiente: aplicar la migración en `makers-dev`**: el 9 de diciembre el proyecto estaba en pausa (`INACTIVE`) y no se reactivó sin permiso. Después de aplicarla hay que correr los avisos de seguridad y desplegar la API, porque `/bienvenida` necesita la columna.
+
+## Módulo 0: app (10 de diciembre de 2026)
+
+Rama `claude/m0-app-a4a6ef`, cortada de `v1` en `f2a039f` (incluye el backend). Solo toca `apps/mobile` menos `assets`.
+
+- **Pasos nuevos** (`components/pasos.tsx`). `clasificar`: una pila de tarjetas que se arrastran a una de dos cajas (RNGH 3 + Reanimated). Si cae en la caja equivocada, la tarjeta tiembla y vuelve. Cada tarjeta trae dos botones con el nombre de cada caja, para quien no arrastra (VoiceOver o motricidad). Un segundo toque mientras la tarjeta sale no la cuenta dos veces. `simular`: un deslizador en años y dos barras con las cifras de `simular()` de core; la app no calcula. Los dos están en `leccionDePrueba` (Aprender, interruptor de desarrollo, "ver los diez tipos de paso").
+- **Escena de fondo** en la lección (`Pantalla` con `fondo`; nombres en `lib/assets.ts`). El texto siempre va sobre un panel de papel. Mientras no existan las 6 escenas, la portada ni la medalla `00-lo-basico`, se ve el marco grabado vacío de `MarcoGrabado`.
+- **Primer uso**: login → autorización → `hola` → las 6 lecciones → `transicion` → `preguntas` → `listo`. `conocerte.tsx` se borró. "Saltar" queda visible en toda lección de la bienvenida y registra `modulo0_saltado { leccion }`. Terminar la lección 6 registra `modulo0_terminado` y lleva a la transición. Ahí hay tres caminos que registran `transicion_camino { camino }`: subir (hoja de subir → leyendo → confirmar), contar (`confirmar?contar=1`, el formulario de cuatro datos) y después. Los tres siguen a preguntas → listo. `listo` hace `POST /bienvenida`.
+- **Quién ve la bienvenida**: `_layout.tsx` decide con `GET /bienvenida` (`terminadaEn`). Mientras sea null, la persona solo puede estar en la bienvenida. Si sale a mitad del Módulo 0, vuelve a la primera lección sin terminar (según `lesson_progress`).
+- **Inicio**: a quien eligió "después" (no tiene salario) le aparece una vez la tarjeta "Cuando quieras, tus números", con subir, contar o "Ahora no". "Ahora no" la esconde y registra `inicio_numeros_descartado {}`. **Ese evento no está en `EventoDeUso` de core**: backend debe agregarlo al contrato o decidir quitarlo.
+- **Aprender**: "Lo básico" va primero, sin "Módulo X de 12". El conteo de 12 y el crecimiento de Luca dejan fuera `lo-basico`. Con `publicado: false`, el módulo sale bloqueado como los demás no publicados; el interruptor de desarrollo lo abre.
+
+Antes de que este build o una actualización OTA llegue a personas reales, **la API con `/bienvenida` tiene que estar desplegada**. La migración ya está en `makers-dev`. Si `GET /bienvenida` da 404, la carga inicial falla y la persona se queda en la pantalla de error, porque no hay un camino alterno. Si falla el POST, la persona entra igual y la próxima vez repite la bienvenida.
+
+Verificado el 10 de diciembre: `pnpm typecheck` limpio, `pnpm test` 76 de 77 (la norma de usura de siempre), `pnpm eval` 7 de 7 y `expo lint` sin errores. En el simulador de iOS (iPhone 17 Pro, Expo Go, "Probar sin cuenta"), en claro y en oscuro: autorización, hola, lecciones con escena, clasificar arrastrando y con los botones, simular, salir a mitad del módulo y volver, Saltar, los tres caminos hasta preguntas y listo, la tarjeta de Inicio con "Ahora no", el orden de Aprender y la pantalla del módulo. Capturas en la carpeta de notas de la sesión (`m0-app-capturas`).
+
+No verificado:
+- `/bienvenida` y la tabla `events` reales: la API nueva no estaba desplegada, así que todo se probó contra la fuente de muestra, que solo escribe los eventos en la consola.
+- Volver a mitad del módulo con datos guardados: en modo de prueba el estado se pierde al cerrar la app.
+- VoiceOver en un teléfono.
+- Las ilustraciones reales.
+- La web.
+
+Límites conocidos:
+- Al volver a una lección se empieza en su primer paso, porque el avance dentro de la lección no se guarda.
+- En `clasificar`, con muchas tarjetas las fichas de las cajas ocupan 2 o 3 líneas y la pantalla necesita scroll.
+- En Expo Go, el botón flotante del menú de desarrollo tapa la mitad de "Saltar". En un build no aparece.
 
 ## Luca 1.0: en qué paso va
 
