@@ -12,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from biblioteca import AQUI, ASSETS, ESTILO, TRAZO, FONDO, ESCENA
 
 LADO_ESCENA = 1200  # van de fondo a todo el ancho del teléfono; 640 se vería blando a 3x
+# Huecos de fondo encerrados por un brazo en la cadera, en coordenadas del PNG crudo de este intento
+HUECOS = {'m0-necesidad-gusto': ['931,583'], 'm0-tus-numeros': ['295,599']}
 
 GRUPO = ('Sin personas: solo Luca y objetos. Fondo blanco puro #FFFFFF liso y uniforme, sin piso, sin sombra, sin formas de fondo. '
          'Formato horizontal 3:2. Composición compacta: el grupo va junto en el centro y ocupa el 70 % del ancho, con márgenes '
@@ -26,8 +28,9 @@ for n, d in [
     ('m0-necesidad-gusto', 'Un celular grande de pie con tres burbujas de notificación en la pantalla, cada una con el dibujo simple de una bolsa '
                            'de domicilio, y al lado una vitrina pequeña con un par de zapatos; Luca entre los dos, con una mano en el mentón, '
                            'mira de uno a otro.'),
-    ('m0-crece', 'Un tarro de vidrio con tierra y unas monedas en el fondo, del que sale una matica con cuatro hojas; Luca agachado '
-                 'al lado la mira crecer con ternura, con una regadera pequeña en la mano.'),
+    ('m0-crece', 'Un tarro de vidrio con tierra y unas monedas en el fondo, del que sale una matica con cuatro hojas; Luca de pie '
+                 'al lado, un poco más alto que el tarro, la mira crecer con ternura. Luca tiene solo dos brazos: con una mano inclina '
+                 'una regadera pequeña sobre la matica y la otra cuelga relajada. El tarro está separado de Luca y no tiene nada detrás.'),
     ('m0-cobra', 'La caja abierta de un celular nuevo con el celular adentro y una etiqueta de precio en blanco que cuelga de un hilo; '
                  'Luca la mira con cautela, con los brazos cruzados.'),
     ('m0-precios', 'Un corrientazo servido en una bandeja: plato de sopa, plato con arroz, carne y tajadas de plátano, y un vaso de jugo; '
@@ -92,7 +95,7 @@ def procesar(crudo):
             im = Image.open(src).convert('RGB'); im.thumbnail((1200, 1200)); im.save(dst, 'WEBP', quality=84, method=6)
         else:
             lado = LADO_ESCENA if carpeta == 'escenas' else 640
-            subprocess.run([sys.executable, str(AQUI / 'recortar.py'), str(src), str(dst), str(lado)], check=True, capture_output=True)
+            subprocess.run([sys.executable, str(AQUI / 'recortar.py'), str(src), str(dst), str(lado), *HUECOS.get(nombre, [])], check=True, capture_output=True)
         hechos += 1
     print(f'{hechos} de {len(P)} piezas procesadas')
 

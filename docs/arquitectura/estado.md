@@ -17,6 +17,8 @@ Lo que falta para cerrar la app 1.0, en orden:
 
 Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (seis lecciones sin IA antes de pedir documentos, la transición y el límite con el Módulo 1). Decisión en `decisiones.md`. Falta el visto bueno de Juan David y la revisión de Juanjo; después se construye en tres partes: backend (esquema con `orden` 0, pasos `clasificar` y `simular`, contenido, `onboarded_at`), diseño (6 escenas, portada y medalla) y app (pasos nuevos, bienvenida sin pedir el desprendible). Nada de eso está construido.
 
+Módulo 0, diseño, 10 de diciembre (rama `claude/m0-diseno-c141cb`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. Falta que la app sume esos nombres a `ESCENAS` y `MODULOS` de `apps/mobile/src/lib/assets.ts` (los archivos ya entran solos por `require.context`).
+
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
 ## Luca 1.0: en qué paso va

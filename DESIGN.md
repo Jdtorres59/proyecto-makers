@@ -70,13 +70,13 @@ Viven en `apps/mobile/assets/` y la app los usa por estos nombres. Las ilustraci
 
 **Crecimiento** (`crecimiento/`): `0-semilla`, `1-brote`, `2-plantula`, `3-arbolito`, `4-arbol`. Etapa según módulos terminados: 0, 1 a 3, 4 a 7, 8 a 11, 12.
 
-**Portadas** (`portadas/`, 3:2): `01-desprendible`, `02-prima-cesantias`, `03-plan-del-mes`, `04-colchon`, `05-costo-deuda`, `06-tarjeta`, `07-historial`, `08-si-no-puedo-pagar`, `09-fraudes`, `10-invertir-simple`, `11-primera-inversion`, `12-cripto`
+**Portadas** (`portadas/`, 3:2): `00-lo-basico` (Módulo 0), `01-desprendible`, `02-prima-cesantias`, `03-plan-del-mes`, `04-colchon`, `05-costo-deuda`, `06-tarjeta`, `07-historial`, `08-si-no-puedo-pagar`, `09-fraudes`, `10-invertir-simple`, `11-primera-inversion`, `12-cripto`
 
-**Medallas** (`medallas/`): los mismos doce nombres que las portadas. Si el módulo no está ganado, se usa `grabado/medalla-bloqueada.svg`.
+**Medallas** (`medallas/`): los mismos trece nombres que las portadas. Si el módulo no está ganado, se usa `grabado/medalla-bloqueada.svg`.
 
 **Objetos** (`objetos/`): `desprendible`, `extracto`, `sobre-prima`, `tarjeta`, `calendario`, `tarro`, `lupa`
 
-**Escenas** (`escenas/`): `subir-documento`, `leyendo`, `vacio`, `sin-conexion`
+**Escenas** (`escenas/`): `subir-documento`, `leyendo`, `vacio`, `sin-conexion`. Las del Módulo 0, una por lección: `m0-flujo`, `m0-necesidad-gusto`, `m0-crece`, `m0-cobra`, `m0-precios`, `m0-tus-numeros` (1200 px de lado mayor, sin variante oscura, como las demás)
 
 **Sistema de grabado** (`grabado/`, SVG salvo el grano)
 - `grano.png`, `grano-oscuro.png`: textura de 256 px que se repite sobre la pantalla
