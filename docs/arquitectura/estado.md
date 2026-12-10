@@ -15,6 +15,8 @@ Lo que falta para cerrar la app 1.0, en orden:
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
 4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): la tercera tanda, desde `v1` en `5e75007`, trae la Fase B y Configuración. APK de Android listo para instalar y build 4 de iPhone subido a App Store Connect; una actualización prendió el ingreso con Apple en el iPhone. Falta: agregar testers en TestFlight, probar los dos en un teléfono real (lista en "Tercera tanda") y permitir `makers://` en Supabase para entrar con Google.
 
+Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (seis lecciones sin IA antes de pedir documentos, la transición y el límite con el Módulo 1). Decisión en `decisiones.md`. Falta el visto bueno de Juan David y la revisión de Juanjo; después se construye en tres partes: backend (esquema con `orden` 0, pasos `clasificar` y `simular`, contenido, `onboarded_at`), diseño (6 escenas, portada y medalla) y app (pasos nuevos, bienvenida sin pedir el desprendible). Nada de eso está construido.
+
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
 ## Luca 1.0: en qué paso va

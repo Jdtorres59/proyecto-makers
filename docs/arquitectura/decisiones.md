@@ -2,6 +2,10 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-09 · Módulo 0 antes de pedir documentos
+
+**La primera experiencia deja de pedir el desprendible. Antes va un Módulo 0 ("Lo básico"): seis lecciones deterministas, sin IA y sin datos de la persona, con un personaje ficticio (Valentina).** Lo decidió Juan David. Pedir documentos desde el primer minuto genera fricción y desconfianza, y el equipo ya lo marcaba como el supuesto más riesgoso (`docs/ideas/04`). Al final, una transición invita a subir el desprendible, a contar los números o a seguir sin ellos. Se aparta de la recomendación de `docs/ideas/10` §2 ("no propongo un módulo cero de teoría al inicio") porque no es teoría: es práctica con predicción y revelación, y los conceptos se siguen presentando justo a tiempo en sus módulos. El contenido y el límite con el Módulo 1 están en `docs/ideas/11 - Modulo 0.md`, que espera el visto bueno de Juan David y la revisión de Juanjo antes de construirse. Lo haría cambiar que la medición (terminar, saltar, camino escogido) muestre que menos gente llega a dar sus números.
+
 ## 2026-11-20 · Borrar la cuenta
 
 **Borrar la cuenta es una ruta aparte, `DELETE /cuenta`, no un parámetro de `DELETE /yo`.** Hace lo mismo que `DELETE /yo` (archivos y filas) y después borra el usuario de Supabase Auth con la llave secreta, lo que arrastra las autorizaciones (`consents`). Ruta aparte porque es irreversible y se distingue a simple vista en el código y en los registros: un parámetro olvidado o mal puesto no debe borrar una cuenta. Lo pide Apple para publicar en la App Store. `DELETE /yo` sigue igual: borra lo que Luca sabe y conserva la cuenta.
