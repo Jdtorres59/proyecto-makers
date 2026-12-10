@@ -216,12 +216,14 @@ export const Bienvenida = z.object({ terminadaEn: z.iso.datetime().nullable() })
 export type Bienvenida = z.infer<typeof Bienvenida>;
 
 /**
- * Eventos de uso del Módulo 0 y su transición. La app los inserta en la tabla `events` (name, properties).
- * `leccion` es el id de la lección donde la persona tocó "Saltar".
+ * Eventos de uso del Módulo 0, su transición y la oferta de Inicio. La app los inserta en la tabla `events` (name, properties).
+ * `leccion` es el id de la lección donde la persona tocó "Saltar". `inicio_numeros_descartado` es el "Ahora no"
+ * de la oferta de dar los números en Inicio: la app lo lee para no repetirla.
  */
 export const EventoDeUso = z.discriminatedUnion("name", [
   z.object({ name: z.literal("modulo0_terminado"), properties: z.object({}) }),
   z.object({ name: z.literal("modulo0_saltado"), properties: z.object({ leccion: z.string() }) }),
   z.object({ name: z.literal("transicion_camino"), properties: z.object({ camino: z.enum(["subir", "contar", "despues"]) }) }),
+  z.object({ name: z.literal("inicio_numeros_descartado"), properties: z.object({}) }),
 ]);
 export type EventoDeUso = z.infer<typeof EventoDeUso>;

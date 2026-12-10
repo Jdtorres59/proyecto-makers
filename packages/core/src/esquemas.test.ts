@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Modulo, Paso, PerfilFinanciero } from "./esquemas";
+import { EventoDeUso, Modulo, Paso, PerfilFinanciero } from "./esquemas";
 
 test("un perfil vacío es válido: Luca empieza sin saber nada", () => {
   const vacio = { nombre: null, empresa: null, cargo: null, salario: null, diaDePago: null, fechaIngreso: null, deudas: [], meta: null, vivienda: null };
@@ -41,4 +41,17 @@ test("clasificar y simular validan su forma", () => {
   expect(Paso.parse(simular)).toEqual(simular);
   expect(() => Paso.parse({ ...simular, calculo: "poder_de_compra" })).toThrow();
   expect(() => Paso.parse({ ...simular, variable: { ...simular.variable, inicial: 25 } })).toThrow();
+});
+
+test("los eventos de uso que registra la app son válidos y los desconocidos no", () => {
+  for (const evento of [
+    { name: "modulo0_terminado", properties: {} },
+    { name: "modulo0_saltado", properties: { leccion: "m0-crece" } },
+    { name: "transicion_camino", properties: { camino: "contar" } },
+    { name: "inicio_numeros_descartado", properties: {} },
+  ]) {
+    expect(EventoDeUso.parse(evento)).toEqual(evento);
+  }
+  expect(() => EventoDeUso.parse({ name: "transicion_camino", properties: { camino: "otro" } })).toThrow();
+  expect(() => EventoDeUso.parse({ name: "evento_inventado", properties: {} })).toThrow();
 });
