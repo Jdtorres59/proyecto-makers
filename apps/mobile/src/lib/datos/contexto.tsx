@@ -1,4 +1,4 @@
-import type { Decision, DocumentoLeido, EventoDePlata, EventoIA, Modulo, PerfilFinanciero, Progreso } from '@makers/core';
+import type { Decision, DocumentoLeido, EventoDePlata, EventoDeUso, EventoIA, Modulo, PerfilFinanciero, Progreso } from '@makers/core';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 
 import { fuenteDeApi } from './api';
@@ -33,9 +33,15 @@ type Estado = {
   /** La decisión abierta (creada y sin cerrar) y los dos papeles que la persona subió para ella. */
   decisionEnCurso: Decision | null;
   papeles: { extracto: string | null; oferta: string | null };
-  /** Archivo elegido en "conocerte" que la pantalla de lectura va a leer. */
+  /** Archivo elegido para el desprendible que la pantalla de lectura va a leer. */
   archivoPendiente: Archivo | null;
+  /** La persona terminó la bienvenida (GET /bienvenida), no "ya tiene salario". */
   bienvenidaLista: boolean;
+  /** Inicio le ofrece dar sus números a quien no los dio, hasta que diga "Ahora no". */
+  ofrecerNumeros: boolean;
+  descartarOfertaNumeros(): void;
+  /** Eventos de medición del Módulo 0 (tabla `events`). */
+  registrarEvento(e: EventoDeUso): void;
   elegirArchivo(a: Archivo | null): void;
   /** Lee el desprendible pendiente y aprende de él lo que pueda (en la demo, el papel ficticio trae todo). */
   leerDesprendible(): Promise<DocumentoLeido>;
@@ -44,7 +50,8 @@ type Estado = {
   /** La persona corrige un monto que Luca leyó. Si es el salario, también cambia el perfil. */
   corregirRenglon(docId: string, clave: string, monto: number): void;
   actualizarPerfil(cambios: Partial<PerfilFinanciero>): Promise<void>;
-  terminarBienvenida(): void;
+  /** POST /bienvenida y entra a la app. */
+  terminarBienvenida(): Promise<void>;
   terminarLeccion(id: string): void;
   ganarMedalla(modulo: string): void;
   guardarPlanPrima(plan: Destino[]): void;
@@ -72,6 +79,8 @@ export function useLuca() {
 const PROGRESO_VACIO: Progreso = { leccionesTerminadas: [], medallas: [] };
 const sinRepetir = (lista: string[], id: string) => (lista.includes(id) ? lista : [...lista, id]);
 const CLAVES_SALARIO = ['salario_basico', 'salario'];
+/** Evento que guarda el "Ahora no" de la oferta de Inicio: así no se repite en otra sesión ni en otro teléfono. */
+const NUMEROS_DESCARTADOS = 'inicio_numeros_descartado';
 
 /** Día 15 del mes siguiente: primera cuota de una decisión de deuda. */
 function primeraCuotaDesde(hoy: string) {
@@ -100,6 +109,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
   const [papeles, setPapeles] = useState<Estado['papeles']>({ extracto: null, oferta: null });
   const [archivoPendiente, setArchivoPendiente] = useState<Archivo | null>(null);
   const [bienvenidaLista, setBienvenidaLista] = useState(false);
+  const [numerosDescartados, setNumerosDescartados] = useState(false);
   const [verBorradores, setVerBorradores] = useState(__DEV__);
 
   const refrescarDerivados = useCallback(
@@ -117,7 +127,14 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     if (demo) reiniciarMuestra();
     (async () => {
       try {
-        const [p, docs, prog] = await Promise.all([fuente.perfil(), fuente.documentos(), fuente.progreso()]);
+        const [p, docs, prog, bienvenida, descartados] = await Promise.all([
+          fuente.perfil(),
+          fuente.documentos(),
+          fuente.progreso(),
+          fuente.bienvenida(),
+          // Si esto falla, a lo sumo se ofrece una vez más: no vale la pena bloquear la entrada.
+          fuente.yaRegistrado(NUMEROS_DESCARTADOS).catch(() => false),
+        ]);
         const [ev, mods] = await Promise.all([fuente.eventos(p), fuente.modulos(p)]);
         if (!vigente) return;
         setPerfil(p);
@@ -125,8 +142,8 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
         setProgreso(prog);
         setEventos(ev);
         setModulos(mods);
-        // Quien ya le contó su salario a Luca no repite la bienvenida.
-        setBienvenidaLista(!demo && p.salario !== null);
+        setBienvenidaLista(bienvenida.terminadaEn !== null);
+        setNumerosDescartados(descartados);
         setCarga('listo');
       } catch (e) {
         if (vigente) setCarga(comoProblema(e));
@@ -174,6 +191,12 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     papeles,
     archivoPendiente,
     bienvenidaLista,
+    ofrecerNumeros: bienvenidaLista && perfil?.salario === null && !numerosDescartados,
+    descartarOfertaNumeros() {
+      setNumerosDescartados(true);
+      fuente.registrarEvento(NUMEROS_DESCARTADOS, {});
+    },
+    registrarEvento: (e) => void fuente.registrarEvento(e.name, e.properties),
     elegirArchivo: setArchivoPendiente,
     async leerDesprendible() {
       const archivo = archivoPendiente ?? { uri: '', nombre: 'desprendible', mime: 'application/pdf', pista: 'desprendible' as const };
@@ -205,7 +228,11 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     actualizarPerfil: async (cambios) => {
       if (perfil) await guardarPerfil({ ...perfil, ...cambios });
     },
-    terminarBienvenida: () => setBienvenidaLista(true),
+    async terminarBienvenida() {
+      // Entra aunque el POST falle: lo peor que pasa es repetir la bienvenida la próxima vez, con su progreso guardado.
+      await fuente.terminarBienvenida().catch((e) => console.warn('No se marcó la bienvenida', e));
+      setBienvenidaLista(true);
+    },
     terminarLeccion(id) {
       setProgreso((p) => ({ ...p, leccionesTerminadas: sinRepetir(p.leccionesTerminadas, id) }));
       fuente.sumarProgreso({ leccionesTerminadas: [id], medallas: [] }).then(setProgreso, () => {});
@@ -243,6 +270,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       setPerfil(p);
       await refrescarDerivados(p);
       setBienvenidaLista(false);
+      setNumerosDescartados(false);
     },
     borrarCuenta: () => fuente.borrarCuenta(),
     verBorradores: __DEV__ && verBorradores,
@@ -250,6 +278,9 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
   };
   return <Contexto value={valor}>{children}</Contexto>;
 }
+
+/** Los 12 módulos del núcleo: el Módulo 0 (Lo básico) no cuenta para el crecimiento ni para "de 12". */
+export const nucleo = (modulos: Modulo[]) => modulos.filter((m) => m.orden > 0);
 
 /** Etapa de crecimiento de Luca según módulos terminados (DESIGN.md): 0, 1 a 3, 4 a 7, 8 a 11, 12. */
 export function etapaDeCrecimiento(terminados: number) {

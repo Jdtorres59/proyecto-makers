@@ -1,9 +1,9 @@
 import { hoyEnColombia } from '@makers/conocimiento';
 import { modulosPara } from '@makers/contenido';
-import type { Decision, DocumentoLeido, EventoDePlata, EventoIA, PerfilFinanciero, Progreso } from '@makers/core';
+import type { Bienvenida, Decision, DocumentoLeido, EventoDePlata, EventoIA, PerfilFinanciero, Progreso } from '@makers/core';
 
 import { api } from '../api';
-import { supabase } from '../supabase';
+import { registrarEvento, supabase } from '../supabase';
 import { comoProblema, mensajeDe, ProblemaLuca, problemaDeRespuesta } from './errores';
 import type { Archivo, FuenteDeDatos } from './fuente';
 
@@ -105,6 +105,15 @@ export const fuenteDeApi: FuenteDeDatos = {
       (r) => leerEventos(r, alEvento),
     ),
   cerrarDecision: (decisionId, cierre) => llamar(() => api.decisiones[':id'].cerrar.$post({ param: { id: decisionId }, json: cierre }), comoJson<Decision>),
+
+  bienvenida: () => llamar(() => api.bienvenida.$get(), comoJson<Bienvenida>),
+  terminarBienvenida: () => llamar(() => api.bienvenida.$post(), comoJson<Bienvenida>),
+  registrarEvento,
+  async yaRegistrado(name) {
+    const { count, error } = await supabase.from('events').select('id', { count: 'exact', head: true }).eq('name', name);
+    if (error) throw comoProblema(new TypeError(error.message));
+    return (count ?? 0) > 0;
+  },
 
   borrarTodo: () => llamar(() => api.yo.$delete(), async () => undefined),
   borrarCuenta: () => llamar(() => api.cuenta.$delete(), async () => undefined),

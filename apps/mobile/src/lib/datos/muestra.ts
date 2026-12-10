@@ -123,6 +123,8 @@ let guardado: PerfilFinanciero = PERFIL_VACIO;
 
 let documentosGuardados: DocumentoLeido[] = [];
 let progresoGuardado: Progreso = { leccionesTerminadas: [], medallas: [] };
+let bienvenidaTerminada: string | null = null;
+let eventosRegistrados: string[] = [];
 
 /** Respuesta escrita de Luca en la conversación de la decisión (sin modelo). */
 const RESPUESTA_DEMO = 'Entiendo. Es una decisión que vale la pena mirar con calma y con tus números, no a ojo.';
@@ -161,11 +163,15 @@ export const fuenteDeMuestra: FuenteDeDatos = {
     alEvento({ tipo: 'fin', runId: null, estado: 'ok' });
   },
   cerrarDecision: async (id, cierre) => ({ id, pregunta: '¿Mínimo, diferir o préstamo?', documentos: cierre.documentos, caminoElegido: cierre.caminoElegido, motivos: cierre.motivos, nota: cierre.nota, creadaEn: new Date().toISOString() }),
-  borrarTodo: async () => {
-    guardado = PERFIL_VACIO;
-    documentosGuardados = [];
-    progresoGuardado = { leccionesTerminadas: [], medallas: [] };
+  bienvenida: async () => ({ terminadaEn: bienvenidaTerminada }),
+  terminarBienvenida: async () => ({ terminadaEn: (bienvenidaTerminada ??= new Date().toISOString()) }),
+  registrarEvento: async (name, properties) => {
+    eventosRegistrados.push(name);
+    // Para revisar la medición en el recorrido: sale en la consola de Metro.
+    if (__DEV__) console.log('[evento de muestra]', name, JSON.stringify(properties));
   },
+  yaRegistrado: async (name) => eventosRegistrados.includes(name),
+  borrarTodo: async () => reiniciarMuestra(),
   // En la demostración no hay cuenta: solo se vuelve a empezar.
   borrarCuenta: async () => reiniciarMuestra(),
 };
@@ -175,6 +181,8 @@ export function reiniciarMuestra() {
   guardado = PERFIL_VACIO;
   documentosGuardados = [];
   progresoGuardado = { leccionesTerminadas: [], medallas: [] };
+  bienvenidaTerminada = null;
+  eventosRegistrados = [];
 }
 
 /** Lo que el desprendible le enseña a Luca del perfil. */

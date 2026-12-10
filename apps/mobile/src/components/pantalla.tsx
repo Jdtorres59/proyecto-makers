@@ -19,10 +19,12 @@ type Props = {
   cabecera?: ReactNode;
   /** En pestañas la barra ya cuida el borde inferior. */
   conPestanas?: boolean;
+  /** Ilustración fija detrás del contenido (la escena de una lección). El contenido se desliza por encima. */
+  fondo?: ReactNode;
 };
 
 /** Andamio de toda pantalla: fondo, área segura, scroll para pantallas chicas y letra grande, ancho máximo. */
-export function Pantalla({ children, pie, cabecera, conPestanas }: Props) {
+export function Pantalla({ children, pie, cabecera, conPestanas, fondo }: Props) {
   const tema = useTema();
   // Con el contenido desplazado, la cabecera gana un borde: el texto se corta en una línea, no contra el botón.
   const [desplazada, setDesplazada] = useState(false);
@@ -35,12 +37,20 @@ export function Pantalla({ children, pie, cabecera, conPestanas }: Props) {
             <View style={estilos.cabecera}>{cabecera}</View>
           </View>
         ) : null}
-        <ScrollView
-          scrollEventThrottle={32}
-          onScroll={cabecera ? (e) => setDesplazada(e.nativeEvent.contentOffset.y > 4) : undefined}
-          contentContainerStyle={[estilos.contenido, pie ? { paddingBottom: Espacio.xxxl + Espacio.l } : null]} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
+        <View style={estilos.fondo}>
+          {fondo ? (
+            <View style={[StyleSheet.absoluteFill, { alignItems: 'center' }]} pointerEvents="none" accessible={false} aria-hidden importantForAccessibility="no-hide-descendants">
+              {fondo}
+            </View>
+          ) : null}
+          <ScrollView
+            scrollEventThrottle={32}
+            onScroll={cabecera ? (e) => setDesplazada(e.nativeEvent.contentOffset.y > 4) : undefined}
+            contentContainerStyle={[estilos.contenido, pie ? { paddingBottom: Espacio.xxxl + Espacio.l } : null]}
+            keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </View>
         {pie ? <View style={[estilos.pie, { backgroundColor: tema.fondo, borderTopColor: tema.lineaSuave }]}>{pie}</View> : null}
       </KeyboardAvoidingView>
       <Grano />

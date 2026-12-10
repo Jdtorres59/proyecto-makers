@@ -35,9 +35,11 @@ export default function ModuloPantalla() {
         </View>
       </Entrada>
       <Entrada indice={1} style={{ gap: Espacio.s }}>
-        <Texto tipo="pequeno" suave>
-          Módulo {m.orden} de 12
-        </Texto>
+        {m.orden >= 1 && m.orden <= 12 ? (
+          <Texto tipo="pequeno" suave>
+            Módulo {m.orden} de 12
+          </Texto>
+        ) : null}
         <Texto tipo="titulo">{m.titulo}</Texto>
         <Texto suave>{m.promesa}</Texto>
         {!m.publicado ? (

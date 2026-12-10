@@ -1,7 +1,23 @@
-import { formatearCOP, type Paso } from '@makers/core';
-import { useEffect, useState } from 'react';
+import { formatearCOP, type Paso, simular } from '@makers/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, {
+  type AnimatedRef,
+  FadeIn,
+  FadeInDown,
+  Easing,
+  Keyframe,
+  measure,
+  type SharedValue,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Apilado, Espacio, Forma, Fuente, Movimiento, useLetraGrande, useTema } from '@/constants/tema';
 import { haptica } from '@/lib/haptica';
@@ -42,6 +58,10 @@ export function PasoVista({ paso, alListo, alCumplirAccion }: Props) {
       return <Regla paso={paso} alListo={alListo} />;
     case 'accion':
       return <Accion paso={paso} alListo={alListo} alCumplir={alCumplirAccion} />;
+    case 'clasificar':
+      return <Clasificar paso={paso} alListo={alListo} />;
+    case 'simular':
+      return <Simular paso={paso} alListo={alListo} />;
   }
 }
 
@@ -403,7 +423,7 @@ function Comparar({ paso, alListo }: De<'comparar'>) {
   const [elegido, setElegido] = useState<string | null>(null);
   const maximo = Math.max(...paso.caminos.map((c) => c.total));
   return (
-    <View style={estilos.columna}>
+    <View style={estilos.columnaJunta}>
       <Entrada indice={0}>
         <BurbujaLuca texto={paso.pregunta} pose="muestra" />
       </Entrada>
@@ -524,8 +544,336 @@ function Accion({ paso, alListo, alCumplir }: De<'accion'> & { alCumplir?: () =>
   );
 }
 
+/** La caja bajo el dedo (0 o 1), o -1 si no hay ninguna. Corre en el hilo de la interfaz. */
+function cajaBajo(cajas: AnimatedRef<View>[], x: number, y: number) {
+  'worklet';
+  for (let i = 0; i < cajas.length; i++) {
+    const m = measure(cajas[i]);
+    if (m && x >= m.pageX && x <= m.pageX + m.width && y >= m.pageY && y <= m.pageY + m.height) return i;
+  }
+  return -1;
+}
+
+/** La tarjeta de abajo sube al frente: nada aparece de la nada. */
+const SIGUIENTE = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: 10 }, { scale: 0.94 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: Easing.out(Easing.cubic) },
+}).duration(240);
+/** La tarjeta bien ubicada aparece en su caja desde 0,6, con un leve rebote. */
+const FICHA = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.6 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.out(Easing.back(1.6)) },
+}).duration(280);
+
+/**
+ * Mazo de tarjetas y dos cajas. La de arriba se arrastra a una caja: si es la suya entra, si no vuelve con una
+ * sacudida. Cada tarjeta trae además un botón por caja, para VoiceOver y para quien no arrastra.
+ */
+function Clasificar({ paso, alListo }: De<'clasificar'>) {
+  const cajaA = useAnimatedRef<View>();
+  const cajaB = useAnimatedRef<View>();
+  const cajas = [cajaA, cajaB];
+  const encima = useSharedValue(-1);
+  const [ubicadas, setUbicadas] = useState<string[]>([]);
+  const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
+  const pendientes = paso.tarjetas.filter((t) => !ubicadas.includes(t.id));
+  const actual = pendientes[0];
+  const terminado = !actual;
+
+  useEffect(() => {
+    if (!terminado) return;
+    haptica.logro();
+    alListo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terminado]);
+
+  /** true si la tarjeta de arriba va en esa caja. */
+  const elegir = (grupo: string) => {
+    const bien = grupo === actual.grupo;
+    const caja = paso.grupos.find((g) => g.id === grupo)!.texto;
+    if (bien) haptica.eleccion();
+    else haptica.firme();
+    setAviso((a) => ({ texto: bien ? `Bien, esa va en ${caja}.` : `Esa no va en ${caja}. Prueba en la otra caja.`, n: (a?.n ?? 0) + 1 }));
+    return bien;
+  };
+
+  return (
+    <View style={estilos.columnaJunta}>
+      <Entrada indice={0}>
+        <BurbujaLuca texto={paso.pregunta} pose="piensa" />
+      </Entrada>
+      {/* Encima de las cajas: la tarjeta arrastrada pasa por delante. */}
+      <Entrada indice={1} style={{ gap: Espacio.s, zIndex: 2 }}>
+        {actual ? (
+          <>
+            <Texto tipo="pequeno" suave style={{ textAlign: 'center' }}>
+              Tarjeta {ubicadas.length + 1} de {paso.tarjetas.length}
+            </Texto>
+            <View style={{ paddingBottom: Espacio.m }}>
+              {pendientes.length > 2 ? <CapaMazo nivel={2} /> : null}
+              {pendientes.length > 1 ? <CapaMazo nivel={1} /> : null}
+              <Animated.View key={actual.id} entering={SIGUIENTE}>
+                <TarjetaClasificable
+                  texto={actual.texto}
+                  grupos={paso.grupos}
+                  cajas={cajas}
+                  encima={encima}
+                  alElegir={elegir}
+                  alUbicar={() => setUbicadas((u) => (u.includes(actual.id) ? u : [...u, actual.id]))}
+                />
+              </Animated.View>
+            </View>
+          </>
+        ) : (
+          <Animated.View entering={FadeInDown.springify().damping(Movimiento.resorte.damping)}>
+            <Nota bien texto="Todo quedó en su caja." />
+          </Animated.View>
+        )}
+      </Entrada>
+      <Entrada indice={2} style={{ gap: Espacio.s, zIndex: 1 }}>
+        <View style={estilos.cajas}>
+          {paso.grupos.map((g, i) => (
+            <Caja key={g.id} caja={cajas[i]} indice={i} encima={encima} titulo={g.texto} tarjetas={paso.tarjetas.filter((t) => t.grupo === g.id && ubicadas.includes(t.id))} />
+          ))}
+        </View>
+        {actual ? (
+          <Texto key={aviso?.n} tipo="pequeno" style={{ textAlign: 'center', minHeight: 19 }} accessibilityLiveRegion="polite">
+            {aviso?.texto ?? 'Arrástrala a su caja o toca un botón.'}
+          </Texto>
+        ) : null}
+      </Entrada>
+    </View>
+  );
+}
+
+/** Papel de las tarjetas que esperan debajo de la de arriba. */
+function CapaMazo({ nivel }: { nivel: 1 | 2 }) {
+  const tema = useTema();
+  return <View style={[estilos.capaMazo, { left: Espacio.m * nivel, right: Espacio.m * nivel, top: 6 * nivel, bottom: Espacio.m + Forma.sombra - 6 * nivel, backgroundColor: tema.superficie, borderColor: tema.linea }]} />;
+}
+
+function TarjetaClasificable({
+  texto,
+  grupos,
+  cajas,
+  encima,
+  alElegir,
+  alUbicar,
+}: {
+  texto: string;
+  grupos: readonly { id: string; texto: string }[];
+  cajas: AnimatedRef<View>[];
+  encima: SharedValue<number>;
+  /** true si acertó. */
+  alElegir(grupo: string): boolean;
+  /** Terminó de entrar en su caja. */
+  alUbicar(): void;
+}) {
+  const tema = useTema();
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const alzada = useSharedValue(0);
+  const salida = useSharedValue(0);
+  const ubicada = useRef(false);
+
+  const responder = (i: number) => {
+    // Mientras sale, un segundo toque o arrastre no cuenta otra vez.
+    if (ubicada.current) return;
+    if (alElegir(grupos[i].id)) {
+      ubicada.current = true;
+      salida.set(withTiming(1, { duration: Movimiento.rapido }, () => scheduleOnRN(alUbicar)));
+      return;
+    }
+    y.set(withSpring(0, Movimiento.resorte));
+    x.set(withSequence(withTiming(0, { duration: 180 }), withTiming(-10, { duration: 50 }), withTiming(10, { duration: 70 }), withTiming(-6, { duration: 60 }), withSpring(0, Movimiento.resorte)));
+  };
+
+  const arrastre = usePanGesture({
+    minDistance: 2,
+    onActivate: () => {
+      'worklet';
+      alzada.set(withSpring(1, Movimiento.resorteVivo));
+      scheduleOnRN(haptica.toque);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      x.set(e.translationX);
+      y.set(e.translationY);
+      encima.set(cajaBajo(cajas, e.absoluteX, e.absoluteY));
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const i = e.canceled ? -1 : cajaBajo(cajas, e.absoluteX, e.absoluteY);
+      encima.set(-1);
+      alzada.set(withSpring(0, Movimiento.resorte));
+      if (i >= 0) return scheduleOnRN(responder, i);
+      x.set(withSpring(0, Movimiento.resorte));
+      y.set(withSpring(0, Movimiento.resorte));
+    },
+  });
+
+  const movida = useAnimatedStyle(() => ({
+    opacity: 1 - salida.value,
+    transform: [
+      { translateX: x.value },
+      { translateY: y.value },
+      { scale: (1 + alzada.value * 0.04) * (1 - salida.value * 0.5) },
+      { rotate: `${alzada.value * Math.max(-4, Math.min(4, x.value / 30))}deg` },
+    ],
+  }));
+  // Levantada, la sombra sólida se aleja: la tarjeta se despega del papel.
+  const sombra = useAnimatedStyle(() => ({ transform: [{ translateY: Forma.sombra + alzada.value * 5 }] }));
+
+  return (
+    <GestureDetector gesture={arrastre}>
+      <Animated.View style={[{ paddingBottom: Forma.sombra }, movida]}>
+        <Animated.View style={[estilos.sombraTarjeta, { backgroundColor: tema.linea }, sombra]} />
+        <View style={[estilos.tarjetaClasificar, { backgroundColor: tema.papel, borderColor: tema.linea }]}>
+          <Texto tipo="titulo3" style={{ textAlign: 'center' }} accessibilityHint="Arrástrala a una caja o usa los botones de abajo">
+            {texto}
+          </Texto>
+          <View style={estilos.botonesCaja}>
+            {grupos.map((g, i) => (
+              <Pressable
+                key={g.id}
+                onPress={() => responder(i)}
+                accessibilityRole="button"
+                accessibilityLabel={`Poner en ${g.texto}`}
+                style={({ pressed }) => [estilos.botonCaja, { borderColor: tema.linea, backgroundColor: pressed ? tema.superficie : tema.fondo }]}>
+                <Texto tipo="cuerpoFuerte" style={{ textAlign: 'center' }}>
+                  {g.texto}
+                </Texto>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+/** Caja de destino: se ilumina y crece un poco cuando la tarjeta pasa por encima. */
+function Caja({ caja, indice, encima, titulo, tarjetas }: { caja: AnimatedRef<View>; indice: number; encima: SharedValue<number>; titulo: string; tarjetas: { id: string; texto: string }[] }) {
+  const tema = useTema();
+  const viva = useAnimatedStyle(() => {
+    const activa = encima.value === indice;
+    return { backgroundColor: activa ? tema.superficie : tema.papel, transform: [{ scale: withSpring(activa ? 1.04 : 1, Movimiento.resorteVivo) }] };
+  });
+  return (
+    <Animated.View
+      ref={caja}
+      accessible
+      accessibilityLabel={`Caja ${titulo}: ${tarjetas.length ? tarjetas.map((t) => t.texto).join(', ') : 'vacía'}`}
+      style={[estilos.caja, { borderColor: tema.linea, borderStyle: tarjetas.length ? 'solid' : 'dashed' }, viva]}>
+      <Texto tipo="titulo3">{titulo}</Texto>
+      {tarjetas.map((t) => (
+        <Animated.View key={t.id} entering={FICHA} style={[estilos.ficha, { backgroundColor: tema.verde }]}>
+          <Icono nombre="check" tamano={14} color={tema.sobreVerde} />
+          <Texto tipo="pequeno" color={tema.sobreVerde} style={{ flexShrink: 1 }}>
+            {t.texto}
+          </Texto>
+        </Animated.View>
+      ))}
+    </Animated.View>
+  );
+}
+
+const unidadAños = (n: number) => `${n} ${n === 1 ? 'año' : 'años'}`;
+
+/** Un deslizador en años que mueve dos cifras y dos barras. La cuenta es de core (`simular`), nunca de aquí. */
+function Simular({ paso, alListo }: De<'simular'>) {
+  const tema = useTema();
+  const letraGrande = useLetraGrande();
+  const { variable, etiquetas } = paso;
+  const [años, setAños] = useState(variable.inicial);
+  const movido = useRef(false);
+  const { base, resultado } = simular(paso, años);
+  // La escala es la cifra más alta de todo el recorrido: las barras crecen, no se reacomodan.
+  const tope = useMemo(() => {
+    let t = 1;
+    for (let v = variable.min; v <= variable.max; v += variable.paso) {
+      const r = simular(paso, v);
+      t = Math.max(t, r.base, r.resultado);
+    }
+    return t;
+  }, [paso, variable]);
+
+  const cambiar = (v: number) => {
+    setAños(v);
+    if (movido.current) return;
+    movido.current = true;
+    alListo();
+  };
+
+  return (
+    <View style={estilos.columna}>
+      <Entrada indice={0}>
+        <BurbujaLuca texto={paso.pregunta} pose="muestra" />
+      </Entrada>
+      <Entrada indice={1}>
+        <Tarjeta style={{ gap: Espacio.m }}>
+          <View style={[estilos.filaEntre, letraGrande && [Apilado.fila, { gap: 2 }]]}>
+            <Texto tipo="pequeno" suave style={letraGrande ? undefined : { flex: 1 }}>
+              {variable.etiqueta}
+            </Texto>
+            <Texto tipo="titulo2" esCifra aria-hidden accessibilityElementsHidden>
+              {unidadAños(años)}
+            </Texto>
+          </View>
+          <Deslizador
+            min={variable.min}
+            max={variable.max}
+            paso={variable.paso}
+            valor={años}
+            alCambiar={cambiar}
+            etiqueta={variable.etiqueta}
+            textoValor={`${unidadAños(años)}. ${etiquetas.base}: ${formatearCOP(base)}. ${etiquetas.resultado}: ${formatearCOP(resultado)}`}
+          />
+          <View style={estilos.extremos}>
+            <Texto tipo="pequeno" suave esCifra>
+              {unidadAños(variable.min)}
+            </Texto>
+            <Texto tipo="pequeno" suave esCifra>
+              {unidadAños(variable.max)}
+            </Texto>
+          </View>
+          <BarraSimulada etiqueta={etiquetas.base} valor={base} tope={tope} color={tema.salvia} />
+          <BarraSimulada etiqueta={etiquetas.resultado} valor={resultado} tope={tope} color={tema.maiz} />
+        </Tarjeta>
+      </Entrada>
+    </View>
+  );
+}
+
+/** Etiqueta, cifra que rueda y barra que crece con resorte. */
+function BarraSimulada({ etiqueta, valor, tope, color }: { etiqueta: string; valor: number; tope: number; color: string }) {
+  const tema = useTema();
+  const fraccion = useSharedValue(valor / tope);
+  useEffect(() => {
+    fraccion.set(withSpring(valor / tope, Movimiento.resorte));
+  }, [valor, tope, fraccion]);
+  const relleno = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, fraccion.value)) * 100}%` }));
+  const letraGrande = useLetraGrande();
+  return (
+    <View style={{ gap: Espacio.xs }}>
+      {/* Etiqueta y cifra en una fila: las dos barras caben junto al deslizador sin hacer scroll. */}
+      <View style={[estilos.filaEntre, letraGrande && [Apilado.fila, { gap: 2 }]]}>
+        <Texto tipo="pequeno" suave style={letraGrande ? undefined : { flex: 1 }}>
+          {etiqueta}
+        </Texto>
+        <Cifra valor={valor} tamano={24} />
+      </View>
+      <View style={[estilos.barraSimulada, { borderColor: tema.linea, backgroundColor: tema.fondo }]} accessible={false}>
+        <Animated.View style={[estilos.rellenoSimulado, { backgroundColor: color, borderRightColor: tema.linea }, relleno]} />
+      </View>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   columna: { gap: Espacio.xl },
+  /** Clasificar: tarjeta y cajas cerca, para que quepan juntas en la pantalla mientras se arrastra. */
+  columnaJunta: { gap: Espacio.m },
   fila: { flexDirection: 'row', alignItems: 'center', gap: Espacio.s },
   filaEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Espacio.m },
   opcion: { minHeight: 56, borderWidth: Forma.contorno, borderRadius: Forma.radio, paddingHorizontal: Espacio.l, paddingVertical: Espacio.m, flexDirection: 'row', alignItems: 'center', gap: Espacio.m },
@@ -538,4 +886,14 @@ const estilos = StyleSheet.create({
   botonReparto: { width: 48, height: 48, borderRadius: Forma.radioChico, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   camino: { borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.l, gap: Espacio.s },
   medidor: { height: 10, borderRadius: 4, overflow: 'hidden' },
+  capaMazo: { position: 'absolute', borderWidth: 2, borderRadius: Forma.radio },
+  sombraTarjeta: { position: 'absolute', left: 0, right: 0, top: 0, bottom: Forma.sombra, borderRadius: Forma.radio },
+  tarjetaClasificar: { borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.l, gap: Espacio.m },
+  botonesCaja: { flexDirection: 'row', flexWrap: 'wrap', gap: Espacio.s },
+  botonCaja: { flexGrow: 1, flexBasis: 120, minHeight: Forma.tactil, borderWidth: 2, borderRadius: Forma.radioChico, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Espacio.m },
+  cajas: { flexDirection: 'row', gap: Espacio.m },
+  caja: { flex: 1, minHeight: 96, borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.m, gap: Espacio.s },
+  ficha: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 6, paddingHorizontal: Espacio.s, paddingVertical: 6 },
+  barraSimulada: { height: 22, borderRadius: 6, borderWidth: 2, overflow: 'hidden' },
+  rellenoSimulado: { height: '100%', borderRightWidth: 2 },
 });

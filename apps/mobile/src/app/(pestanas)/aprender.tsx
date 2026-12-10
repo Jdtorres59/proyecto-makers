@@ -12,13 +12,14 @@ import { Tarjeta } from '@/components/tarjeta';
 import { Texto } from '@/components/texto';
 import { Apilado, Espacio, Forma, Fuente, Movimiento, useLetraGrande, useTema } from '@/constants/tema';
 import type { NombreAsset } from '@/lib/assets';
-import { etapaDeCrecimiento, moduloAbierto, moduloTerminado, useLuca } from '@/lib/datos/contexto';
+import { etapaDeCrecimiento, moduloAbierto, moduloTerminado, nucleo, useLuca } from '@/lib/datos/contexto';
 import { haptica } from '@/lib/haptica';
 
-/** Los 12 módulos del núcleo como camino. Luca crece con cada módulo terminado. */
+/** Lo básico y los 12 módulos del núcleo como camino. Luca crece con cada módulo del núcleo terminado. */
 export default function Aprender() {
   const tema = useTema();
-  const { modulos, progreso, decision, verBorradores, alternarBorradores } = useLuca();
+  const { modulos: todos, progreso, decision, verBorradores, alternarBorradores } = useLuca();
+  const modulos = nucleo(todos);
   const terminados = modulos.filter((m) => moduloTerminado(m, progreso)).length;
   const etapa = etapaDeCrecimiento(terminados);
   const letraGrande = useLetraGrande();
@@ -69,7 +70,7 @@ export default function Aprender() {
             />
           </View>
           <Boton
-            titulo="Desarrollo: ver los ocho tipos de paso"
+            titulo="Desarrollo: ver los diez tipos de paso"
             variante="texto"
             onPress={() => router.push({ pathname: '/leccion/[modulo]/[leccion]', params: { modulo: 'prueba', leccion: 'todos' } })}
           />
@@ -82,9 +83,9 @@ export default function Aprender() {
         </Texto>
       </Entrada>
       <View>
-        {modulos.map((m, i) => (
+        {todos.map((m, i) => (
           <Entrada key={m.id} indice={5 + i}>
-            <Nodo modulo={m} ultimo={i === modulos.length - 1} />
+            <Nodo modulo={m} ultimo={i === todos.length - 1} />
           </Entrada>
         ))}
       </View>
@@ -115,6 +116,8 @@ function Nodo({ modulo: m, ultimo }: { modulo: Modulo; ultimo: boolean }) {
         <View style={[estilos.numero, { backgroundColor: terminado ? tema.verde : abierto ? tema.maiz : tema.superficie, borderColor: tema.linea }]}>
           {terminado ? (
             <Icono nombre="check" tamano={18} color={tema.sobreVerde} />
+          ) : m.orden === 0 ? (
+            <Icono nombre="chispa" tamano={18} color={abierto ? tema.sobreMaiz : tema.textoSuave} />
           ) : (
             <Texto tipo="cuerpoFuerte" maxFontSizeMultiplier={1.2} esCifra color={abierto ? tema.sobreMaiz : tema.textoSuave}>
               {m.orden}
@@ -130,7 +133,7 @@ function Nodo({ modulo: m, ultimo }: { modulo: Modulo; ultimo: boolean }) {
         onPressOut={() => bajada.set(withSpring(0, Movimiento.resorteVivo))}
         accessibilityRole="button"
         aria-disabled={!abierto}
-        accessibilityLabel={`Módulo ${m.orden}: ${m.titulo}. ${estado}`}
+        accessibilityLabel={`${m.orden ? `Módulo ${m.orden}: ` : ''}${m.titulo}. ${estado}`}
         style={{ flex: 1, paddingBottom: Espacio.l }}>
         <Animated.View style={[estilos.nodo, letraGrande && Apilado.fila, { backgroundColor: abierto ? tema.papel : tema.fondo, borderColor: abierto ? tema.linea : tema.lineaSuave }, animado]}>
           <View style={{ opacity: abierto ? 1 : 0.55 }}>

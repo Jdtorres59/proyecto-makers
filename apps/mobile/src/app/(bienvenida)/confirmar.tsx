@@ -1,5 +1,5 @@
 import { formatearCOP, netoDelMes } from '@makers/core';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Boton } from '@/components/boton';
@@ -26,24 +26,48 @@ function aFecha(texto: string, hoy: string): string | null {
   return iso > hoy ? null : iso;
 }
 
-/** "Esto fue lo que leí": la persona revisa y corrige en el mismo lugar. Lo derivado se recalcula solo. */
+/**
+ * "Esto fue lo que leí": la persona revisa y corrige en el mismo lugar. Lo derivado se recalcula solo.
+ * Con `contar=1` es "Contarte mis números": los mismos campos y la misma validación, sin documento.
+ * En la bienvenida sigue a las preguntas; después (la oferta de Inicio) vuelve al inicio.
+ */
 export default function Confirmar() {
   const tema = useTema();
-  const { perfil, eventos, hoy, actualizarPerfil, documento, corregirRenglon } = useLuca();
+  const { contar } = useLocalSearchParams<{ contar?: string }>();
+  const contando = contar === '1';
+  const { perfil, eventos, hoy, actualizarPerfil, documento, corregirRenglon, bienvenidaLista } = useLuca();
   if (!perfil) return null;
   const { salario, diaDePago, empresa, fechaIngreso } = perfil;
-  const renglonSalario = documento?.renglones.find((r) => r.clave === 'salario_basico' || r.clave === 'salario');
+  const renglonSalario = contando ? undefined : documento?.renglones.find((r) => r.clave === 'salario_basico' || r.clave === 'salario');
   const prima = eventos.find((e) => e.tipo === 'prima');
+  const seguir = () => (bienvenidaLista ? router.dismissTo('/') : router.push('/preguntas'));
 
   return (
-    <Pantalla cabecera={<Cabecera />} pie={<Boton titulo="Está bien" onPress={() => router.push('/preguntas')} />}>
+    <Pantalla
+      cabecera={<Cabecera />}
+      pie={
+        <>
+          <Boton titulo={contando ? 'Seguir' : 'Está bien'} disabled={contando && salario === null} onPress={seguir} />
+          {contando && salario === null ? (
+            <Texto tipo="pequeno" suave style={{ textAlign: 'center' }}>
+              Con tu salario ya puedo seguir. Lo demás lo completas cuando quieras.
+            </Texto>
+          ) : null}
+        </>
+      }>
       <Entrada indice={0}>
-        <Texto tipo="titulo">Esto fue lo que leí</Texto>
+        <Texto tipo="titulo">{contando ? 'Cuéntame tus números' : 'Esto fue lo que leí'}</Texto>
       </Entrada>
       <Entrada indice={1}>
-        <BurbujaLuca texto="Revisa que esté bien. Si algo no cuadra, cámbialo." />
+        <BurbujaLuca
+          texto={
+            contando
+              ? 'Con estos datos calculo lo que te llega cada mes, tu prima y tus fechas. Toca cada uno para escribirlo.'
+              : 'Revisa que esté bien. Si algo no cuadra, cámbialo.'
+          }
+        />
       </Entrada>
-      {documento ? (
+      {documento && !contando ? (
         <Entrada indice={2}>
           <Texto tipo="titulo3" role="heading">
             En tu documento
@@ -87,7 +111,7 @@ export default function Confirmar() {
           {!renglonSalario ? (
             <FilaEditable
               etiqueta="Salario básico"
-              valor={salario !== null ? formatearCOP(salario) : 'No lo encontré'}
+              valor={salario !== null ? formatearCOP(salario) : contando ? 'Cuéntame cuánto ganas' : 'No lo encontré'}
               valorEditable={salario !== null ? String(salario) : ''}
               numerico
               alGuardar={(t) => {
