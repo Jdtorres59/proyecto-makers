@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  ahorroMensual,
   aportesDelEmpleado,
   cesantias,
   costoPagoMinimo,
@@ -10,8 +11,11 @@ import {
   eventosDePlata,
   interesesDeCesantias,
   netoDelMes,
+  poderDeCompra,
   porcentajeDelSueldo,
   prima,
+  simular,
+  valorFuturo,
 } from "./cuentas";
 import type { PerfilFinanciero } from "./esquemas";
 
@@ -140,5 +144,34 @@ describe("lo que viene", () => {
   test("un perfil vacío no tiene eventos", () => {
     const vacio = { nombre: null, empresa: null, cargo: null, salario: null, diaDePago: null, fechaIngreso: null, deudas: [], meta: null, vivienda: null };
     expect(eventosDePlata(vacio, "2026-11-15")).toEqual([]);
+  });
+});
+
+describe("ahorro e inflación (cifras de docs/ideas/11, tasas de ejemplo)", () => {
+  test("100.000 al mes al 10 % EA, aporte al final de cada mes", () => {
+    expect(ahorroMensual(100_000, 10, 120)).toEqual({ puesto: 12_000_000, total: 19_986_386 });
+    expect(ahorroMensual(100_000, 10, 240)).toEqual({ puesto: 24_000_000, total: 71_825_923 });
+    expect(ahorroMensual(100_000, 0, 12)).toEqual({ puesto: 1_200_000, total: 1_200_000 });
+  });
+
+  test("guardar 10 años y esperar 10 más", () => {
+    expect(valorFuturo(ahorroMensual(100_000, 10, 120).total, 10, 10)).toBe(51_839_538);
+  });
+
+  test("precio con inflación y poder de compra al 5 %", () => {
+    expect(valorFuturo(18_000, 5, 5)).toBe(22_973);
+    expect(poderDeCompra(1_000_000, 5, 5)).toBe(783_526);
+    expect(poderDeCompra(1_000_000, 5, 10)).toBe(613_913);
+  });
+
+  test("simular usa las mismas cuentas", () => {
+    const base = { pregunta: "", variable: { etiqueta: "Años", min: 1, max: 20, paso: 1, inicial: 10 }, etiquetas: { base: "", resultado: "" } } as const;
+    expect(simular({ tipo: "simular", ...base, calculo: "ahorro_compuesto", parametros: { aporteMensual: 100_000, tasaEA: 10 } }, 20)).toEqual({ base: 24_000_000, resultado: 71_825_923 });
+    expect(simular({ tipo: "simular", ...base, calculo: "poder_de_compra", parametros: { monto: 1_000_000, inflacionAnual: 5 } }, 10)).toEqual({ base: 1_000_000, resultado: 613_913 });
+  });
+
+  test("la cuota del celular de la lección 4: 1.800.000 al 28 % EA", () => {
+    expect(costoPrestamo(1_800_000, 28, 12)).toMatchObject({ primeraCuota: 171_029, total: 2_052_348 });
+    expect(costoPrestamo(1_800_000, 28, 36)).toMatchObject({ primeraCuota: 71_512, total: 2_574_432, intereses: 774_432 });
   });
 });

@@ -190,6 +190,18 @@ const datos: Datos = {
     return fila ? decision(fila) : null;
   },
 
+  async leerBienvenida(usuarioId) {
+    const fila = o(await supabase.from("profiles").select("onboarded_at").eq("id", usuarioId).maybeSingle());
+    return fila?.onboarded_at ? iso(fila.onboarded_at) : null;
+  },
+
+  async terminarBienvenida(usuarioId) {
+    o(await supabase.from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", usuarioId).is("onboarded_at", null));
+    const terminadaEn = await datos.leerBienvenida(usuarioId);
+    if (!terminadaEn) throw new Error("No existe la fila de profiles del usuario");
+    return terminadaEn;
+  },
+
   async borrarTodo(usuarioId) {
     // Primero los archivos: si se borrara antes la fila de documents, se perdería la ruta del archivo.
     const archivos = lista(await supabase.from("documents").select("storage_path").eq("user_id", usuarioId));
@@ -198,6 +210,8 @@ const datos: Datos = {
     for (const tabla of ["documents", "debts", "financial_profiles", "lesson_progress", "medals", "decisions", "ai_runs", "events"]) {
       o(await supabase.from(tabla).delete().eq("user_id", usuarioId));
     }
+    // Sin datos, la persona vuelve a empezar por la bienvenida.
+    o(await supabase.from("profiles").update({ onboarded_at: null }).eq("id", usuarioId));
   },
 
   async borrarUsuario(usuarioId) {

@@ -88,6 +88,47 @@ export type EventoDePlata = z.infer<typeof EventoDePlata>;
 
 const Opcion = z.object({ id: z.string(), texto: z.string() });
 
+/** El deslizador de un paso "simular": enteros, con inicial y extremos sobre la grilla del paso. */
+const Variable = z
+  .object({ etiqueta: z.string(), min: z.number().int().nonnegative(), max: z.number().int(), paso: z.number().int().positive(), inicial: z.number().int() })
+  .refine((v) => v.min < v.max && (v.max - v.min) % v.paso === 0, "max debe quedar sobre la grilla de min y paso")
+  .refine((v) => v.inicial >= v.min && v.inicial <= v.max && (v.inicial - v.min) % v.paso === 0, "inicial debe estar en el rango y sobre la grilla");
+
+/**
+ * Un deslizador que cambia un resultado en vivo. La cuenta la hace core por id (simular() en cuentas.ts),
+ * así app y contenido usan la misma. El valor del deslizador son años en los dos cálculos.
+ * La app pinta dos cifras: `etiquetas.base` y `etiquetas.resultado`.
+ */
+const BaseSimular = z.object({
+  tipo: z.literal("simular"),
+  pregunta: z.string(),
+  variable: Variable,
+  etiquetas: z.object({ base: z.string(), resultado: z.string() }),
+});
+const PasoSimular = z.discriminatedUnion("calculo", [
+  /** Ahorro mensual con interés compuesto. Base: lo puesto. Resultado: lo que tiene. */
+  BaseSimular.extend({
+    calculo: z.literal("ahorro_compuesto"),
+    parametros: z.object({ aporteMensual: Plata.positive(), tasaEA: z.number().nonnegative() }),
+  }),
+  /** Plata quieta con inflación. Base: el monto. Resultado: lo que compraría hoy. */
+  BaseSimular.extend({
+    calculo: z.literal("poder_de_compra"),
+    parametros: z.object({ monto: Plata.positive(), inflacionAnual: z.number().nonnegative() }),
+  }),
+]);
+
+/** Tarjetas que van a una de dos cajas; `grupo` es el id de la caja correcta. */
+const PasoClasificar = z
+  .object({
+    tipo: z.literal("clasificar"),
+    pregunta: z.string(),
+    grupos: z.tuple([Opcion, Opcion]),
+    tarjetas: z.array(z.object({ id: z.string(), texto: z.string(), grupo: z.string() })).min(2),
+  })
+  .refine((p) => p.tarjetas.every((t) => p.grupos.some((g) => g.id === t.grupo)), "cada tarjeta va a uno de los dos grupos")
+  .refine((p) => p.grupos.every((g) => p.tarjetas.some((t) => t.grupo === g.id)), "cada grupo recibe al menos una tarjeta");
+
 /** Los tipos de paso que la app sabe pintar. Un tipo nuevo exige pantalla nueva. */
 export const Paso = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("idea"), titulo: z.string(), texto: z.string(), tuyo: z.string().nullable() }),
@@ -119,15 +160,25 @@ export const Paso = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("regla"), texto: z.string() }),
   /** Lo que la persona hace fuera de la lección para completar el módulo. */
   z.object({ tipo: z.literal("accion"), texto: z.string(), comoSeComprueba: z.string() }),
+  PasoClasificar,
+  PasoSimular,
 ]);
 export type Paso = z.infer<typeof Paso>;
 
-export const Leccion = z.object({ id: z.string(), titulo: z.string(), minutos: z.number().int().positive(), pasos: z.array(Paso).min(1) });
+export const Leccion = z.object({
+  id: z.string(),
+  titulo: z.string(),
+  minutos: z.number().int().positive(),
+  /** Ilustración de fondo, por nombre en apps/mobile/assets (por ejemplo "escenas/m0-flujo"). */
+  escena: z.string().optional(),
+  pasos: z.array(Paso).min(1),
+});
 export type Leccion = z.infer<typeof Leccion>;
 
 export const Modulo = z.object({
   id: z.string(),
-  orden: z.number().int().positive(),
+  /** 0 es el Módulo 0 (Lo básico), que va antes del núcleo. */
+  orden: z.number().int().nonnegative(),
   capacidad: z.enum(["E", "G", "S", "D", "P", "I", "F"]),
   titulo: z.string(),
   /** "Al terminar puedes…" */
@@ -159,3 +210,18 @@ export const Decision = z.object({
   creadaEn: z.iso.datetime(),
 });
 export type Decision = z.infer<typeof Decision>;
+
+/** Si la persona terminó la bienvenida y cuándo (GET y POST /bienvenida). */
+export const Bienvenida = z.object({ terminadaEn: z.iso.datetime().nullable() });
+export type Bienvenida = z.infer<typeof Bienvenida>;
+
+/**
+ * Eventos de uso del Módulo 0 y su transición. La app los inserta en la tabla `events` (name, properties).
+ * `leccion` es el id de la lección donde la persona tocó "Saltar".
+ */
+export const EventoDeUso = z.discriminatedUnion("name", [
+  z.object({ name: z.literal("modulo0_terminado"), properties: z.object({}) }),
+  z.object({ name: z.literal("modulo0_saltado"), properties: z.object({ leccion: z.string() }) }),
+  z.object({ name: z.literal("transicion_camino"), properties: z.object({ camino: z.enum(["subir", "contar", "despues"]) }) }),
+]);
+export type EventoDeUso = z.infer<typeof EventoDeUso>;

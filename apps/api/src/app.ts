@@ -1,5 +1,6 @@
 import { type Adjunto, AGENTES, type Agente, ejecutarAgente, Explicaciones, LecturaDocumento, type Proveedor, type RegistroIA, type Turno } from "@makers/ai";
 import {
+  type Bienvenida,
   type Decision,
   type DocumentoLeido,
   type EventoIA,
@@ -30,7 +31,11 @@ export type Datos = {
   crearDecision(usuarioId: string, datos: { pregunta: string; documentos: string[] }): Promise<Decision>;
   leerDecision(usuarioId: string, id: string): Promise<Decision | null>;
   cerrarDecision(usuarioId: string, id: string, cierre: CierreDeDecision): Promise<Decision | null>;
-  /** Borra todo lo que Luca sabe de la persona: perfil, deudas, documentos y archivos, lecturas, progreso, decisiones, ejecuciones de IA y eventos. */
+  /** Cuándo terminó la bienvenida (ISO), o null. */
+  leerBienvenida(usuarioId: string): Promise<string | null>;
+  /** Marca la bienvenida como terminada si no lo estaba y devuelve cuándo terminó. La primera vez cuenta. */
+  terminarBienvenida(usuarioId: string): Promise<string>;
+  /** Borra todo lo que Luca sabe de la persona: perfil, deudas, documentos y archivos, lecturas, progreso, decisiones, ejecuciones de IA y eventos, y desmarca la bienvenida. */
   borrarTodo(usuarioId: string): Promise<void>;
   /** Borra el usuario de Supabase Auth; arrastra lo que quedaba (autorizaciones). Va después de borrarTodo, que limpia los archivos. */
   borrarUsuario(usuarioId: string): Promise<void>;
@@ -142,6 +147,11 @@ export function crearApp(d: Dependencias) {
         await d.datos.guardarPerfil(c.get("usuarioId"), perfil);
         return c.json(perfil);
       })
+
+      // ---------- Bienvenida ----------
+      // Terminada por cualquiera de los tres caminos de la transición del Módulo 0 (subir, contar o después).
+      .get("/bienvenida", async (c) => c.json({ terminadaEn: await d.datos.leerBienvenida(c.get("usuarioId")) } satisfies Bienvenida))
+      .post("/bienvenida", async (c) => c.json({ terminadaEn: await d.datos.terminarBienvenida(c.get("usuarioId")) } satisfies Bienvenida))
 
       // ---------- Documentos ----------
       // El archivo ya está en el bucket "documentos" y registrado en la tabla documents (la app lo sube con su sesión).

@@ -1,5 +1,5 @@
 import { proveedorSimulado, type RegistroIA } from "@makers/ai";
-import type { Decision, DocumentoLeido, PerfilFinanciero, Progreso } from "@makers/core";
+import { Bienvenida, type Decision, type DocumentoLeido, type PerfilFinanciero, type Progreso } from "@makers/core";
 import { expect, test } from "vitest";
 import { crearApp, type Datos } from "./app";
 
@@ -13,6 +13,7 @@ function memoria() {
   const lecturas = new Map<string, DocumentoLeido & { usuario: string }>();
   const progreso = new Map<string, Progreso>();
   const decisiones = new Map<string, Decision & { usuario: string }>();
+  const bienvenidas = new Map<string, string>();
   const archivos = new Map([
     [DOC, { usuario: "u1", adjunto: { mediaType: "application/pdf" as const, datos: Buffer.from("%PDF ficticio").toString("base64") }, subidoEn: "2026-11-15T15:00:00.000Z" }],
     [AJENO, { usuario: "u2", adjunto: { mediaType: "application/pdf" as const, datos: "" }, subidoEn: "2026-11-15T15:00:00.000Z" }],
@@ -58,12 +59,18 @@ function memoria() {
       decisiones.set(id, { ...cerrada, usuario });
       return cerrada;
     },
+    leerBienvenida: async (u) => bienvenidas.get(u) ?? null,
+    terminarBienvenida: async (u) => {
+      if (!bienvenidas.has(u)) bienvenidas.set(u, new Date().toISOString());
+      return bienvenidas.get(u)!;
+    },
     borrarUsuario: async (u) => {
       usuarios.delete(u);
     },
     borrarTodo: async (u) => {
       perfiles.delete(u);
       progreso.delete(u);
+      bienvenidas.delete(u);
       for (const [id, l] of lecturas) if (l.usuario === u) lecturas.delete(id);
       for (const [id, x] of decisiones) if (x.usuario === u) decisiones.delete(id);
     },
@@ -106,7 +113,7 @@ const valentina: PerfilFinanciero = {
 test("health es público; lo demás exige sesión", async () => {
   const { app, pedir } = preparar();
   expect((await app.request("/health")).status).toBe(200);
-  for (const [ruta, metodo] of [["/me", "GET"], ["/perfil", "GET"], ["/eventos", "GET"], ["/yo", "DELETE"], [`/documentos/${DOC}/leer`, "POST"]] as const) {
+  for (const [ruta, metodo] of [["/me", "GET"], ["/perfil", "GET"], ["/eventos", "GET"], ["/yo", "DELETE"], ["/bienvenida", "POST"], [`/documentos/${DOC}/leer`, "POST"]] as const) {
     expect((await pedir(ruta, metodo, undefined, "")).status, ruta).toBe(401);
   }
   expect((await pedir("/ai/run", "POST", { agente: "base", mensaje: "hola" }, "malo")).status).toBe(401);
@@ -212,6 +219,17 @@ test("una decisión: se crea, se conversa con contexto y la cierra la persona", 
   const cerrada = await (await pedir(`/decisiones/${decision.id}/cerrar`, "POST", { caminoElegido: "prestamo", motivos: ["Comparo el total"], nota: null, documentos: [DOC] })).json();
   expect(cerrada).toMatchObject({ caminoElegido: "prestamo", motivos: ["Comparo el total"], documentos: [DOC] });
   expect((await pedir(`/decisiones/${decision.id}/conversar`, "POST", { mensaje: "¿y ahora?" })).status).toBe(409);
+});
+
+test("bienvenida: sin terminar al empezar; la primera marca cuenta y es de cada usuario", async () => {
+  const { pedir } = preparar();
+  expect(await (await pedir("/bienvenida")).json()).toEqual({ terminadaEn: null });
+  const { terminadaEn } = Bienvenida.parse(await (await pedir("/bienvenida", "POST")).json());
+  expect(terminadaEn).not.toBeNull();
+  expect(await (await pedir("/bienvenida", "POST")).json()).toEqual({ terminadaEn });
+  expect(await (await pedir("/bienvenida", "GET", undefined, "otro")).json()).toEqual({ terminadaEn: null });
+  await pedir("/yo", "DELETE");
+  expect(await (await pedir("/bienvenida")).json()).toEqual({ terminadaEn: null });
 });
 
 test("borrar todo deja a Luca sin saber nada de la persona", async () => {

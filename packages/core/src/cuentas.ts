@@ -1,6 +1,6 @@
 import { consultarNorma } from "@makers/conocimiento";
 import { aplicarPorcentaje, type Pesos, pesos } from "./dinero";
-import type { EventoDePlata, PerfilFinanciero } from "./esquemas";
+import type { EventoDePlata, Paso, PerfilFinanciero } from "./esquemas";
 
 /*
  * Cuentas de plata de Luca. Funciones puras: mismas entradas, mismo resultado.
@@ -128,6 +128,37 @@ export function costoPrestamo(monto: Pesos, tasaEA: number, meses: number, segur
 export function porcentajeDelSueldo(cuotas: Pesos, neto: Pesos): number {
   if (neto <= 0) throw new RangeError("El neto debe ser mayor que cero");
   return Math.round((pesos(cuotas) / pesos(neto)) * 100);
+}
+
+// ---------- Ahorro e inflación ----------
+
+/**
+ * Ahorro mensual con interés compuesto: un aporte fijo al final de cada mes y capitalización mensual
+ * con la tasa mensual equivalente a la efectiva anual (en porcentaje). Devuelve lo puesto y lo que hay al final.
+ */
+export function ahorroMensual(aporte: Pesos, tasaEA: number, meses: number): { puesto: Pesos; total: Pesos } {
+  if (!Number.isInteger(meses) || meses < 0) throw new RangeError(`Meses inválidos: ${meses}`);
+  const i = tasaMensual(tasaEA);
+  const puesto = pesos(aporte) * meses;
+  return { puesto, total: i === 0 ? puesto : Math.round((aporte * ((1 + i) ** meses - 1)) / i) };
+}
+
+/** Un monto que crece a una tasa anual en porcentaje durante unos años: un precio con inflación, o una plata que rinde. */
+export const valorFuturo = (monto: Pesos, tasaAnual: number, años: number): Pesos => Math.round(pesos(monto) * (1 + tasaAnual / 100) ** años);
+
+/** Lo que compraría hoy un monto guardado quieto durante unos años, con una inflación anual en porcentaje. */
+export const poderDeCompra = (monto: Pesos, inflacionAnual: number, años: number): Pesos => Math.round(pesos(monto) / (1 + inflacionAnual / 100) ** años);
+
+/** Las dos cifras que pinta un paso "simular" con el deslizador en `años`. */
+export function simular(paso: Extract<Paso, { tipo: "simular" }>, años: number): { base: Pesos; resultado: Pesos } {
+  switch (paso.calculo) {
+    case "ahorro_compuesto": {
+      const { puesto, total } = ahorroMensual(paso.parametros.aporteMensual, paso.parametros.tasaEA, años * 12);
+      return { base: puesto, resultado: total };
+    }
+    case "poder_de_compra":
+      return { base: paso.parametros.monto, resultado: poderDeCompra(paso.parametros.monto, paso.parametros.inflacionAnual, años) };
+  }
 }
 
 // ---------- Lo que viene ----------

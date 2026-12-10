@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 20 de noviembre de 2026 (rama `claude/builds-9b928c`; tercera tanda de builds para teléfonos).
+Última actualización: 9 de diciembre de 2026 (rama `claude/m0-backend-0abc06`; backend del Módulo 0).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -15,9 +15,29 @@ Lo que falta para cerrar la app 1.0, en orden:
 3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
 4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): la tercera tanda, desde `v1` en `5e75007`, trae la Fase B y Configuración. APK de Android listo para instalar y build 4 de iPhone subido a App Store Connect; una actualización prendió el ingreso con Apple en el iPhone. Falta: agregar testers en TestFlight, probar los dos en un teléfono real (lista en "Tercera tanda") y permitir `makers://` en Supabase para entrar con Google.
 
-Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (seis lecciones sin IA antes de pedir documentos, la transición y el límite con el Módulo 1). Decisión en `decisiones.md`. Falta el visto bueno de Juan David y la revisión de Juanjo; después se construye en tres partes: backend (esquema con `orden` 0, pasos `clasificar` y `simular`, contenido, `onboarded_at`), diseño (6 escenas, portada y medalla) y app (pasos nuevos, bienvenida sin pedir el desprendible). Nada de eso está construido.
+Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (seis lecciones sin IA antes de pedir documentos, la transición y el límite con el Módulo 1). Decisión en `decisiones.md`. Falta el visto bueno de Juan David y la revisión de Juanjo; después se construye en tres partes: backend (esquema con `orden` 0, pasos `clasificar` y `simular`, contenido, `onboarded_at`), diseño (6 escenas, portada y medalla) y app (pasos nuevos, bienvenida sin pedir el desprendible). El backend está hecho en `claude/m0-backend-0abc06` (ver "Módulo 0: backend"); faltan diseño y app.
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 0: backend (9 de diciembre de 2026)
+
+Rama `claude/m0-backend-0abc06`, cortada de `v1`. Contrato para la sesión de app:
+
+- **`Modulo.orden`** acepta 0. `modulosPara` y `MODULOS` devuelven 13; el primero es `loBasico(hoy)` (`id: "lo-basico"`, `capacidad: "G"`, portada y medalla `00-lo-basico`, `publicado: false` hasta que Juan David revise el texto).
+- **`Leccion.escena?: string`**, nombre del asset. Las 6 lecciones (ids definitivos, ya se guardan en `lesson_progress`): `m0-flujo`, `m0-necesidad-gusto`, `m0-crece`, `m0-cobra`, `m0-precios`, `m0-tus-numeros`, con escena `escenas/<id>`.
+- **Paso `clasificar`**: `{ pregunta, grupos: [Opcion, Opcion], tarjetas: { id, texto, grupo }[] }`. `grupo` es el id de la caja correcta; zod exige que cada tarjeta vaya a uno de los dos grupos y que cada grupo reciba al menos una.
+- **Paso `simular`**: `{ pregunta, calculo: "ahorro_compuesto" | "poder_de_compra", parametros, variable: { etiqueta, min, max, paso, inicial }, etiquetas: { base, resultado } }`. El deslizador va en años (enteros). La app no calcula: `simular(paso, años)` de `@makers/core` devuelve `{ base, resultado }` en pesos, y pinta las dos cifras con `etiquetas.base` y `etiquetas.resultado`.
+- **`estimar`** del Módulo 0: las respuestas de interés compuesto e inflación ($19.986.386, $22.973) no caen sobre la grilla del deslizador, así que nadie "le pega exacto"; el texto de la app ("es $X más de lo que pensabas") ya lo cubre.
+- **`comparar`** de los domicilios usa `cuotaMensual` como gasto del mes: la app hoy dice "Cuota de $300.000", que ahí suena raro.
+- **La lección 6** empieza con tres `opcion_multiple` (situación y regla que aplica), porque un paso solo tiene una respuesta correcta. Termina con la única `accion` del módulo ("Ya sé dónde está"), que da la medalla `lo-basico`.
+- **Crecimiento de Luca**: la propuesta dice que el Módulo 0 no cuenta. `etapaDeCrecimiento` (`contexto.tsx`) recibe cuántos módulos van terminados: quien la llama debe dejar fuera `lo-basico`.
+- **Bienvenida**: columna `profiles.onboarded_at` (migración `20261209000000_bienvenida.sql`). `GET /bienvenida` y `POST /bienvenida` devuelven `Bienvenida = { terminadaEn: string ISO | null }`. El POST marca solo la primera vez y es idempotente. `DELETE /yo` la vuelve a null, para que quien borra todo empiece por la bienvenida. El backfill marca como terminada la de quien ya tiene salario. Desde la app, el dueño puede leer su fila y actualizar solo esa columna (RLS más permiso por columna), pero el camino previsto es la API.
+- **Eventos**: la app los inserta directo en `events` (`registrarEvento`); la tabla acepta cualquier `name`. El contrato está en core como `EventoDeUso`: `modulo0_terminado` `{}`, `modulo0_saltado` `{ leccion }` (id de la lección donde tocó "Saltar") y `transicion_camino` `{ camino: "subir" | "contar" | "despues" }`.
+- **`apps/mobile` no se tocó**: compila con los tipos nuevos porque el `switch` de `pasos.tsx` no pinta nada para `clasificar` ni `simular`, pero esos pasos tampoco llaman `alListo`. Hasta que la app los pinte, una lección del Módulo 0 se queda trabada en ellos.
+
+Cuentas nuevas en core, con prueba: `ahorroMensual(aporte, tasaEA, meses)` (aporte al final del mes, capitalización mensual con `tasaMensual`), `valorFuturo(monto, tasaAnual, años)` (precio con inflación o plata que rinde), `poderDeCompra(monto, inflacion, años)` y `simular`. Los supuestos del contenido (10 %, 28 %, 5 %, los gastos de Valentina) son constantes con nombre en `00-lo-basico.ts`, y el texto dice que son de ejemplo.
+
+Verificado: `pnpm typecheck` limpio (los 6 paquetes), `pnpm test` con 76 de 77 (la falla es la norma de usura vencida, que no se toca sin verificación humana), `pnpm eval` 7 de 7 y `expo lint` sin errores. **Pendiente: aplicar la migración en `makers-dev`**: el 9 de diciembre el proyecto estaba en pausa (`INACTIVE`) y no se reactivó sin permiso. Después de aplicarla hay que correr los avisos de seguridad y desplegar la API, porque `/bienvenida` necesita la columna.
 
 ## Luca 1.0: en qué paso va
 
