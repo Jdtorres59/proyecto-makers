@@ -22,6 +22,21 @@ Fondo blanco puro #FFFFFF liso y uniforme, sin sombra en el piso, sin elementos 
 
 La ronda 1 (colibrí, grano de maíz, oso de anteojos) está en el historial de git, commit 10ffd4c.
 
+## Módulo 0, Lo básico
+
+8 piezas, con `modulo0.py`. Referencias: los WebP aprobados de `apps/mobile/assets`, puestos sobre blanco. Estilo común (`TRAZO`, `ESTILO`, `ESCENA`, `FONDO`) de `biblioteca.py`; `GRUPO` (escena compacta sin personas, fondo blanco para recortar) de `modulo0.py`. Las escenas salen a 1200 px porque van de fondo a todo el ancho.
+
+| Archivo | Ref. | Prompt (parte propia) |
+|---|---|---|
+| `escenas/m0-flujo.webp` | luca/luca-saluda | El día de pago: sobre una mesa pequeña de madera vista de frente, un sobre de pago crema abierto con billetes estilizados asomando y unas monedas regadas; Luca de pie junto a la mesa mira el sobre con alegría y una mano levantada. |
+| `escenas/m0-necesidad-gusto.webp` | luca/luca-saluda | Un celular grande de pie con tres burbujas de notificación en la pantalla, cada una con el dibujo simple de una bolsa de domicilio, y al lado una vitrina pequeña con un par de zapatos; Luca entre los dos, con una mano en el mentón, mira de uno a otro. |
+| `escenas/m0-crece.webp` | luca/luca-saluda | Un tarro de vidrio con tierra y unas monedas en el fondo, del que sale una matica con cuatro hojas; Luca agachado al lado la mira crecer con ternura, con una regadera pequeña en la mano. |
+| `escenas/m0-cobra.webp` | luca/luca-saluda | La caja abierta de un celular nuevo con el celular adentro y una etiqueta de precio en blanco que cuelga de un hilo; Luca la mira con cautela, con los brazos cruzados. |
+| `escenas/m0-precios.webp` | luca/luca-saluda | Un corrientazo servido en una bandeja: plato de sopa, plato con arroz, carne y tajadas de plátano, y un vaso de jugo; al lado una caja registradora antigua con el cajón abierto, sin números en las teclas; Luca mira la caja con sorpresa. |
+| `escenas/m0-tus-numeros.webp` | luca/luca-saluda | Un desprendible de nómina genérico de papel, apoyado en un atril pequeño, con renglones abstractos lisos y sin datos; Luca a un lado sostiene una lupa grande frente a él y mira hacia afuera del cuadro con una sonrisa, como invitando. |
+| `portadas/00-lo-basico.webp` | luca/luca-saluda, portadas/03-plan-del-mes | Luca sentado en el piso junto a un sobre de pago abierto ordena unas monedas en dos montones, uno grande y uno pequeño, con un tarro de vidrio vacío al lado, como quien empieza. Mismo personaje que la primera referencia; mismo formato, fondo y aire que la segunda, que es otra portada de la serie (no copies su escena). |
+| `medallas/00-lo-basico.webp` | medallas/01-desprendible | Medalla circular de logro con forma de sello de grabado, borde dentado como una estampilla, anillo exterior maíz tostado, centro crema con un tarro de vidrio pequeño del que sale un brote de dos hojas estampado en tinta café y verde, sin texto. Mismo formato de medalla que la referencia; solo cambia el dibujo del centro. |
+
 ## Biblioteca del paso 2 (lista cerrada)
 
 49 piezas. Ruta final relativa a `apps/mobile/assets/`. Referencia: `saluda` = pose base, `objeto` = desprendible, `medallas/01-desprendible` = primera medalla. El estilo común (`ESTILO`, `TRAZO`, `FONDO`, `ESCENA`) se define en `biblioteca.py`; aquí va lo que cambia en cada pieza.
