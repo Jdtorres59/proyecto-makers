@@ -6,7 +6,7 @@ import {
   BricolageGrotesque_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/bricolage-grotesque';
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname, useRootNavigationState } from 'expo-router';
+import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider, usePathname, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -24,7 +24,10 @@ import { ProveedorSesion, useSesion } from '@/lib/sesion';
 
 SplashScreen.preventAutoHideAsync();
 
-const BIENVENIDA = ['/conocerte', '/leyendo', '/confirmar', '/preguntas', '/listo'];
+/** Rutas que solo existen durante la bienvenida. */
+const SOLO_BIENVENIDA = ['/hola', '/transicion', '/preguntas', '/listo'];
+/** Rutas de la bienvenida que también abre la oferta de Inicio ("Subir mi desprendible", "Contarte mis números"). */
+const DAR_NUMEROS = ['/leyendo', '/confirmar'];
 
 export default function Layout() {
   const tema = useTema();
@@ -86,11 +89,17 @@ function Marco({ children }: { children: React.ReactNode }) {
 function Pantallas() {
   const tema = useTema();
   const { sesion, consentido, salir } = useSesion();
-  const { bienvenidaLista, carga, recargar } = useLuca();
+  const { bienvenidaLista, carga, recargar, modulos, progreso } = useLuca();
   const adentro = !!sesion && !!consentido;
   const cargando = sesion === undefined || (sesion && consentido === undefined) || (adentro && carga === 'cargando');
 
-  const destino = !sesion ? '/login' : !consentido ? '/consentimiento' : !bienvenidaLista ? '/conocerte' : '/';
+  // La bienvenida pasa por el Módulo 0 aunque no esté publicado, y retoma en la primera lección sin terminar.
+  const m0 = modulos.find((m) => m.orden === 0);
+  const leccionesM0 = m0?.lecciones.map((l) => `/leccion/${m0.id}/${l.id}`) ?? [];
+  const pendiente = m0?.lecciones.findIndex((l) => !progreso.leccionesTerminadas.includes(l.id)) ?? -1;
+  const inicioBienvenida = pendiente < 0 ? '/transicion' : pendiente === 0 ? '/hola' : (leccionesM0[pendiente] as Href);
+
+  const destino = !sesion ? '/login' : !consentido ? '/consentimiento' : !bienvenidaLista ? inicioBienvenida : '/';
 
   // Cada estado (sin sesión, sin autorización, conociéndote, adentro) tiene sus rutas. Si la ruta actual no es
   // del estado, se vacía la pila y se va a la primera del estado. Se revisa cada vez que cambia la ruta: en web
@@ -104,8 +113,8 @@ function Pantallas() {
     : !consentido
       ? ruta === '/consentimiento'
       : !bienvenidaLista
-        ? BIENVENIDA.includes(ruta)
-        : ruta !== '/login' && ruta !== '/consentimiento' && !BIENVENIDA.includes(ruta);
+        ? SOLO_BIENVENIDA.includes(ruta) || DAR_NUMEROS.includes(ruta) || leccionesM0.includes(ruta)
+        : ruta !== '/login' && ruta !== '/consentimiento' && !SOLO_BIENVENIDA.includes(ruta);
   useEffect(() => {
     if (cargando || !navegadorListo) return;
     if (permitida) {
@@ -138,7 +147,8 @@ function Pantallas() {
     <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="login" options={{ animation: 'fade' }} />
       <Stack.Screen name="consentimiento" options={{ animation: 'fade' }} />
-      <Stack.Screen name="(bienvenida)/conocerte" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(bienvenida)/hola" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(bienvenida)/transicion" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="(bienvenida)/leyendo" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="(bienvenida)/confirmar" />
       <Stack.Screen name="(bienvenida)/preguntas" />

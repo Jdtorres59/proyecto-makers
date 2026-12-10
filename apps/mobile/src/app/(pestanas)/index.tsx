@@ -1,11 +1,13 @@
 import { diasTrabajados, type EventoDePlata } from '@makers/core';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { Boton } from '@/components/boton';
 import { Cifra } from '@/components/cifra';
 import { Entrada } from '@/components/entrada';
+import { HojaSubir } from '@/components/hoja-subir';
 import { Icono } from '@/components/icono';
 import { LoQueViene } from '@/components/lo-que-viene';
 import { BurbujaLuca, Ilustracion, Luca } from '@/components/luca';
@@ -45,7 +47,7 @@ function detalle(e: EventoDePlata, empresa: string | null, cuotas: Map<string, n
 export default function Inicio() {
   const { sesion } = useSesion();
   const tema = useTema();
-  const { perfil, eventos, hoy, planPrima, modulos, progreso, decision, verBorradores } = useLuca();
+  const { perfil, eventos, hoy, planPrima, modulos, progreso, decision, verBorradores, ofrecerNumeros } = useLuca();
   if (!perfil) return null;
 
   const prima = eventos.find((e) => e.tipo === 'prima');
@@ -84,10 +86,18 @@ export default function Inicio() {
               ? planPrima
                 ? ['Tu prima ya tiene plan. Lo que sigue: ', { fuerte: 'tus cesantías llegan a tu fondo en febrero' }, '.']
                 : [`En ${dias} días te llega tu primera prima. Vale la pena decidir qué hacer con ella `, { fuerte: 'antes de que llegue' }, '.']
-              : 'Cuando me muestres tu desprendible te digo qué viene en tu plata.'
+              : perfil.salario === null
+                ? 'Aquí te voy a mostrar lo que viene en tu plata.'
+                : 'Cuando me muestres tu desprendible te digo qué viene en tu plata.'
           }
         />
       </Entrada>
+
+      {ofrecerNumeros ? (
+        <Entrada indice={2}>
+          <OfertaNumeros />
+        </Entrada>
+      ) : null}
 
       {prima ? (
         <Entrada indice={2}>
@@ -153,6 +163,43 @@ export default function Inicio() {
   );
 }
 
+/**
+ * Para quien escogió "Después": una sola tarjeta para dar sus números, sin insistir. Se va al darlos o con
+ * "Ahora no", que queda guardado.
+ */
+function OfertaNumeros() {
+  const { demo, elegirArchivo, descartarOfertaNumeros } = useLuca();
+  const [hojaSubir, setHojaSubir] = useState(false);
+  return (
+    <>
+      <Tarjeta style={{ gap: Espacio.m }}>
+        <View style={estilos.oferta}>
+          <Ilustracion nombre="objetos/desprendible" ancho={56} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Texto tipo="titulo3">Cuando quieras, tus números</Texto>
+            <Texto tipo="pequeno" suave>
+              Con tu desprendible o con cuatro datos, aquí salen tu sueldo, tu prima y tus fechas.
+            </Texto>
+          </View>
+        </View>
+        <Boton titulo="Subir mi desprendible" variante="secundario" onPress={() => setHojaSubir(true)} />
+        <View style={estilos.ofertaFila}>
+          <Boton titulo="Contarte mis números" variante="texto" onPress={() => router.push({ pathname: '/confirmar', params: { contar: '1' } })} />
+          <Boton titulo="Ahora no" variante="texto" onPress={() => (haptica.toque(), descartarOfertaNumeros())} />
+        </View>
+      </Tarjeta>
+      <HojaSubir
+        visible={hojaSubir}
+        alCerrar={() => setHojaSubir(false)}
+        titulo="Sube tu desprendible"
+        texto="El de este mes o el último que tengas."
+        demo={demo}
+        alElegir={(archivo) => (elegirArchivo(archivo), router.push('/leyendo'))}
+      />
+    </>
+  );
+}
+
 function TarjetaDecision({ decidido, onPress }: { decidido: string | null; onPress(): void }) {
   const tema = useTema();
   const bajada = useSharedValue(0);
@@ -208,6 +255,8 @@ function FilaModulo({ titulo, detalle, portada, onPress }: { titulo: string; det
 
 const estilos = StyleSheet.create({
   saludo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  oferta: { flexDirection: 'row', alignItems: 'center', gap: Espacio.m },
+  ofertaFila: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: -Espacio.s },
   avatar: { width: 48, height: 48, borderRadius: 24, borderWidth: Forma.contorno, alignItems: 'center', justifyContent: 'center' },
   prima: { gap: Espacio.m, padding: Espacio.xl - 4 },
   pildora: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 2, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },

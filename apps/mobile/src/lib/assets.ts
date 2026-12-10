@@ -12,6 +12,7 @@ import type { ImageSource } from 'expo-image';
 
 export const POSES = ['saluda', 'explica', 'celebra', 'piensa', 'lee', 'atento', 'sorprendido', 'muestra', 'pulgar', 'guarda', 'espera', 'despide'] as const;
 export const MODULOS = [
+  '00-lo-basico',
   '01-desprendible',
   '02-prima-cesantias',
   '03-plan-del-mes',
@@ -27,7 +28,19 @@ export const MODULOS = [
 ] as const;
 export const ETAPAS = ['0-semilla', '1-brote', '2-plantula', '3-arbolito', '4-arbol'] as const;
 export const OBJETOS = ['desprendible', 'extracto', 'sobre-prima', 'tarjeta', 'calendario', 'tarro', 'lupa'] as const;
-export const ESCENAS = ['subir-documento', 'leyendo', 'vacio', 'sin-conexion'] as const;
+export const ESCENAS = [
+  'subir-documento',
+  'leyendo',
+  'vacio',
+  'sin-conexion',
+  // Fondos de las lecciones del Módulo 0 (Leccion.escena).
+  'm0-flujo',
+  'm0-necesidad-gusto',
+  'm0-crece',
+  'm0-cobra',
+  'm0-precios',
+  'm0-tus-numeros',
+] as const;
 
 export type Pose = (typeof POSES)[number];
 export type NombreAsset =

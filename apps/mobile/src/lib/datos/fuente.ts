@@ -1,4 +1,4 @@
-import type { Decision, DocumentoLeido, EventoDePlata, EventoIA, Modulo, PerfilFinanciero, Progreso, TipoDocumento } from '@makers/core';
+import type { Bienvenida, Decision, DocumentoLeido, EventoDePlata, EventoIA, Modulo, PerfilFinanciero, Progreso, TipoDocumento } from '@makers/core';
 
 /** Un archivo elegido por la persona (selector o cámara). En el modo demostración solo trae `pista`. */
 export type Archivo = { uri: string; nombre: string; mime: string; pista?: TipoDocumento };
@@ -32,6 +32,14 @@ export interface FuenteDeDatos {
   /** Conversa con Luca sobre la decisión; avisa cada evento a medida que llega. */
   conversar(decisionId: string, mensaje: string, historial: Turno[], documentos: string[], alEvento: (e: EventoIA) => void): Promise<void>;
   cerrarDecision(decisionId: string, cierre: Cierre): Promise<Decision>;
+  /** Si la persona terminó la bienvenida (GET /bienvenida). */
+  bienvenida(): Promise<Bienvenida>;
+  /** La marca como terminada (POST /bienvenida). La primera vez cuenta. */
+  terminarBienvenida(): Promise<Bienvenida>;
+  /** Un evento de uso en la tabla `events`. No lanza: medir no puede romper la app. */
+  registrarEvento(name: string, properties: Record<string, unknown>): Promise<void>;
+  /** Si la persona ya registró un evento con ese nombre. */
+  yaRegistrado(name: string): Promise<boolean>;
   /** Borra todo lo que Luca sabe. */
   borrarTodo(): Promise<void>;
   /** Borra la cuenta y todo lo que Luca sabe (Apple lo exige). Después hay que cerrar sesión. */

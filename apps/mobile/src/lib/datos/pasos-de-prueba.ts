@@ -1,8 +1,7 @@
 import { costoPrestamo, costoTarjeta, type Leccion } from '@makers/core';
 
 /**
- * Solo desarrollo: una lección con los ocho tipos de paso para revisar el reproductor. El contenido real
- * (packages/contenido) todavía no usa "comparar". No es contenido: no aparece en un build de producción.
+ * Solo desarrollo: una lección con los diez tipos de paso para revisar el reproductor. No es contenido: no aparece en un build de producción.
  */
 export function leccionDePrueba(): Leccion {
   const doce = costoTarjeta(2_400_000, 26.5, 12);
@@ -24,6 +23,20 @@ export function leccionDePrueba(): Leccion {
           { id: 't', titulo: 'Diferir en la tarjeta', total: doce.total, cuotaMensual: doce.primeraCuota, meses: 12 },
           { id: 'p', titulo: 'Préstamo con seguro', total: prestamo.total, cuotaMensual: prestamo.primeraCuota, meses: 12 },
         ],
+      },
+      {
+        tipo: 'clasificar',
+        pregunta: '¿Fijo o cambia?',
+        grupos: [{ id: 'fijo', texto: 'Fijo' }, { id: 'cambia', texto: 'Cambia' }],
+        tarjetas: [{ id: 'arriendo', texto: 'Arriendo', grupo: 'fijo' }, { id: 'salidas', texto: 'Salidas', grupo: 'cambia' }, { id: 'plan', texto: 'Plan del celular', grupo: 'fijo' }],
+      },
+      {
+        tipo: 'simular',
+        pregunta: 'Mueve los años: $100.000 al mes con una tasa de ejemplo del 10 % efectivo anual.',
+        calculo: 'ahorro_compuesto',
+        parametros: { aporteMensual: 100_000, tasaEA: 10 },
+        variable: { etiqueta: 'Años guardando', min: 1, max: 20, paso: 1, inicial: 5 },
+        etiquetas: { base: 'Lo que puso', resultado: 'Lo que tiene' },
       },
       { tipo: 'regla', texto: 'Comparo el total, no la cuota.' },
       { tipo: 'accion', texto: 'Una acción fuera de la app.', comoSeComprueba: 'Tocas "Ya lo hice".' },
