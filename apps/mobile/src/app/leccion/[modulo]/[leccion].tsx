@@ -152,9 +152,9 @@ export default function LeccionPantalla() {
   );
   /* La clave reinicia el paso: entradas, voz de Luca y estado. */
   const paso = <PasoVista key={indice} paso={leccion.pasos[indice]} alListo={alListo} alCumplirAccion={() => setAccionCumplida(true)} />;
-  // La escena es una franja de 0,42 del ancho; el panel arranca a sus cuatro quintos y deja el resto al paso.
+  // Las escenas son casi cuadradas: franja de 0,6 del ancho, y el panel solo tapa su borde de abajo.
   const anchoEscena = Math.min(width, 560);
-  const altoEscena = Math.round(anchoEscena * 0.42);
+  const altoEscena = Math.round(anchoEscena * 0.6);
 
   return (
     <Pantalla
@@ -182,7 +182,7 @@ export default function LeccionPantalla() {
       pie={<Boton titulo={ultimo ? 'Terminar' : 'Seguir'} disabled={!listo} onPress={seguir} />}>
       {leccion.escena ? (
         <>
-          <View style={{ height: Math.max(0, altoEscena * 0.7 - Espacio.l - Espacio.xl) }} />
+          <View style={{ height: Math.max(0, altoEscena * 0.88 - Espacio.l - Espacio.xl) }} />
           {/* El texto nunca va sobre la ilustración: siempre en papel. */}
           <View style={{ paddingBottom: Forma.sombra }}>
             <View style={[estilos.sombra, { backgroundColor: tema.linea }]} />
