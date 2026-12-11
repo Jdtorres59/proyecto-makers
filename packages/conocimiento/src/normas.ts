@@ -44,7 +44,7 @@ export const NORMAS: Norma[] = z.array(Norma).parse([
     url: "https://normograma.mintic.gov.co/mintic/compilacion/docs/decreto_1470_2025.htm",
     vigenteDesde: "2026-01-01",
     vigenteHasta: "2026-12-31",
-    verificadoPor: "Falta verificación de una persona. Valor tomado del documento del Módulo 1 y de la referencia al decreto en normogramas oficiales; el texto del decreto no se pudo abrir desde la sesión",
+    verificadoPor: "Juan José Gil, contra el Decreto 1470 de 2025",
     verificadoEl: "2026-12-11",
     nota: "La suspensión del Consejo de Estado fue sobre el decreto del salario mínimo (1469); según la prensa de enero de 2026 el auxilio siguió vigente. Confirmar al cargar 2027.",
   },
@@ -57,7 +57,7 @@ export const NORMAS: Norma[] = z.array(Norma).parse([
     url: "https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0238_2025.htm",
     vigenteDesde: "2026-01-01",
     vigenteHasta: "2026-12-31",
-    verificadoPor: "Falta verificación de una persona. Valor tomado del documento del Módulo 1 y confirmado en la búsqueda del normograma de la DIAN",
+    verificadoPor: "Juan José Gil, contra la Resolución DIAN 000238 de 2025",
     verificadoEl: "2026-12-11",
   },
   {

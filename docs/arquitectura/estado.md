@@ -25,12 +25,12 @@ Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escrib
 
 Rama `claude/project-thread-qi9swd`, cortada de `v1`. Solo toca `packages/conocimiento`, `packages/core` y estos documentos.
 
-- **Normas nuevas**: `auxilio_transporte` ($249.095) y `uvt` ($52.374), vigentes en 2026, sin verificación de una persona todavía. Las de 2027 se cargan cuando salga el decreto: el 1 de enero la prueba de normas vigentes se pone en rojo a propósito.
+- **Normas nuevas**: `auxilio_transporte` ($249.095) y `uvt` ($52.374), vigentes en 2026, verificadas por Juan José Gil el 11 de diciembre. Las de 2027 se cargan cuando salga el decreto: el 1 de enero la prueba de normas vigentes se pone en rojo a propósito.
 - **`netoConAuxilio(salario, fecha)`** en `cuentas.ts` devuelve `{ salud, pension, solidaridad, auxilio, neto }`. El auxilio aplica hasta 2 SMMLV, tope incluido. La calculadora y el paso `simular` del issue #3 la usan; nadie hace cuentas a mano.
 - **Aviso de retención**: `puedeTenerRetencion(salario, fecha)` y `umbralAvisoRetencion(fecha)` (137,5 UVT ≈ $7.201.425 en 2026). Es aproximado.
 - **Sin tocar**: `netoDelMes` (sigue sin auxilio, la usan la herramienta de IA y el Módulo 0), prima, cesantías y `eventosDePlata`, que siguen en null hasta 2 SMMLV.
 
-Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde salvo la norma de usura vencida de siempre, `pnpm eval` 7 de 7. Las cifras de referencia del documento del Módulo 1 están en `packages/core/src/neto.test.ts`.
+Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde (con la usura de diciembre del PR #17 fusionada), `pnpm eval` 7 de 7. Las cifras de referencia del documento del Módulo 1 están en `packages/core/src/neto.test.ts`.
 
 ## Módulo 0: backend (9 de diciembre de 2026)
 
