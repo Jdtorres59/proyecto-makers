@@ -21,6 +21,17 @@ Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones est
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
 
+## Módulo 1: neto con auxilio (11 de diciembre de 2026, issue #2)
+
+Rama `claude/project-thread-qi9swd`, cortada de `v1`. Solo toca `packages/conocimiento`, `packages/core` y estos documentos.
+
+- **Normas nuevas**: `auxilio_transporte` ($249.095) y `uvt` ($52.374), vigentes en 2026, sin verificación de una persona todavía. Las de 2027 se cargan cuando salga el decreto: el 1 de enero la prueba de normas vigentes se pone en rojo a propósito.
+- **`netoConAuxilio(salario, fecha)`** en `cuentas.ts` devuelve `{ salud, pension, solidaridad, auxilio, neto }`. El auxilio aplica hasta 2 SMMLV, tope incluido. La calculadora y el paso `simular` del issue #3 la usan; nadie hace cuentas a mano.
+- **Aviso de retención**: `puedeTenerRetencion(salario, fecha)` y `umbralAvisoRetencion(fecha)` (137,5 UVT ≈ $7.201.425 en 2026). Es aproximado.
+- **Sin tocar**: `netoDelMes` (sigue sin auxilio, la usan la herramienta de IA y el Módulo 0), prima, cesantías y `eventosDePlata`, que siguen en null hasta 2 SMMLV.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde salvo la norma de usura vencida de siempre, `pnpm eval` 7 de 7. Las cifras de referencia del documento del Módulo 1 están en `packages/core/src/neto.test.ts`.
+
 ## Módulo 1: ejercicios nuevos en core (11 de diciembre de 2026, issue #3)
 
 Contrato para las pantallas (#5). Todo está en `packages/core/src/esquemas.ts`, con pruebas en `esquemas.test.ts` y `cuentas.test.ts`. La app compila pero **todavía no pinta los tipos nuevos**: igual que pasó con el Módulo 0, una lección que los use se queda trabada hasta #5.
@@ -34,6 +45,14 @@ Contrato para las pantallas (#5). Todo está en `packages/core/src/esquemas.ts`,
 - **`clasificar`** acepta 2 o 3 cajas (`grupos` dejó de ser una tupla). Ids de grupos y de tarjetas sin repetir; cada caja recibe al menos una tarjeta.
 - **`estimar.prediccion?: boolean`**: con `true` no se califica. La app guarda el valor que puso la persona y al revelar lo compara con `respuesta`.
 - **`Leccion.costoAgua?: 0`**: la monetización por agua está apagada; si viene, zod solo acepta 0.
+
+- **Deslizador de `simular`**: a lo sumo 201 posiciones (`(max - min) / paso <= 200`), porque la curva calcula una por posición. $1.500.000 a $8.000.000 de a $50.000 son 131.
+
+Para #5, lo que hoy falla en `apps/mobile/src/components/pasos.tsx` cuando el contenido use lo nuevo:
+- El `switch` de `PasoVista` no tiene `default` con `never`, así que tsc no avisa que faltan `voltear`, `emparejar` y `tocar_zona`.
+- `Clasificar` crea solo dos refs de caja (`cajaA`, `cajaB`): con tres cajas la tercera queda sin ref y `measure` falla. El aviso "Prueba en la otra caja" tampoco sirve con tres.
+- `Simular` siempre muestra el valor como años: con "neto" hay que mostrar pesos con `formatearCOP`.
+- En `contenido.test.ts`, la prueba de simular trata el valor como años en todo cálculo; separarla por `calculo` cuando haya un "neto" en contenido.
 
 Verificado: `pnpm typecheck` limpio (6 paquetes) y `pnpm test` con todo en verde salvo la norma de usura de siempre.
 
