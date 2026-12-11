@@ -15,3 +15,9 @@ test("toda clave tiene una norma vigente hoy", () => {
   const vencidas = [...new Set(NORMAS.map((n) => n.clave))].filter((clave) => !consultarNorma(clave, hoy));
   expect(vencidas, `Normas sin valor vigente al ${hoy}`).toEqual([]);
 });
+
+test("auxilio de transporte y UVT de 2026", () => {
+  expect(consultarNorma("auxilio_transporte", "2026-06-15")?.valor).toBe(249_095);
+  expect(consultarNorma("uvt", "2026-06-15")?.valor).toBe(52_374);
+  expect(consultarNorma("auxilio_transporte", "2027-01-01")).toBeUndefined();
+});
