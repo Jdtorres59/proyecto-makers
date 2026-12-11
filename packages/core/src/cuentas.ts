@@ -69,6 +69,38 @@ export function tieneAuxilioDeTransporte(salario: Pesos, fecha: string): boolean
   return salario <= 2 * norma("smmlv", fecha);
 }
 
+export type NetoConAuxilio = Aportes & { auxilio: Pesos; neto: Pesos };
+
+/**
+ * Neto del mes con auxilio de transporte, desglosado como en el desprendible:
+ * salario − salud − pensión − solidaridad + auxilio (solo hasta 2 SMMLV).
+ * Supone un mes completo trabajado y sin retención en la fuente ni otros descuentos.
+ */
+export function netoConAuxilio(salario: Pesos, fecha: string): NetoConAuxilio {
+  const { salud, pension, solidaridad } = aportesDelEmpleado(salario, fecha);
+  const auxilio = tieneAuxilioDeTransporte(salario, fecha) ? norma("auxilio_transporte", fecha) : 0;
+  return { salud, pension, solidaridad, auxilio, neto: pesos(salario) - salud - pension - solidaridad + auxilio };
+}
+
+/**
+ * Aproximación: bruto mensual en UVT desde el cual "aquí puede aparecer retención en la fuente".
+ * 137,5 UVT ≈ $7.200.000 en 2026. Sale de 95 UVT (primer rango de la tabla del art. 383 del E.T.)
+ * sobre la base depurada con salud, pensión y solidaridad (9 %) y la renta exenta del 25 %:
+ * 95 ÷ (0,91 × 0,75) ≈ 139 UVT. Se redondea hacia abajo para avisar un poco antes. Deducciones
+ * como dependientes, medicina prepagada o AFC suben el umbral real. Es un aviso, no un cálculo de retención.
+ */
+export const UMBRAL_AVISO_RETENCION_UVT = 137.5;
+
+/** Umbral aproximado del aviso de retención en pesos para la fecha (ver UMBRAL_AVISO_RETENCION_UVT). */
+export function umbralAvisoRetencion(fecha: string): Pesos {
+  return Math.round(UMBRAL_AVISO_RETENCION_UVT * norma("uvt", fecha));
+}
+
+/** true si con ese bruto conviene avisar "aquí puede aparecer retención". Aproximado: el desprendible manda. */
+export function puedeTenerRetencion(salario: Pesos, fecha: string): boolean {
+  return salario >= umbralAvisoRetencion(fecha);
+}
+
 // ---------- Prestaciones ----------
 
 /** Salario × días ÷ 360. Así se liquidan la prima (por semestre) y las cesantías (por año). */

@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 10 de diciembre de 2026 (rama `claude/m0-app-a4a6ef`; app del Módulo 0).
+Última actualización: 11 de diciembre de 2026 (rama `claude/project-thread-qi9swd`; neto con auxilio del Módulo 1).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -20,6 +20,17 @@ Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (
 Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: neto con auxilio (11 de diciembre de 2026, issue #2)
+
+Rama `claude/project-thread-qi9swd`, cortada de `v1`. Solo toca `packages/conocimiento`, `packages/core` y estos documentos.
+
+- **Normas nuevas**: `auxilio_transporte` ($249.095) y `uvt` ($52.374), vigentes en 2026, sin verificación de una persona todavía. Las de 2027 se cargan cuando salga el decreto: el 1 de enero la prueba de normas vigentes se pone en rojo a propósito.
+- **`netoConAuxilio(salario, fecha)`** en `cuentas.ts` devuelve `{ salud, pension, solidaridad, auxilio, neto }`. El auxilio aplica hasta 2 SMMLV, tope incluido. La calculadora y el paso `simular` del issue #3 la usan; nadie hace cuentas a mano.
+- **Aviso de retención**: `puedeTenerRetencion(salario, fecha)` y `umbralAvisoRetencion(fecha)` (137,5 UVT ≈ $7.201.425 en 2026). Es aproximado.
+- **Sin tocar**: `netoDelMes` (sigue sin auxilio, la usan la herramienta de IA y el Módulo 0), prima, cesantías y `eventosDePlata`, que siguen en null hasta 2 SMMLV.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde salvo la norma de usura vencida de siempre, `pnpm eval` 7 de 7. Las cifras de referencia del documento del Módulo 1 están en `packages/core/src/neto.test.ts`.
 
 ## Módulo 0: backend (9 de diciembre de 2026)
 
