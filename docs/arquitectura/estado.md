@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 11 de diciembre de 2026 (issue #3: ejercicios nuevos del Módulo 1 en core).
+Última actualización: 11 de diciembre de 2026 (issue #4: arte del Módulo 1).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -20,6 +20,17 @@ Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (
 Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: arte (11 de diciembre de 2026, issue #4)
+
+Solo toca `apps/mobile/assets`, `docs/marca` y `DESIGN.md`.
+
+- **5 escenas** en `apps/mobile/assets/escenas`, una por lección: `m1-cuanto-llega`, `m1-a-donde-van`, `m1-excepciones`, `m1-linea-por-linea`, `m1-tu-neto`. Son **provisionales**: salen de `docs/marca/direccion-1.0/fuente/modulo1.py componer`, que arma poses y objetos ya aprobados con las gotas y un gráfico del escalón en vector (`componer_m1.cjs`). Los prompts para generarlas con Codex, como las del Módulo 0, están en `modulo1.py` y en `prompts.md`. `lib/assets.ts` todavía no las nombra en `ESCENAS`: la app (#5 o quien escriba el contenido) las agrega y el contenido las pone en `Leccion.escena`.
+- **Gotas y primera hoja** en `apps/mobile/assets/grabado`, SVG con variante `-oscuro`: `gota`, `gota-cae-1` a `-3` (revelación de la lección 1), `hoja-brote-1` a `-4` (brote con el nacimiento fijo en (32, 60) del viewBox 64×64) y `hoja`. Salen de `vectores_m1.py`. La animación la hace la app (#7).
+- **Desprendible de Empresa Ejemplo S.A.S.**: componente `documento-zonas.tsx` de #5, no imagen. Datos y colores de las zonas A a D en la sección "Desprendible de ejemplo" de `DESIGN.md`; maqueta en `docs/marca/direccion-1.0/desprendible-ejemplo.webp`.
+- **Hoja de contacto** en claro y oscuro: `docs/marca/direccion-1.0/modulo1-hoja.webp` (`modulo1.py hoja`), con las escenas, los vectores, la maqueta y tres maquetas de la lección (franja de 0,6 del ancho y el panel encima, como en `[leccion].tsx`).
+
+No verificado: las escenas dentro de la app real (se revisaron en la maqueta de la hoja de contacto, no en el simulador), y el contraste de la tinta de las escenas en oscuro, que tiene el mismo límite que las del Módulo 0 (sin variante oscura).
 
 ## Módulo 1: neto con auxilio (11 de diciembre de 2026, issue #2)
 

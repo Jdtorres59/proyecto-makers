@@ -2,6 +2,14 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-11 · Arte del Módulo 1
+
+**Las 5 escenas del Módulo 1 son provisionales: se arman con piezas ya aprobadas (poses de Luca, objetos) más vectores, no se generan con IA.** La sesión que hizo el issue #4 no tenía Codex ni otro generador de imágenes. Armarlas así deja el trazo idéntico al de la biblioteca y no gasta cupo. Los prompts para generarlas como las del Módulo 0 quedan en `modulo1.py`; quien tenga Codex corre `generar` y `procesar` y los archivos se reemplazan con el mismo nombre, sin tocar la app. Lo haría cambiar que el equipo prefiera escenas nuevas para el demo day.
+
+**El desprendible de ejemplo es un componente de la app, no una imagen.** Lo pide el issue: las zonas se tocan y las cifras cambian en "Caza el error". Lo pinta `documento-zonas.tsx` (issue #5) con los colores de zona de `DESIGN.md`; diseño solo deja la guía y una maqueta.
+
+**Las gotas y la primera hoja son SVG por cuadros.** Así la app las anima con Reanimated (secuencia o escala y giro desde un punto fijo) sin Lottie, que sería una dependencia nueva.
+
 ## 2026-12-09 · Módulo 0 antes de pedir documentos
 
 **La primera experiencia deja de pedir el desprendible. Antes va un Módulo 0 ("Lo básico"): seis lecciones deterministas, sin IA y sin datos de la persona, con un personaje ficticio (Valentina).** Lo decidió Juan David. Pedir documentos desde el primer minuto genera fricción y desconfianza, y el equipo ya lo marcaba como el supuesto más riesgoso (`docs/ideas/04`). Al final, una transición invita a subir el desprendible, a contar los números o a seguir sin ellos. Se aparta de la recomendación de `docs/ideas/10` §2 ("no propongo un módulo cero de teoría al inicio") porque no es teoría: es práctica con predicción y revelación, y los conceptos se siguen presentando justo a tiempo en sus módulos. El contenido y el límite con el Módulo 1 están en `docs/ideas/11 - Modulo 0.md`, que espera el visto bueno de Juan David y la revisión de Juanjo antes de construirse. Lo haría cambiar que la medición (terminar, saltar, camino escogido) muestre que menos gente llega a dar sus números.
