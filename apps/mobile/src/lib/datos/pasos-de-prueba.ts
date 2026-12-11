@@ -1,7 +1,7 @@
 import { costoPrestamo, costoTarjeta, type Leccion } from '@makers/core';
 
 /**
- * Solo desarrollo: una lección con los diez tipos de paso para revisar el reproductor. No es contenido: no aparece en un build de producción.
+ * Solo desarrollo: una lección con todos los tipos de paso para revisar el reproductor. No es contenido: no aparece en un build de producción.
  */
 export function leccionDePrueba(): Leccion {
   const doce = costoTarjeta(2_400_000, 26.5, 12);
@@ -37,6 +37,23 @@ export function leccionDePrueba(): Leccion {
         parametros: { aporteMensual: 100_000, tasaEA: 10 },
         variable: { etiqueta: 'Años guardando', min: 1, max: 20, paso: 1, inicial: 5 },
         etiquetas: { base: 'Lo que puso', resultado: 'Lo que tiene' },
+      },
+      {
+        tipo: 'simular',
+        pregunta: 'Mueve el salario bruto y mira qué pasa al cruzar dos salarios mínimos.',
+        calculo: 'neto',
+        parametros: {},
+        variable: { etiqueta: 'Salario bruto', min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 3_000_000 },
+        etiquetas: { base: 'Salario bruto', resultado: 'Te llega' },
+      },
+      {
+        tipo: 'simular',
+        pregunta: 'Tu neto: escribe tu salario bruto. Va uno de ejemplo.',
+        calculo: 'neto',
+        parametros: {},
+        entrada: 'campo',
+        variable: { etiqueta: 'Tu salario bruto', min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 4_000_000 },
+        etiquetas: { base: 'Salario bruto', resultado: 'Te llega' },
       },
       { tipo: 'regla', texto: 'Comparo el total, no la cuota.' },
       { tipo: 'accion', texto: 'Una acción fuera de la app.', comoSeComprueba: 'Tocas "Ya lo hice".' },

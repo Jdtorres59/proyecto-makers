@@ -23,6 +23,7 @@ import { Apilado, Espacio, Forma, Fuente, Movimiento, useLetraGrande, useTema } 
 import { haptica } from '@/lib/haptica';
 
 import { Boton } from './boton';
+import { CalculadoraNeto } from './calculadora-neto';
 import { Cifra } from './cifra';
 import { Deslizador } from './deslizador';
 import { Entrada } from './entrada';
@@ -782,6 +783,12 @@ const unidadAños = (n: number) => `${n} ${n === 1 ? 'año' : 'años'}`;
 
 /** Un deslizador en años que mueve dos cifras y dos barras. La cuenta es de core (`simular`), nunca de aquí. */
 function Simular({ paso, alListo }: De<'simular'>) {
+  // El neto (Módulo 1) tiene su propia pantalla: desglose, gráfico con el escalón y el modo "Tu neto".
+  if (paso.calculo === 'neto') return <CalculadoraNeto paso={paso} alListo={alListo} />;
+  return <SimularAños paso={paso} alListo={alListo} />;
+}
+
+function SimularAños({ paso, alListo }: De<'simular'>) {
   const tema = useTema();
   const letraGrande = useLetraGrande();
   const { variable, etiquetas } = paso;
