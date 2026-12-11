@@ -160,6 +160,21 @@ test("simular con cálculo neto: deslizador en pesos de $1.500.000 a $8.000.000"
   expect(() => Paso.parse({ ...neto, parametros: { monto: 5 } })).toThrow();
 });
 
+test("simular neto con campo: la persona escribe su salario (lección 5, Tu neto)", () => {
+  const tuNeto = {
+    tipo: "simular",
+    pregunta: "Escribe tu salario bruto",
+    calculo: "neto",
+    parametros: {},
+    entrada: "campo",
+    variable: { etiqueta: "Tu salario bruto", min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 4_000_000 },
+    etiquetas: { base: "Bruto", resultado: "Te llega" },
+  };
+  expect(Paso.parse(tuNeto)).toEqual(tuNeto);
+  expect(Paso.parse({ ...tuNeto, entrada: "deslizador" })).toEqual({ ...tuNeto, entrada: "deslizador" });
+  expect(() => Paso.parse({ ...tuNeto, entrada: "teclado" })).toThrow();
+});
+
 test("una lección no cobra agua: costoAgua es 0 o no viene", () => {
   const leccion = { id: "m1-1", titulo: "Tu sueldo no es lo que te llega", minutos: 3, pasos: [{ tipo: "regla", texto: "El neto es lo que llega." }] };
   expect(Leccion.parse(leccion)).toEqual(leccion);
