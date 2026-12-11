@@ -76,7 +76,7 @@ Viven en `apps/mobile/assets/` y la app los usa por estos nombres. Las ilustraci
 
 **Objetos** (`objetos/`): `desprendible`, `extracto`, `sobre-prima`, `tarjeta`, `calendario`, `tarro`, `lupa`
 
-**Escenas** (`escenas/`): `subir-documento`, `leyendo`, `vacio`, `sin-conexion`. Las del Módulo 0, una por lección: `m0-flujo`, `m0-necesidad-gusto`, `m0-crece`, `m0-cobra`, `m0-precios`, `m0-tus-numeros` (1200 px de lado mayor, sin variante oscura, como las demás)
+**Escenas** (`escenas/`): `subir-documento`, `leyendo`, `vacio`, `sin-conexion`. Las del Módulo 0, una por lección: `m0-flujo`, `m0-necesidad-gusto`, `m0-crece`, `m0-cobra`, `m0-precios`, `m0-tus-numeros` (1200 px de lado mayor, sin variante oscura, como las demás). Las del Módulo 1: `m1-cuanto-llega`, `m1-a-donde-van`, `m1-excepciones`, `m1-linea-por-linea`, `m1-tu-neto` (provisionales, armadas con piezas aprobadas por `modulo1.py componer`; se pueden regenerar con Codex con el mismo nombre)
 
 **Sistema de grabado** (`grabado/`, SVG salvo el grano)
 - `grano.png`, `grano-oscuro.png`: textura de 256 px que se repite sobre la pantalla
@@ -85,7 +85,22 @@ Viven en `apps/mobile/assets/` y la app los usa por estos nombres. Las ilustraci
 - `marco-medalla`, `medalla-bloqueada`: sello de estampilla
 - `confeti`, `confeti-hoja`, `confeti-grano`, `confeti-tira`, `confeti-punto`: composición y piezas sueltas para animar la celebración
 - `halo.svg`: halo maíz detrás de un personaje pequeño sobre oscuro
+- `gota`: la gota de los puntos (💧), viewBox 48×64. `gota-cae-1` a `gota-cae-3`: la gota que se desprende, cae y salpica, con la base abajo al centro, para la revelación de la lección 1 del Módulo 1
+- `hoja-brote-1` a `hoja-brote-4`: la primera hoja de Luca brotando (yema, se abre, a medias, abierta), viewBox 64×64 con el nacimiento fijo en (32, 60) para animar en secuencia o con escala y giro desde ese punto. `hoja`: la hoja abierta sola. Todas con `-oscuro`; salen de `vectores_m1.py`
 
 **Íconos de interfaz** (`iconos/`, SVG 24 px de trazo 2,25 en tinta; se recolorean con `tintColor`): `inicio`, `aprender`, `documentos`, `yo`, `subir`, `camara`, `lupa`, `calendario`, `atras`, `cerrar`, `check`, `mas`, `info`, `candado`, `campana`, `editar`, `eliminar`, `enviar`, `flecha`, `chispa`
 
 Los prompts de cada ilustración están en `docs/marca/direccion-1.0/fuente/prompts.md` y se generan con `biblioteca.py`. Las piezas vectoriales salen de `vectores.py`.
+
+## Desprendible de ejemplo (Módulo 1)
+
+El desprendible de la lección 4 no es una imagen: lo pinta el componente de documento con zonas de la app (`documento-zonas.tsx`, issue #5) con los datos del paso `tocar_zona`, así las zonas se tocan y las cifras cambian en "Caza el error". Empresa ficticia, sin NIT ni marca. Maqueta en claro y oscuro: `docs/marca/direccion-1.0/desprendible-ejemplo.webp`.
+
+| Zona | Renglones del ejemplo | Franja y letra |
+|---|---|---|
+| A. Encabezado | Empresa: Empresa Ejemplo S.A.S. · Cargo: Analista · Período: 1 al 30 del mes · Días trabajados: 30 | `linea` |
+| B. Devengados (lo que ganas) | Salario básico $4.000.000 · Auxilio de transporte $0 (no aplica) · **Total devengado $4.000.000** | `verde` |
+| C. Deducciones (lo que se descuenta) | Salud 4 % $160.000 · Pensión 4 % $160.000 · **Total deducciones $320.000** | `maiz` |
+| D. Totales | **Neto a pagar $3.680.000** | `tajada` |
+
+Cada zona es un bloque de `papel` con borde `lineaSuave`, franja izquierda de 6 px en su color y la letra en un círculo del mismo color. Los totales van en 800. El color nunca es la única pista: cada zona lleva su letra y su nombre.
