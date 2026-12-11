@@ -1,4 +1,4 @@
-import { consultarNorma } from "@makers/conocimiento";
+import { consultarNorma, hoyEnColombia } from "@makers/conocimiento";
 import { aplicarPorcentaje, type Pesos, pesos } from "./dinero";
 import type { EventoDePlata, Paso, PerfilFinanciero } from "./esquemas";
 
@@ -149,16 +149,37 @@ export const valorFuturo = (monto: Pesos, tasaAnual: number, años: number): Pes
 /** Lo que compraría hoy un monto guardado quieto durante unos años, con una inflación anual en porcentaje. */
 export const poderDeCompra = (monto: Pesos, inflacionAnual: number, años: number): Pesos => Math.round(pesos(monto) / (1 + inflacionAnual / 100) ** años);
 
-/** Las dos cifras que pinta un paso "simular" con el deslizador en `años`. */
-export function simular(paso: Extract<Paso, { tipo: "simular" }>, años: number): { base: Pesos; resultado: Pesos } {
+export type PasoSimular = Extract<Paso, { tipo: "simular" }>;
+
+/** Lo que pinta un paso "simular". `desglose` solo llega en el cálculo "neto". */
+export type ResultadoSimular = { base: Pesos; resultado: Pesos; desglose?: ReturnType<typeof netoConAuxilio> };
+
+/**
+ * Las cifras que pinta un paso "simular" con el deslizador en `valor`: años en "ahorro_compuesto" y
+ * "poder_de_compra", salario bruto en pesos en "neto". `fecha` solo la usa "neto", para las normas vigentes
+ * (si falta, hoy en Colombia).
+ */
+export function simular(paso: PasoSimular, valor: number, fecha?: string): ResultadoSimular {
   switch (paso.calculo) {
     case "ahorro_compuesto": {
-      const { puesto, total } = ahorroMensual(paso.parametros.aporteMensual, paso.parametros.tasaEA, años * 12);
+      const { puesto, total } = ahorroMensual(paso.parametros.aporteMensual, paso.parametros.tasaEA, valor * 12);
       return { base: puesto, resultado: total };
     }
     case "poder_de_compra":
-      return { base: paso.parametros.monto, resultado: poderDeCompra(paso.parametros.monto, paso.parametros.inflacionAnual, años) };
+      return { base: paso.parametros.monto, resultado: poderDeCompra(paso.parametros.monto, paso.parametros.inflacionAnual, valor) };
+    case "neto": {
+      const desglose = netoConAuxilio(valor, fecha ?? hoyEnColombia());
+      return { base: valor, resultado: desglose.neto, desglose };
+    }
   }
+}
+
+/** Un punto por cada posición del deslizador, de `min` a `max`: la curva para el gráfico del paso. */
+export function curvaDeSimular(paso: PasoSimular, fecha?: string): ({ valor: number } & ResultadoSimular)[] {
+  const { min, max, paso: salto } = paso.variable;
+  const puntos = [];
+  for (let valor = min; valor <= max; valor += salto) puntos.push({ valor, ...simular(paso, valor, fecha) });
+  return puntos;
 }
 
 // ---------- Lo que viene ----------
@@ -249,4 +270,11 @@ export function eventosDePlata(perfil: PerfilFinanciero, hoy: string): EventoDeP
   }
 
   return eventos.sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : 0));
+}
+
+// TEMPORAL-STUB: se reemplaza con netoConAuxilio de #2 antes de abrir el PR.
+function netoConAuxilio(salario: Pesos, fecha: string) {
+  const a = aportesDelEmpleado(salario, fecha);
+  const auxilio = tieneAuxilioDeTransporte(salario, fecha) ? 249_095 : 0;
+  return { ...a, auxilio, neto: salario - a.salud - a.pension - a.solidaridad + auxilio };
 }
