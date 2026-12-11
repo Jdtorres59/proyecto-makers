@@ -92,7 +92,8 @@ const Opcion = z.object({ id: z.string(), texto: z.string() });
 const Variable = z
   .object({ etiqueta: z.string(), min: z.number().int().nonnegative(), max: z.number().int(), paso: z.number().int().positive(), inicial: z.number().int() })
   .refine((v) => v.min < v.max && (v.max - v.min) % v.paso === 0, "max debe quedar sobre la grilla de min y paso")
-  .refine((v) => v.inicial >= v.min && v.inicial <= v.max && (v.inicial - v.min) % v.paso === 0, "inicial debe estar en el rango y sobre la grilla");
+  .refine((v) => v.inicial >= v.min && v.inicial <= v.max && (v.inicial - v.min) % v.paso === 0, "inicial debe estar en el rango y sobre la grilla")
+  .refine((v) => (v.max - v.min) / v.paso <= 200, "el deslizador tiene a lo sumo 201 posiciones (la curva calcula una por posición)");
 
 /**
  * Un deslizador que cambia un resultado en vivo. La cuenta la hace core por id (simular() en cuentas.ts),
@@ -123,7 +124,7 @@ const PasoSimular = z.discriminatedUnion("calculo", [
    */
   BaseSimular.extend({
     calculo: z.literal("neto"),
-    parametros: z.object({}),
+    parametros: z.object({}).strict(),
     variable: Variable.refine((v) => v.min > 0, "el salario del deslizador empieza por encima de cero"),
   }),
 ]);

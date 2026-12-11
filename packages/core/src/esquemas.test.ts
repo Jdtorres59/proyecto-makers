@@ -156,6 +156,8 @@ test("simular con cálculo neto: deslizador en pesos de $1.500.000 a $8.000.000"
   expect(Paso.parse(neto)).toEqual(neto);
   expect(() => Paso.parse({ ...neto, variable: { ...neto.variable, inicial: 3_525_000 } })).toThrow();
   expect(() => Paso.parse({ ...neto, variable: { ...neto.variable, min: 0 } })).toThrow();
+  expect(() => Paso.parse({ ...neto, variable: { ...neto.variable, min: 1, paso: 1, inicial: 1 } })).toThrow();
+  expect(() => Paso.parse({ ...neto, parametros: { monto: 5 } })).toThrow();
 });
 
 test("una lección no cobra agua: costoAgua es 0 o no viene", () => {

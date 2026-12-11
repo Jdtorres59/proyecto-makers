@@ -272,9 +272,3 @@ export function eventosDePlata(perfil: PerfilFinanciero, hoy: string): EventoDeP
   return eventos.sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : 0));
 }
 
-// TEMPORAL-STUB: se reemplaza con netoConAuxilio de #2 antes de abrir el PR.
-function netoConAuxilio(salario: Pesos, fecha: string) {
-  const a = aportesDelEmpleado(salario, fecha);
-  const auxilio = tieneAuxilioDeTransporte(salario, fecha) ? 249_095 : 0;
-  return { ...a, auxilio, neto: salario - a.salud - a.pension - a.solidaridad + auxilio };
-}
