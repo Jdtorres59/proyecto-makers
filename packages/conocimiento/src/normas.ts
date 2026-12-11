@@ -149,6 +149,19 @@ export const NORMAS: Norma[] = z.array(Norma).parse([
     verificadoEl: "2026-11-15",
     nota: "Cambia cada mes: el 1 de diciembre de 2026 esta prueba se pone en rojo hasta cargar la de diciembre.",
   },
+  {
+    clave: "tasa_usura_consumo",
+    nombre: "Tasa de usura para crédito de consumo y ordinario (efectiva anual)",
+    valor: 29.27,
+    unidad: "porcentaje",
+    fuente: "Superintendencia Financiera, certificación del interés bancario corriente para diciembre de 2026 (19,51 % E.A.); la usura es 1,5 veces ese valor. Falta el número de la resolución",
+    url: "https://www.superfinanciera.gov.co/publicaciones/10116308/superfinanciera-certifica-el-interes-bancario-corriente/",
+    vigenteDesde: "2026-12-01",
+    vigenteHasta: "2026-12-31",
+    verificadoPor: "Juan José Gil, contra la certificación de la Superintendencia Financiera",
+    verificadoEl: "2026-12-11",
+    nota: "Cambia cada mes: el 1 de enero de 2027 la prueba de normas vigentes se pone en rojo hasta cargar la de enero.",
+  },
 ]);
 
 /** Fecha de hoy en Colombia, AAAA-MM-DD. */
