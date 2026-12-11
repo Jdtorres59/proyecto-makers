@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 11 de diciembre de 2026 (rama `claude/project-thread-qi9swd`; neto con auxilio del Módulo 1).
+Última actualización: 11 de diciembre de 2026 (issue #3: ejercicios nuevos del Módulo 1 en core).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -31,6 +31,30 @@ Rama `claude/project-thread-qi9swd`, cortada de `v1`. Solo toca `packages/conoci
 - **Sin tocar**: `netoDelMes` (sigue sin auxilio, la usan la herramienta de IA y el Módulo 0), prima, cesantías y `eventosDePlata`, que siguen en null hasta 2 SMMLV.
 
 Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde (con la usura de diciembre del PR #17 fusionada), `pnpm eval` 7 de 7. Las cifras de referencia del documento del Módulo 1 están en `packages/core/src/neto.test.ts`.
+
+## Módulo 1: ejercicios nuevos en core (11 de diciembre de 2026, issue #3)
+
+Contrato para las pantallas (#5). Todo está en `packages/core/src/esquemas.ts`, con pruebas en `esquemas.test.ts` y `cuentas.test.ts`. La app compila pero **todavía no pinta los tipos nuevos**: igual que pasó con el Módulo 0, una lección que los use se queda trabada hasta #5.
+
+- **`voltear`** `{ pregunta, tarjetas: { id, frente, reverso }[] }`: al menos una tarjeta, ids sin repetir, frente y reverso no vacíos.
+- **`emparejar`** `{ pregunta, columnas: { titulo, elementos: Opcion[] }[], parejas: string[][] }`: 2 o 3 columnas. Cada fila de `parejas` es una respuesta correcta, con un id por columna en el orden de las columnas. Todas las columnas tienen tantos elementos como parejas y cada elemento sale en una sola pareja.
+- **`tocar_zona`**: un `documento { titulo, zonas: { id, nombre, explicacion, renglones: { id, etiqueta, valor }[] }[] }` (al menos 2 zonas; ids de zonas y de renglones únicos). `explicacion` es lo que dice Luca al tocar la zona. Dos modos:
+  - `modo: "ubicar"` con `preguntas: { id, pregunta, zona }[]` ("Toca dónde está…"). Cada `zona` existe.
+  - `modo: "error"` con `pregunta` y `error: { zona, renglon, explicacion }` ("Caza el error"). La zona existe y el renglón está dentro de esa zona.
+- **`simular` con `calculo: "neto"`**, `parametros: {}`. El deslizador va en pesos de bruto (el contenido pone $1.500.000 a $8.000.000, paso $50.000; zod pide min > 0). `simular(paso, valor, fecha?)` devuelve `{ base: bruto, resultado: neto, desglose: { salud, pension, solidaridad, auxilio, neto } }` con `netoConAuxilio` de #2. `curvaDeSimular(paso, fecha?)` da un punto por posición del deslizador (`{ valor, base, resultado, desglose? }`) para el gráfico; sirve también para los otros cálculos. `fecha` solo la usa "neto" (si falta, hoy en Colombia).
+- **`clasificar`** acepta 2 o 3 cajas (`grupos` dejó de ser una tupla). Ids de grupos y de tarjetas sin repetir; cada caja recibe al menos una tarjeta.
+- **`estimar.prediccion?: boolean`**: con `true` no se califica. La app guarda el valor que puso la persona y al revelar lo compara con `respuesta`.
+- **`Leccion.costoAgua?: 0`**: la monetización por agua está apagada; si viene, zod solo acepta 0.
+
+- **Deslizador de `simular`**: a lo sumo 201 posiciones (`(max - min) / paso <= 200`), porque la curva calcula una por posición. $1.500.000 a $8.000.000 de a $50.000 son 131.
+
+Para #5, lo que hoy falla en `apps/mobile/src/components/pasos.tsx` cuando el contenido use lo nuevo:
+- El `switch` de `PasoVista` no tiene `default` con `never`, así que tsc no avisa que faltan `voltear`, `emparejar` y `tocar_zona`.
+- `Clasificar` crea solo dos refs de caja (`cajaA`, `cajaB`): con tres cajas la tercera queda sin ref y `measure` falla. El aviso "Prueba en la otra caja" tampoco sirve con tres.
+- `Simular` siempre muestra el valor como años: con "neto" hay que mostrar pesos con `formatearCOP`.
+- En `contenido.test.ts`, la prueba de simular trata el valor como años en todo cálculo; separarla por `calculo` cuando haya un "neto" en contenido.
+
+Verificado: `pnpm typecheck` limpio (6 paquetes) y `pnpm test` con todo en verde salvo la norma de usura de siempre.
 
 ## Módulo 0: backend (9 de diciembre de 2026)
 

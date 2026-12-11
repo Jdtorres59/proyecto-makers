@@ -53,7 +53,7 @@ function textosConDigitos(archivo: string) {
   return literales.filter((t) => t.includes(" ") && /\d/.test(t));
 }
 
-const EJERCICIOS = ["opcion_multiple", "estimar", "ordenar", "repartir", "comparar", "clasificar", "simular"];
+const EJERCICIOS = ["opcion_multiple", "estimar", "ordenar", "repartir", "comparar", "clasificar", "simular", "voltear", "emparejar", "tocar_zona"];
 
 describe("módulo 0: lo básico", () => {
   const m = modulosPara(null, HOY)[0]!;

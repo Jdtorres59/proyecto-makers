@@ -3,6 +3,7 @@ import {
   ahorroMensual,
   aportesDelEmpleado,
   cesantias,
+  curvaDeSimular,
   costoPagoMinimo,
   costoPrestamo,
   costoTarjeta,
@@ -168,6 +169,45 @@ describe("ahorro e inflación (cifras de docs/ideas/11, tasas de ejemplo)", () =
     const base = { pregunta: "", variable: { etiqueta: "Años", min: 1, max: 20, paso: 1, inicial: 10 }, etiquetas: { base: "", resultado: "" } } as const;
     expect(simular({ tipo: "simular", ...base, calculo: "ahorro_compuesto", parametros: { aporteMensual: 100_000, tasaEA: 10 } }, 20)).toEqual({ base: 24_000_000, resultado: 71_825_923 });
     expect(simular({ tipo: "simular", ...base, calculo: "poder_de_compra", parametros: { monto: 1_000_000, inflacionAnual: 5 } }, 10)).toEqual({ base: 1_000_000, resultado: 613_913 });
+  });
+
+  test("simular neto: desglose con auxilio y curva del deslizador en pesos (cifras 2026)", () => {
+    const paso = {
+      tipo: "simular",
+      pregunta: "",
+      calculo: "neto",
+      parametros: {},
+      variable: { etiqueta: "Salario bruto", min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 3_500_000 },
+      etiquetas: { base: "", resultado: "" },
+    } as const;
+    const F = "2026-12-11";
+    // Con auxilio de transporte (hasta 2 SMMLV) y sin él; con solidaridad desde 4 SMMLV.
+    expect(simular(paso, 3_500_000, F)).toEqual({
+      base: 3_500_000,
+      resultado: 3_469_095,
+      desglose: { salud: 140_000, pension: 140_000, solidaridad: 0, auxilio: 249_095, neto: 3_469_095 },
+    });
+    expect(simular(paso, 3_510_000, F).resultado).toBe(3_229_200);
+    expect(simular(paso, 4_000_000, F).resultado).toBe(3_680_000);
+    expect(simular(paso, 8_000_000, F)).toMatchObject({ resultado: 7_280_000, desglose: { solidaridad: 80_000, auxilio: 0 } });
+
+    const curva = curvaDeSimular(paso, F);
+    expect(curva).toHaveLength(131);
+    expect(curva[0]).toMatchObject({ valor: 1_500_000, base: 1_500_000 });
+    expect(curva.at(-1)).toMatchObject({ valor: 8_000_000, resultado: 7_280_000 });
+    expect(curva.find((p) => p.valor === 3_600_000)?.resultado).toBe(3_312_000);
+  });
+
+  test("la curva de los otros cálculos recorre los años del deslizador", () => {
+    const paso = {
+      tipo: "simular",
+      pregunta: "",
+      calculo: "poder_de_compra",
+      parametros: { monto: 1_000_000, inflacionAnual: 5 },
+      variable: { etiqueta: "Años", min: 0, max: 10, paso: 5, inicial: 5 },
+      etiquetas: { base: "", resultado: "" },
+    } as const;
+    expect(curvaDeSimular(paso).map((p) => [p.valor, p.resultado])).toEqual([[0, 1_000_000], [5, 783_526], [10, 613_913]]);
   });
 
   test("la cuota del celular de la lección 4: 1.800.000 al 28 % EA", () => {
