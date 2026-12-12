@@ -213,3 +213,38 @@ test("una lección no cobra agua: costoAgua es 0 o no viene", () => {
   expect(Leccion.parse({ ...leccion, costoAgua: 0 }).costoAgua).toBe(0);
   expect(() => Leccion.parse({ ...leccion, costoAgua: 5 })).toThrow();
 });
+
+test("clasificar acepta una explicación por tarjeta (Mito o realidad, Sí o No)", () => {
+  const mito = {
+    tipo: "clasificar",
+    pregunta: "¿Mito o realidad?",
+    grupos: [{ id: "mito", texto: "Mito" }, { id: "realidad", texto: "Realidad" }],
+    tarjetas: [
+      { id: "bruto", texto: "Lo del contrato es lo que me llega.", grupo: "mito", explicacion: "Eso es el bruto." },
+      { id: "devengado", texto: "Devengado es lo que ganas.", grupo: "realidad", explicacion: "Así se lee un desprendible." },
+    ],
+  };
+  expect(Paso.parse(mito)).toEqual(mito);
+  expect(() => Paso.parse({ ...mito, tarjetas: [{ ...mito.tarjetas[0], explicacion: "" }, mito.tarjetas[1]] })).toThrow();
+});
+
+test("estimar de predicción: textos por cercanía y revelación con gotas", () => {
+  const base = { tipo: "estimar", pregunta: "¿Cuánto te llega?", min: 3_000_000, max: 4_000_000, paso: 10_000, respuesta: 3_680_000, cuenta: "Te llegan $3.680.000." };
+  const cercania = { margen: 100_000, cerca: "¡Casi!", lejos: "Tranqui." };
+  const caida = { desde: 4_000_000, gotas: [{ texto: "Salud", monto: 160_000 }, { texto: "Pensión", monto: 160_000 }] };
+  const prediccion = { ...base, prediccion: true, cercania, caida };
+  expect(Paso.parse(prediccion)).toEqual(prediccion);
+  // cercania sin predicción no tiene sentido: un estimar calificado ya dice qué tan cerca quedó.
+  expect(() => Paso.parse({ ...base, cercania })).toThrow();
+  // Las gotas tienen que cuadrar: 4.000.000 − 160.000 − 150.000 no es 3.680.000.
+  expect(() => Paso.parse({ ...prediccion, caida: { ...caida, gotas: [caida.gotas[0], { texto: "Pensión", monto: 150_000 }] } })).toThrow();
+  expect(() => Paso.parse({ ...prediccion, cercania: { ...cercania, margen: 0 } })).toThrow();
+  expect(Paso.parse({ ...prediccion, cercania: { ...cercania, exacto: "¡Le pegaste!" } })).toBeTruthy();
+  // caida tampoco va en un estimar calificado.
+  expect(() => Paso.parse({ ...base, caida })).toThrow();
+  // A lo sumo 3 gotas (cuadrando con la respuesta).
+  const cuatro = { desde: 4_000_000, gotas: [80_000, 80_000, 80_000, 80_000].map((monto, i) => ({ texto: `G${i}`, monto })) };
+  expect(() => Paso.parse({ ...prediccion, caida: cuatro })).toThrow();
+  const tres = { desde: 4_000_000, gotas: [160_000, 80_000, 80_000].map((monto, i) => ({ texto: `G${i}`, monto })) };
+  expect(Paso.parse({ ...prediccion, caida: tres })).toBeTruthy();
+});

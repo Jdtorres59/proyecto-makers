@@ -45,14 +45,34 @@ export type Aportes = { salud: Pesos; pension: Pesos; solidaridad: Pesos };
 
 /** Lo que se le descuenta al empleado por salud, pensión y Fondo de Solidaridad Pensional. */
 export function aportesDelEmpleado(salario: Pesos, fecha: string): Aportes {
-  const smmlv = norma("smmlv", fecha);
   // shortcut: desde 16 SMMLV hay un aporte escalonado que no está en conocimiento; cargarlo si llega alguien con ese salario.
   if (salario >= limiteDelNeto(fecha)) throw new RangeError("El neto por encima de 16 salarios mínimos no está implementado");
   return {
     salud: aplicarPorcentaje(salario, norma("aporte_salud_empleado", fecha)),
     pension: aplicarPorcentaje(salario, norma("aporte_pension_empleado", fecha)),
-    solidaridad: salario >= 4 * smmlv ? aplicarPorcentaje(salario, norma("fondo_solidaridad_pensional", fecha)) : 0,
+    solidaridad: salario >= umbralSolidaridad(fecha) ? aplicarPorcentaje(salario, norma("fondo_solidaridad_pensional", fecha)) : 0,
   };
+}
+
+/** Salario desde el cual se paga el 1 % al Fondo de Solidaridad Pensional: 4 SMMLV (incluido). */
+export function umbralSolidaridad(fecha: string): Pesos {
+  return 4 * norma("smmlv", fecha);
+}
+
+/**
+ * Cotización total a pensión, en porcentaje del salario: 16 % (Decreto 4982 de 2007, art. 1). El trabajador pone el
+ * 25 % (Ley 797 de 2003, art. 7), que es la norma `aporte_pension_empleado` (4 %); la empresa pone el resto (12 %).
+ * Falta verificación humana: no es una norma de conocimiento porque un agente no las agrega. Se verifica en #13.
+ */
+export const COTIZACION_PENSION_TOTAL = 16;
+
+/** La pensión de un mes: lo que pone el trabajador (se descuenta), lo que pone la empresa (aparte) y el total. */
+export function aportesDePension(salario: Pesos, fecha: string): { trabajador: Pesos; empresa: Pesos; total: Pesos; porcentajeTrabajador: number; porcentajeEmpresa: number } {
+  const porcentajeTrabajador = norma("aporte_pension_empleado", fecha);
+  const porcentajeEmpresa = COTIZACION_PENSION_TOTAL - porcentajeTrabajador;
+  const trabajador = aplicarPorcentaje(salario, porcentajeTrabajador);
+  const empresa = aplicarPorcentaje(salario, porcentajeEmpresa);
+  return { trabajador, empresa, total: trabajador + empresa, porcentajeTrabajador, porcentajeEmpresa };
 }
 
 /**
@@ -107,6 +127,27 @@ export const UMBRAL_AVISO_RETENCION_UVT = 137.5;
 /** Umbral aproximado del aviso de retención en pesos para la fecha (ver UMBRAL_AVISO_RETENCION_UVT). */
 export function umbralAvisoRetencion(fecha: string): Pesos {
   return Math.round(UMBRAL_AVISO_RETENCION_UVT * norma("uvt", fecha));
+}
+
+/**
+ * Primer rango con retención de la tabla del art. 383 del Estatuto Tributario: base gravable mensual (depurada) de
+ * más de 95 UVT. Falta verificación humana: sale del texto del Módulo 1 (docs/ideas/12), no de una norma de
+ * conocimiento, porque un agente no las agrega. Se verifica en #13. La UVT sí es una norma verificada.
+ */
+export const UMBRAL_RETENCION_UVT = 95;
+
+/**
+ * Cifras que core usa sin ser normas verificadas de conocimiento (regla de IA 4). Un módulo que las muestre no se
+ * publica hasta que una persona las cargue como norma con su clave (`norma`): lo revisa contenido.test.ts. Issue #13.
+ */
+export const CIFRAS_SIN_VERIFICAR = [
+  { nombre: "COTIZACION_PENSION_TOTAL", valor: COTIZACION_PENSION_TOTAL, norma: "cotizacion_pension_total", modulos: ["desprendible"], issue: "#13" },
+  { nombre: "UMBRAL_RETENCION_UVT", valor: UMBRAL_RETENCION_UVT, norma: "retencion_umbral_uvt", modulos: ["desprendible"], issue: "#13" },
+] as const;
+
+/** 95 UVT en pesos para la fecha: donde empieza la retención sobre la base depurada (no sobre el bruto). */
+export function umbralRetencion(fecha: string): Pesos {
+  return Math.round(UMBRAL_RETENCION_UVT * norma("uvt", fecha));
 }
 
 /** true si con ese bruto conviene avisar "aquí puede aparecer retención". Aproximado: el desprendible manda. */
@@ -317,3 +358,19 @@ export function eventosDePlata(perfil: PerfilFinanciero, hoy: string): EventoDeP
   return eventos.sort((x, y) => (x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : 0));
 }
 
+
+// ---------- Predicción ----------
+
+type PasoEstimar = Extract<Paso, { tipo: "estimar" }>;
+
+/**
+ * Lo que Luca dice al revelar una predicción según qué tan cerca quedó (`cercania` del paso): `cerca` si quedó a
+ * menos de `margen` pesos de la respuesta, `lejos` si no, y `exacto` (o `cerca`) si es justo la respuesta.
+ * null si el paso no trae `cercania`.
+ */
+export function textoDePrediccion(paso: PasoEstimar, predicho: Pesos): string | null {
+  if (!paso.cercania) return null;
+  const distancia = Math.abs(pesos(predicho) - paso.respuesta);
+  if (distancia === 0) return paso.cercania.exacto ?? paso.cercania.cerca;
+  return distancia < paso.cercania.margen ? paso.cercania.cerca : paso.cercania.lejos;
+}

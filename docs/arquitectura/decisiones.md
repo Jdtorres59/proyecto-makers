@@ -2,6 +2,24 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-12 · Lecciones 1 a 3 del Módulo 1 (issue #8)
+
+**"Mito o realidad", "¿Pueden descontarme esto?" y "¿Y si ganaras…?" son `clasificar` de dos cajas con `explicacion` por tarjeta.** No hay paso nuevo: `clasificar` ya hacía que lo fallado volviera al final del mazo y ya daba gotas por pieza. El campo es opcional y sirve para cualquier quiz de verdadero o falso de otros módulos (el reto de #9 incluido). Con explicación, la app dice "Bien: Mito. [porqué]" al acertar y "Uy, casi. Fíjate: [porqué] Intenta con otra; esta vuelve al final." al fallar; la explicación de la última tarjeta se queda en la nota final. El cuarto escenario del quiz ("¿Cuál te deja más neto?", $3.500.000 o $3.600.000) no cabe en las cajas Sí/No de los otros tres, así que va como `opcion_multiple` justo después. Cambiaría si un quiz necesita cajas distintas por tarjeta.
+
+**La predicción trae sus textos por cercanía (`estimar.cercania`) y los elige core (`textoDePrediccion`).** "A menos de $100.000" es estricto: $100.000 justos ya es "lejos". La app no compara plata. Solo vale con `prediccion: true`.
+
+**La revelación con gotas es un campo de `estimar` (`caida`), no un paso nuevo.** `{ desde, gotas: [{ texto, monto }] }`, y zod exige que `desde` menos las gotas sea `respuesta`. La app pinta el bruto y las gotas que caen con `gota-cae-1..3` una tras otra; la nota de Luca (que baja la pantalla) espera a que caigan. Con "Reducir movimiento", todo aparece quieto y de una vez.
+
+**En emparejar, dos elementos con el mismo texto son la misma respuesta.** El documento pone "Tu fondo de pensión" como destino de las dos pensiones, y el esquema exige un elemento por pareja. La app ofrece un solo botón por texto y lo acepta para cualquiera de las dos parejas. No cambió el esquema.
+
+**El 12 % de pensión de la empresa y el umbral de 95 UVT se calculan en core, sin normas nuevas.** `COTIZACION_PENSION_TOTAL` (16 %, Decreto 4982 de 2007) menos `aporte_pension_empleado` da el 12 %, y `umbralRetencion` es 95 × la UVT vigente (art. 383 del Estatuto Tributario). Los dos llevan un comentario de que falta verificación humana: un agente no agrega normas a `conocimiento`. Se verifican en #13 antes de publicar.
+
+**La fuente es `docs/ideas/12 - Modulo 1.md`, copiada tal cual del documento de Juan José** (v1, 19 de noviembre de 2026, convertido de .docx). No se edita: si el contenido cambia, se cambia el módulo en `packages/contenido` y se anota aquí la diferencia. **Esta tarea tocó core, app y contenido a la vez**, contra la regla de sesiones por carpeta de la 1.0, porque los huecos del esquema (explicación por tarjeta, cercanía, caída de gotas) no se podían cerrar por separado sin dejar lecciones trabadas. Lo pidió el coordinador del issue.
+
+**Las cifras que core usa sin norma verificada se listan en `CIFRAS_SIN_VERIFICAR`, y una prueba impide publicar el módulo que las usa.** Hoy son el 16 % de pensión y las 95 UVT. Es un candado, no una verificación: lo quita una persona cargando las normas en #13.
+
+**Los cierres de lección son un paso `idea` sin cantidades de gotas ni "raíz".** Las gotas reales las pone la pantalla de cierre de la app (#7) y las raíces no están en el demo. Los cierres dicen 🌱 y la siguiente pregunta.
+
 ## 2026-12-12 · Eventos de uso (issue #10)
 
 **La consulta del pitch es un archivo `.sql`, no una vista.** `supabase/consultas/pitch-modulo1.sql` se corre en el editor SQL de Supabase (rol postgres). Una vista en `public` salta RLS si no es `security_invoker` y, con `security_invoker`, a cada persona solo le mostraría sus filas: no sirve para la cifra agregada y sí abre una superficie que no hace falta. Cambiaría si se arma un tablero que la lea con la llave secreta.

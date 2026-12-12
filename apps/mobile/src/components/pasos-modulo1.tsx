@@ -126,14 +126,19 @@ export function Emparejar({ paso, alListo, responder }: De<'emparejar'>) {
   const actual = cola[0];
   const pareja = actual ? paso.parejas.find((f) => f[0] === actual)! : null;
   const columna = eleccion.length + 1;
-  // Lo que ya quedó unido no se vuelve a ofrecer.
-  const ofrecidos = pareja ? paso.columnas[columna].elementos.filter((e) => !unidas.some((f) => f[columna] === e.id)) : [];
+  // Lo que ya quedó unido no se vuelve a ofrecer. Dos elementos con el mismo texto ("Tu fondo de pensión" para las dos
+  // pensiones) son la misma respuesta: se ofrece un solo botón y vale para cualquiera de las dos parejas.
+  const ofrecidos = pareja
+    ? paso.columnas[columna].elementos
+        .filter((e) => !unidas.some((f) => f[columna] === e.id))
+        .filter((e, i, libres) => libres.findIndex((x) => x.texto === e.texto) === i)
+    : [];
 
   const elegir = (id: string) => {
     if (!pareja || procesando.current) return;
     procesando.current = true;
     const n = (nota?.n ?? 0) + 1;
-    if (pareja[columna] !== id) {
+    if (textoDe(columna, pareja[columna]) !== textoDe(columna, id)) {
       responder?.(false);
       haptica.firme();
       const correcta = pareja.map((p, i) => textoDe(i, p)).join(' → ');
@@ -146,7 +151,8 @@ export function Emparejar({ paso, alListo, responder }: De<'emparejar'>) {
       setCola((c) => [...c.slice(1), c[0]]);
       return;
     }
-    const nueva = [...eleccion, id];
+    // Se guarda el id de la pareja: si eligió el gemelo con el mismo texto, cuenta como el suyo.
+    const nueva = [...eleccion, pareja[columna]];
     if (nueva.length < paso.columnas.length - 1) {
       haptica.eleccion();
       setEleccion(nueva);

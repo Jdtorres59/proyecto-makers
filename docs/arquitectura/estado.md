@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 12 de diciembre de 2026 (eventos de uso, issue #10, en `claude/m1-eventos-10` sobre `claude/m1-gamificacion-7`).
+Última actualización: 12 de diciembre de 2026 (lecciones 1 a 3 del Módulo 1, issue #8, en `claude/m1-lecciones-1-3-8` sobre `claude/m1-eventos-10`).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -20,6 +20,84 @@ Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (
 Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: lecciones 1 a 3 (12 de diciembre de 2026, issue #8)
+
+Rama `claude/m1-lecciones-1-3-8`, cortada de `claude/m1-eventos-10` (trae #4, #5, #6, #7 y #10). Toca `packages/contenido`, `packages/core` (contrato y cuentas), `apps/mobile` (pasos, sin `assets`) y estos documentos. Fuente: `docs/ideas/12 - Modulo 1.md`, el documento de Juan José (v1, 19 de noviembre de 2026) copiado tal cual. Las lecciones 4 y 5, el reto y el cierre del módulo son de #9.
+
+**Contenido** (`packages/contenido/src/modulos/01-desprendible.ts`). `desprendible(hoy)` arma el módulo con la fecha, como el Módulo 0; `modulosPara` lo llama con `hoy`. Sigue con `publicado: false` hasta #13 y sin paso `accion` (la medalla llega al terminar las lecciones, #7). Constantes con nombre: `BRUTO_EJEMPLO` ($4.000.000), el deslizador de la predicción ($3.000.000 a $4.000.000 de a $10.000), `MARGEN_BUEN_OJO` ($100.000), `FONDO_SOCIAL` ($50.000), la calculadora ($1.500.000 a $8.000.000 de a $50.000, empieza en $3.000.000), `SALARIO_CON_AUXILIO` ($2.600.000), `SALARIO_CON_SOLIDARIDAD` ($8.000.000) y `OFERTAS_COMPARADAS` ($3.500.000 y $3.600.000). Todo lo demás (neto, salud, pensión, 8 %, 12 %, 16 %, $480.000, $640.000, tope del auxilio, auxilio, 2 y 4 salarios mínimos, solidaridad, 95 UVT, el año, la regla del 92) sale de core y de conocimiento con la fecha.
+
+| Pantalla del documento | Paso |
+|---|---|
+| **`m1-cuanto-llega`** (escena `escenas/m1-cuanto-llega`, 4 min) | |
+| 1.1 Gancho | `idea` "Te ofrecen un trabajo" (con 💧) |
+| 1.2 Predicción y 1.3 Revelación | `estimar` con `prediccion: true`, `cercania` (¡Casi! / Tranqui) y `caida` (Salud y Pensión de $160.000 caen de $4.000.000). `cuenta`: "Te llegan $3.680.000. Por el camino se quedaron $320.000." |
+| 1.4 Bruto y neto | `idea` |
+| 1.5 La regla del 92 | `idea` "La regla del 92" |
+| 1.6 Mito o realidad (4) | `clasificar` Mito / Realidad con `explicacion` |
+| 1.7 Cierre | `idea` "Siguiente pregunta" (🌱, sin gotas ni raíz) |
+| **`m1-a-donde-van`** (escena `escenas/m1-a-donde-van`, 5 min) | |
+| 2.1 Gancho | `idea` "Sigamos la plata" |
+| 2.2 Salud, 2.3 Pensión, 2.4 Lo que pone la empresa | tres `idea` |
+| 2.5 Emparejar | `emparejar` de 3 columnas (Aporte, Destino, Para qué te sirve) |
+| 2.6 ¿Quién lo paga? | `clasificar` de 3 cajas |
+| 2.7 ¿Pueden descontarme esto? (3) | `clasificar` Sí / No con `explicacion` |
+| 2.8 Cierre | `idea` "Hay excepciones" |
+| **`m1-excepciones`** (escena `escenas/m1-excepciones`, 5 min) | |
+| 3.1 Gancho | `idea` "Tres excepciones" |
+| 3.2 Tarjetas que se voltean (3) | `voltear` (auxilio, solidaridad, retención) |
+| 3.3 Calculadora | `simular` con `calculo: "neto"` (el mensaje del escalón y el aviso de retención son de #6) |
+| 3.4 ¿Y si ganaras…? (4) | `clasificar` Sí / No con `explicacion` para los tres primeros y `opcion_multiple` para el de $3.500.000 frente a $3.600.000 |
+| 3.5 Cierre | `idea` "El bruto engaña" |
+
+La lección 2 no explica fondos ni regímenes: "Tu fondo de pensión" sale solo como destino del emparejar. Los cierres no dicen cuántas gotas (las pone el cierre de la app) ni hablan de raíces.
+
+**Contrato** (`packages/core/src/esquemas.ts`, pruebas en `esquemas.test.ts`):
+- `clasificar.tarjetas[].explicacion?`: el porqué, que la app dice al acertar y al fallar.
+- `estimar.cercania?: { margen, cerca, lejos }`, solo con `prediccion: true`.
+- `estimar.caida?: { desde, gotas: { texto, monto }[] }` (1 a 3 gotas); `desde` menos las gotas tiene que ser `respuesta`.
+
+**Core** (`cuentas.ts`, pruebas en `neto.test.ts`): `umbralSolidaridad` (4 SMMLV, ahora lo usa `aportesDelEmpleado`), `COTIZACION_PENSION_TOTAL` (16) y `aportesDePension` (trabajador, empresa, total y sus porcentajes), `UMBRAL_RETENCION_UVT` (95) y `umbralRetencion` ($4.975.530 en 2026), `textoDePrediccion`. **El 16 % y las 95 UVT no son normas de conocimiento y les falta verificación humana** (regla de IA 4): quedan para #13 con el resto de cifras antes de publicar. No se agregaron normas.
+
+**App** (`apps/mobile`, sin `assets`):
+- `clasificar` con `explicacion`: "Bien: Mito. [porqué]" al acertar; "Uy, casi. Fíjate: [porqué] Intenta con otra; esta vuelve al final." al fallar, y la tarjeta vuelve al fondo del mazo. La nota final conserva la explicación de la última tarjeta.
+- `estimar` de predicción: la nota suma el texto de `textoDePrediccion`. Con `caida`, antes de la respuesta va una tarjeta con "Lo que dice tu contrato", el bruto y las gotas que caen una tras otra (`gota-cae-1..3`, `useCuadros` y `CAE` de `gotas.tsx`, ahora exportados); el monto de cada gota aparece cuando toca el piso. La nota de Luca espera a que caigan, para que la pantalla no baje antes de verlas. Con "Reducir movimiento" se ve todo quieto y la nota sale de una. El lector de pantalla lee la tarjeta entera en una frase.
+- `emparejar`: elementos de una columna con el mismo texto son la misma respuesta (un solo botón; vale para cualquiera de las dos parejas).
+
+**Pruebas del módulo** (`contenido.test.ts`): ids, escenas y tipos de paso en el orden del documento; sin `accion` y con `medallaAlTerminarLecciones`; sin cifras escritas a mano (`textosConDigitos`); las cifras clave contra core; la predicción (rango, gotas, textos por cercanía); las respuestas de los quices contra core; emparejar y las 3 cajas; la calculadora (131 posiciones, $3.469.095 y $3.266.000 a cada lado del escalón); tono (nunca "incorrect", sin "usted" ni "vos", solo 💧 y 🌱 y máximo 2 por pantalla, pesos con puntos de miles, sin "+N gotas" ni "raíz", "Uy, casi." en `siFalla`); la lección 2 sin regímenes. La prueba de `simular` del Módulo 0 ahora deja fuera los de neto.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 156 de 156 (19 nuevas: 6 en core y 13 del Módulo 1 en contenido), `pnpm eval` 7 de 7 y `expo lint` sin errores (con Node 22 en la sesión; el repo pide 24 o 26). En la web (Chromium 390 × 844, escala 2, "Probar sin cuenta", Módulo 1 abierto con el interruptor de desarrollo), claro y oscuro: las tres lecciones seguidas, con la predicción en $3.600.000 ("¡Casi! Tenías buen ojo.") en claro y en $3.300.000 ("Tranqui…") en oscuro, un fallo a propósito en cada ejercicio (Mito o realidad, emparejar con la pareja gemela de "Tu fondo de pensión", las 3 cajas, Sí / No, el quiz y las ofertas), la calculadora cruzando el tope y el cierre del módulo con +25, +35 y +30 gotas, la primera hoja y "Desprendible desbloqueado". La consola, sin errores ni avisos:
+
+```
+[evento de muestra] modulo0_saltado {"leccion":"m0-flujo"}
+[evento de muestra] transicion_camino {"camino":"despues"}
+[evento de muestra] prediccion_neto {"modulo":"desprendible","leccion":"m1-cuanto-llega","predicho":3600000,"real":3680000}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"m1-cuanto-llega","aciertos":4,"intentos":5,"segundos":20,"repetida":false}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"m1-a-donde-van","aciertos":10,"intentos":13,"segundos":32,"repetida":false}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"m1-excepciones","aciertos":4,"intentos":6,"segundos":21,"repetida":false}
+[evento de muestra] modulo_terminado {"modulo":"desprendible"}
+```
+
+En oscuro, lo mismo con `"predicho":3300000`. Con movimiento reducido (oscuro, lección 1), las gotas aparecen quietas con su monto y la nota sale de una.
+
+Capturas en `docs/arquitectura/capturas/issue-8/` (9, en webp). Se probó con `expo start --web` y variables `EXPO_PUBLIC_*` ficticias; el servidor se detuvo al terminar.
+
+No verificado:
+- Simulador de iOS y Android (no hay en la sesión), VoiceOver y TalkBack, letra grande del sistema.
+- Las cifras de 2026 y los textos de derechos (fondo social, libranza) esperan la revisión de #13; el 16 % de pensión y las 95 UVT, además, la verificación de una persona.
+- "Nequi": ver "Pendiente de decisión del equipo" abajo.
+- La API con estas lecciones contra Supabase real: las gotas se vieron con la fuente de muestra (mismas cuentas de core).
+
+### Ajustes de la revisión (12 de diciembre)
+
+- **Candado de publicación**: core exporta `CIFRAS_SIN_VERIFICAR` (`COTIZACION_PENSION_TOTAL` = 16 y `UMBRAL_RETENCION_UVT` = 95, con la clave de norma que les tocaría: `cotizacion_pension_total` y `retencion_umbral_uvt`). `contenido.test.ts` falla, nombrando #13, si `desprendible` pasa a `publicado: true` mientras alguna de esas claves no exista en `conocimiento`. Se comprobó con una copia temporal de la prueba con `publicado: true`: falla con el mensaje de #13. Cuando una persona cargue las normas, core debe leerlas de ahí y sacarlas de la lista.
+- **Mito o realidad y los Sí / No**: cuando las tarjetas traen `explicacion`, la ficha dentro de la caja muestra 2 renglones con puntos suspensivos (la etiqueta de la caja, para el lector de pantalla, sigue con la frase entera) y el aviso va a todo el ancho, alineado a la izquierda y en letra de cuerpo. Revisado en la web a 390 y 320 px, claro y oscuro (capturas 10 a 13). A 320 px una palabra larga ("Devengado") roza el borde de su ficha.
+- **Predicción exacta**: `cercania.exacto?`; con $3.680.000 justos Luca dice "¡Le pegaste! Tenías buen ojo." (antes, "justo eso. ¡Casi!"). `caida` también exige `prediccion: true`, y hay pruebas del máximo de 3 gotas.
+- **Contenido**: la tarjeta de retención del quiz calcula su caja (`netoDelMes` < `umbralRetencion` → "no"); la explicación de Realidad ya no lleva doble dos puntos. `GotaQueCae` usa la posición como `key`.
+
+**Para #9 y #13: limpiar la medalla y los eventos de prueba en `makers-dev`.** Con estas tres lecciones, la medalla "Desprendible desbloqueado" llega al terminar la lección 3 (regla de #7) y sale `modulo_terminado` con `{"modulo":"desprendible"}`. #9 mueve la medalla a "aprobar el reto" y agrega las lecciones 4 y 5, así que todo lo que se haya guardado antes en `makers-dev` queda mal: **borrar las filas de `medals` del módulo `desprendible` y los eventos `modulo_terminado` con `properties->>'modulo' = 'desprendible'`** (también los `drop_movements` de prueba, si los hay) antes de medir con la consulta del pitch. Lo hace quien cierre #9 o, a más tardar, #13 antes de publicar.
+
+**Pendiente de decisión del equipo: "Nequi".** La pregunta de la predicción dice "a Nequi", como el documento (lo pone en su guía de tono como palabra de acá). No recomienda la entidad, pero nombra una marca. Se le preguntó al usuario; mientras tanto queda igual. Si se quita, va "a tu cuenta".
 
 ## Módulo 1: eventos de uso (12 de diciembre de 2026, issue #10)
 

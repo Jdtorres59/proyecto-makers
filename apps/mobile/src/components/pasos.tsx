@@ -1,4 +1,4 @@
-import { formatearCOP, type Paso, simular } from '@makers/core';
+import { formatearCOP, type Paso, simular, textoDePrediccion } from '@makers/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, type ImageSource } from 'expo-image';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -13,6 +13,7 @@ import Animated, {
   type SharedValue,
   useAnimatedRef,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withSequence,
@@ -22,7 +23,7 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { acento, Apilado, Espacio, Forma, Fuente, Movimiento, useLetraGrande, useTema } from '@/constants/tema';
-import { sticker } from '@/lib/assets';
+import { grabado, sticker } from '@/lib/assets';
 import { haptica } from '@/lib/haptica';
 
 import { Boton } from './boton';
@@ -30,6 +31,7 @@ import { CalculadoraNeto } from './calculadora-neto';
 import { Cifra } from './cifra';
 import { Deslizador } from './deslizador';
 import { Entrada } from './entrada';
+import { CAE, useCuadros } from './gotas';
 import { Icono } from './icono';
 import { BurbujaLuca, Luca } from './luca';
 import { conCifras, Nota, textoCasi, useAnunciar } from './nota';
@@ -224,7 +226,19 @@ function Estimar({ paso, alListo, responder, alPredecir }: De<'estimar'> & { alP
   // Un doble toque llega antes de que `revelado` cambie: el ref evita responder o predecir dos veces.
   const yaRevelado = useRef(false);
   const prediccion = paso.prediccion === true;
-  const juicio = prediccion ? { bien: false, texto: comparacion(apuesta, paso.respuesta) } : veredicto(apuesta, paso.respuesta);
+  // Con gotas que caen, la nota (que baja la pantalla hasta ella) espera a que caigan: primero se ve el bruto.
+  const reducido = useReducedMotion();
+  const esperaNota = paso.caida && !reducido ? duracionCaida(paso.caida.gotas.length) : 0;
+  const [notaVisible, setNotaVisible] = useState(false);
+  useEffect(() => {
+    if (!revelado) return;
+    const id = setTimeout(() => setNotaVisible(true), esperaNota);
+    return () => clearTimeout(id);
+  }, [revelado, esperaNota]);
+  // La predicción no se califica; si el paso trae textos por cercanía, core elige cuál dice Luca.
+  const juicio = prediccion
+    ? { bien: false, texto: [comparacion(apuesta, paso.respuesta), textoDePrediccion(paso, apuesta)].filter(Boolean).join(' ') }
+    : veredicto(apuesta, paso.respuesta);
   return (
     <View style={estilos.columna}>
       <Entrada indice={0}>
@@ -272,6 +286,7 @@ function Estimar({ paso, alListo, responder, alPredecir }: De<'estimar'> & { alP
         </Entrada>
       ) : (
         <Animated.View entering={FadeIn.duration(Movimiento.medio)} style={{ gap: Espacio.m }}>
+          {paso.caida ? <CaidaDeGotas desde={paso.caida.desde} gotas={paso.caida.gotas} /> : null}
           {prediccion ? (
             // Una predicción no se califica: se pone junto a la respuesta, sin visto ni equis.
             <Tarjeta variante="superficie" style={{ gap: Espacio.xs }}>
@@ -292,9 +307,60 @@ function Estimar({ paso, alListo, responder, alPredecir }: De<'estimar'> & { alP
             <Texto color={tema.sobreMaiz}>{paso.cuenta}</Texto>
           </Tarjeta>
           {/* Sin calificar, Luca no celebra ni se pone atento: solo explica. */}
-          <Nota bien={juicio.bien} neutra={prediccion} texto={juicio.texto} />
+          {notaVisible ? <Nota bien={juicio.bien} neutra={prediccion} texto={juicio.texto} /> : null}
         </Animated.View>
       )}
+    </View>
+  );
+}
+
+/**
+ * La revelación con gotas (lección 1 del Módulo 1): del bruto caen, una tras otra, las gotas de los descuentos con su
+ * monto. Las cifras vienen hechas del contenido. Con "Reducir movimiento", `useCuadros` deja cada gota en su último cuadro.
+ */
+const CAIDA_DEMORA = 300;
+const CAIDA_ENTRE_GOTAS = 650;
+const CAIDA_CUADRO = 170;
+/** Cuánto tardan en caer todas las gotas, más un respiro para leer los montos. */
+const duracionCaida = (gotas: number) => CAIDA_DEMORA + (gotas - 1) * CAIDA_ENTRE_GOTAS + CAE.length * CAIDA_CUADRO + 600;
+
+function CaidaDeGotas({ desde, gotas }: { desde: number; gotas: { texto: string; monto: number }[] }) {
+  const tema = useTema();
+  return (
+    <View accessible accessibilityLabel={`De ${formatearCOP(desde)} se quedaron por el camino: ${gotas.map((g) => `${g.texto}, ${formatearCOP(g.monto)}`).join('; ')}.`}>
+      <Tarjeta variante="papel" style={{ gap: Espacio.s }}>
+        <Texto tipo="pequeno" suave style={{ fontFamily: Fuente.negrita }}>
+          Lo que dice tu contrato
+        </Texto>
+        <Texto tipo="titulo" esCifra>
+          {formatearCOP(desde)}
+        </Texto>
+        <View style={estilos.gotasCaen} aria-hidden>
+          {gotas.map((g, i) => (
+            <GotaQueCae key={i} texto={g.texto} monto={g.monto} demora={CAIDA_DEMORA + i * CAIDA_ENTRE_GOTAS} color={tema.textoSuave} />
+          ))}
+        </View>
+      </Tarjeta>
+    </View>
+  );
+}
+
+function GotaQueCae({ texto, monto, demora, color }: { texto: string; monto: number; demora: number; color: string }) {
+  const tema = useTema();
+  const cuadro = useCuadros(CAE.length, CAIDA_CUADRO, demora);
+  // Hasta que la gota toca el piso, su monto no se ve: así se lee que cayó del bruto.
+  const cayo = cuadro >= 3;
+  return (
+    <View style={estilos.gotaQueCae}>
+      <Image source={grabado(CAE[cuadro], tema.oscuro)} style={{ width: 36, height: 48 }} contentFit="contain" alt="" />
+      <View style={{ opacity: cayo ? 1 : 0, alignItems: 'center' }}>
+        <Texto tipo="pequeno" color={color}>
+          {texto}
+        </Texto>
+        <Texto tipo="cuerpoFuerte" esCifra>
+          −{formatearCOP(monto)}
+        </Texto>
+      </View>
     </View>
   );
 }
@@ -766,6 +832,8 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
   const pendientes = mazo.filter((id) => !ubicadas.includes(id)).map((id) => paso.tarjetas.find((t) => t.id === id)!);
   const actual = pendientes[0];
   const terminado = !actual;
+  // Mito o realidad, Sí o No: el aviso trae un porqué largo y las tarjetas son frases enteras.
+  const conExplicacion = paso.tarjetas.some((t) => t.explicacion);
 
   useEffect(() => {
     if (!terminado) return;
@@ -781,13 +849,17 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
     const caja = paso.grupos.find((g) => g.id === grupo)!.texto;
     if (bien) haptica.eleccion();
     else haptica.firme();
-    const otra = pendientes.length > 1 ? 'Vuelve al final del mazo.' : 'Inténtalo otra vez.';
     const suya = paso.grupos.find((g) => g.id === actual.grupo)!.texto;
-    setAviso((a) => ({
-      texto: bien ? `Bien: ${enFrase(actual.texto)} va en ${enFrase(caja)}.` : textoCasi(`${actual.texto} no va en ${enFrase(caja)}.`, `Va en ${enFrase(suya)}.`, otra),
-      bien,
-      n: (a?.n ?? 0) + 1,
-    }));
+    // Con explicación (Mito o realidad, Sí o No), Luca dice el porqué; sin ella, en qué caja iba.
+    const porque = actual.explicacion;
+    const texto = porque
+      ? bien
+        ? `Bien: ${suya}. ${porque}`
+        : textoCasi(`Fíjate: ${enFrase(porque)}`, undefined, pendientes.length > 1 ? 'Intenta con otra; esta vuelve al final.' : 'Inténtalo otra vez.')
+      : bien
+        ? `Bien: ${enFrase(actual.texto)} va en ${enFrase(caja)}.`
+        : textoCasi(`${actual.texto} no va en ${enFrase(caja)}.`, `Va en ${enFrase(suya)}.`, pendientes.length > 1 ? 'Vuelve al final del mazo.' : 'Inténtalo otra vez.');
+    setAviso((a) => ({ texto, bien, n: (a?.n ?? 0) + 1 }));
     return bien;
   };
 
@@ -805,7 +877,12 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
           <>
             <Puntos total={paso.tarjetas.length} hechas={ubicadas.length} />
             {/* Arriba de la tarjeta: aunque las cajas crezcan, la respuesta siempre se ve. */}
-            <Aviso key={aviso?.n ?? 0} texto={aviso?.texto ?? 'Arrástrala a su caja, o toca la caja.'} tono={aviso ? (aviso.bien ? 'bien' : 'mal') : 'neutro'} />
+            <Aviso
+              key={aviso?.n ?? 0}
+              texto={aviso?.texto ?? 'Arrástrala a su caja, o toca la caja.'}
+              tono={aviso ? (aviso.bien ? 'bien' : 'mal') : 'neutro'}
+              largo={conExplicacion && !!aviso}
+            />
             <View style={{ paddingBottom: Espacio.m }}>
               {pendientes.length > 2 ? <CapaMazo nivel={2} /> : null}
               {pendientes.length > 1 ? <CapaMazo nivel={1} /> : null}
@@ -825,7 +902,8 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
           </>
         ) : (
           <Animated.View entering={FadeInDown.springify().damping(Movimiento.resorte.damping)}>
-            <Nota bien texto="Todo quedó en su caja." />
+            {/* Con explicaciones, la de la última tarjeta no se pierde al terminar. */}
+            <Nota bien texto={aviso?.bien && conExplicacion ? `${aviso.texto} Todo quedó en su caja.` : 'Todo quedó en su caja.'} />
           </Animated.View>
         )}
       </Entrada>
@@ -841,6 +919,7 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
               titulo={g.texto}
               activa={!terminado}
               conMontos={paso.tarjetas.some((t) => t.monto)}
+              fichasCortas={conExplicacion}
               alTocar={() => responderRef.current(i)}
               tarjetas={paso.tarjetas.filter((t) => t.grupo === g.id && ubicadas.includes(t.id))}
             />
@@ -863,8 +942,11 @@ function Puntos({ total, hechas }: { total: number; hechas: number }) {
   );
 }
 
-/** La respuesta a cada intento: una pastilla que entra con un saltico, verde si acertó. */
-function Aviso({ texto, tono }: { texto: string; tono: 'bien' | 'mal' | 'neutro' }) {
+/**
+ * La respuesta a cada intento: una pastilla que entra con un saltico, verde si acertó. `largo`: trae una explicación
+ * de varias frases, así que va a todo el ancho, alineada a la izquierda y en letra de cuerpo.
+ */
+function Aviso({ texto, tono, largo }: { texto: string; tono: 'bien' | 'mal' | 'neutro'; largo?: boolean }) {
   const tema = useTema();
   useAnunciar(tono === 'neutro' ? null : texto);
   const fondo = tono === 'bien' ? tema.verde : tono === 'mal' ? tema.superficie : 'transparent';
@@ -872,10 +954,13 @@ function Aviso({ texto, tono }: { texto: string; tono: 'bien' | 'mal' | 'neutro'
   return (
     <Animated.View
       entering={tono === 'neutro' || enWeb ? undefined : FICHA}
-      style={[estilos.aviso, { backgroundColor: fondo, borderColor: tono === 'neutro' ? 'transparent' : tema.linea }]}
+      style={[estilos.aviso, largo && estilos.avisoLargo, { backgroundColor: fondo, borderColor: tono === 'neutro' ? 'transparent' : tema.linea }]}
       accessibilityLiveRegion="polite">
       {tono === 'bien' ? <Icono nombre="check" tamano={16} color={color} /> : null}
-      <Texto tipo="pequeno" color={color} style={{ textAlign: 'center', flexShrink: 1, fontFamily: tono === 'neutro' ? Fuente.media : Fuente.negrita }}>
+      <Texto
+        tipo={largo ? 'cuerpo' : 'pequeno'}
+        color={color}
+        style={largo ? { textAlign: 'left', flexShrink: 1 } : { textAlign: 'center', flexShrink: 1, fontFamily: tono === 'neutro' ? Fuente.media : Fuente.negrita }}>
         {texto}
       </Texto>
     </Animated.View>
@@ -1060,6 +1145,7 @@ function Caja({
   tarjetas,
   activa,
   conMontos,
+  fichasCortas,
   alTocar,
 }: {
   caja: AnimatedRef<View>;
@@ -1072,6 +1158,8 @@ function Caja({
   activa: boolean;
   /** Las tarjetas traen monto: la caja muestra su suma desde $0. */
   conMontos: boolean;
+  /** Las tarjetas son frases enteras: la ficha muestra dos renglones (la etiqueta de la caja las lee completas). */
+  fichasCortas?: boolean;
   alTocar(): void;
 }) {
   const tema = useTema();
@@ -1102,7 +1190,12 @@ function Caja({
               ) : (
                 <Animated.View key={t.id} entering={enWeb ? undefined : FICHA} style={[estilos.ficha, { backgroundColor: tema.verde }]}>
                   <Icono nombre="check" tamano={12} color={tema.sobreVerde} />
-                  <Texto tipo="pequeno" color={tema.sobreVerde} style={{ flexShrink: 1, fontSize: 12, lineHeight: 16 }}>
+                  <Texto
+                    tipo="pequeno"
+                    color={tema.sobreVerde}
+                    numberOfLines={fichasCortas ? 2 : undefined}
+                    ellipsizeMode="tail"
+                    style={{ flexShrink: 1, fontSize: 12, lineHeight: 16 }}>
                     {t.texto}
                   </Texto>
                 </Animated.View>
@@ -1258,6 +1351,8 @@ function Leyenda({ color, texto, punteado }: { color: string; texto: string; pun
 }
 
 const estilos = StyleSheet.create({
+  gotasCaen: { flexDirection: 'row', justifyContent: 'space-around', gap: Espacio.m },
+  gotaQueCae: { alignItems: 'center', gap: Espacio.xs },
   pistaRevelada: { height: 14, borderRadius: 7, borderWidth: 2 },
   marca: { position: 'absolute', top: 20, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5 },
   marcaReal: { position: 'absolute', left: 0, top: 20, width: 0, height: 18 },
@@ -1265,6 +1360,7 @@ const estilos = StyleSheet.create({
   sello: { paddingHorizontal: Espacio.s, paddingVertical: 2, borderRadius: 6 },
   puntos: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   puntoMazo: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  avisoLargo: { alignSelf: 'stretch', justifyContent: 'flex-start', alignItems: 'flex-start', borderRadius: Forma.radio, paddingVertical: Espacio.s },
   aviso: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', minHeight: 32, paddingHorizontal: Espacio.m, paddingVertical: 6, borderRadius: 16, borderWidth: 2 },
   agarre: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: Espacio.xs },
   fichas: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
