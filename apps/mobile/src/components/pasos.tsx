@@ -716,7 +716,7 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
   const [ubicadas, setUbicadas] = useState<string[]>([]);
   const [aviso, setAviso] = useState<{ texto: string; bien: boolean; n: number } | null>(null);
   // La tarjeta de arriba registra aquí cómo responder, para que el toque en una caja haga lo mismo que soltarla.
-  const responder = useRef<(i: number) => void>(() => {});
+  const responderRef = useRef<(i: number) => void>(() => {});
   const pendientes = paso.tarjetas.filter((t) => !ubicadas.includes(t.id));
   const actual = pendientes[0];
   const terminado = !actual;
@@ -759,7 +759,7 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
                   cajas={cajas}
                   grupos={paso.grupos}
                   encima={encima}
-                  responder={responder}
+                  responderRef={responderRef}
                   alElegir={elegir}
                   alUbicar={() => setUbicadas((u) => (u.includes(actual.id) ? u : [...u, actual.id]))}
                 />
@@ -783,7 +783,7 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
               titulo={g.texto}
               activa={!terminado}
               conMontos={paso.tarjetas.some((t) => t.monto)}
-              alTocar={() => responder.current(i)}
+              alTocar={() => responderRef.current(i)}
               tarjetas={paso.tarjetas.filter((t) => t.grupo === g.id && ubicadas.includes(t.id))}
             />
           ))}
@@ -834,7 +834,7 @@ function TarjetaClasificable({
   cajas,
   grupos,
   encima,
-  responder: registro,
+  responderRef,
   alElegir,
   alUbicar,
 }: {
@@ -842,7 +842,7 @@ function TarjetaClasificable({
   cajas: AnimatedRef<View>[];
   grupos: readonly { id: string; texto: string }[];
   encima: SharedValue<number>;
-  responder: { current: (i: number) => void };
+  responderRef: { current: (i: number) => void };
   /** true si acertó. */
   alElegir(grupo: string): boolean;
   /** Terminó de entrar en su caja. */
@@ -886,7 +886,7 @@ function TarjetaClasificable({
     x.set(withSequence(withTiming(0, { duration: 180 }), withTiming(-10, { duration: 50 }), withTiming(10, { duration: 70 }), withTiming(-6, { duration: 60 }), withSpring(0, Movimiento.resorte)));
   };
   useEffect(() => {
-    registro.current = responder;
+    responderRef.current = responder;
   });
 
   const arrastre = usePanGesture({

@@ -88,16 +88,18 @@ export type EventoDePlata = z.infer<typeof EventoDePlata>;
 
 const Opcion = z.object({ id: z.string(), texto: z.string() });
 
-/** El deslizador de un paso "simular": enteros, con inicial y extremos sobre la grilla del paso. */
+/** El deslizador de un paso "simular": enteros, con inicial y extremos sobre la grilla del paso. La unidad la pone el cálculo. */
 const Variable = z
   .object({ etiqueta: z.string(), min: z.number().int().nonnegative(), max: z.number().int(), paso: z.number().int().positive(), inicial: z.number().int() })
   .refine((v) => v.min < v.max && (v.max - v.min) % v.paso === 0, "max debe quedar sobre la grilla de min y paso")
-  .refine((v) => v.inicial >= v.min && v.inicial <= v.max && (v.inicial - v.min) % v.paso === 0, "inicial debe estar en el rango y sobre la grilla");
+  .refine((v) => v.inicial >= v.min && v.inicial <= v.max && (v.inicial - v.min) % v.paso === 0, "inicial debe estar en el rango y sobre la grilla")
+  .refine((v) => (v.max - v.min) / v.paso <= 200, "el deslizador tiene a lo sumo 201 posiciones (la curva calcula una por posición)");
 
 /**
  * Un deslizador que cambia un resultado en vivo. La cuenta la hace core por id (simular() en cuentas.ts),
- * así app y contenido usan la misma. El valor del deslizador son años en los dos cálculos.
- * La app pinta dos cifras: `etiquetas.base` y `etiquetas.resultado`.
+ * así app y contenido usan la misma. El valor del deslizador son años en "ahorro_compuesto" y "poder_de_compra",
+ * y pesos de salario bruto en "neto". La app pinta dos cifras: `etiquetas.base` y `etiquetas.resultado`;
+ * la curva para el gráfico sale de curvaDeSimular().
  */
 const BaseSimular = z.object({
   tipo: z.literal("simular"),
@@ -116,19 +118,114 @@ const PasoSimular = z.discriminatedUnion("calculo", [
     calculo: z.literal("poder_de_compra"),
     parametros: z.object({ monto: Plata.positive(), inflacionAnual: z.number().nonnegative() }),
   }),
+  /**
+   * Salario bruto a neto (Módulo 1). El deslizador va en pesos. Base: el bruto. Resultado: el neto con auxilio
+   * de transporte; simular() también devuelve el desglose (salud, pensión, solidaridad, auxilio).
+   */
+  BaseSimular.extend({
+    calculo: z.literal("neto"),
+    parametros: z.object({}).strict(),
+    variable: Variable.refine((v) => v.min > 0, "el salario del deslizador empieza por encima de cero"),
+  }),
 ]);
 
-/** Tarjetas que van a una de dos cajas; `grupo` es el id de la caja correcta. */
+/** true si ningún id se repite. */
+const unicos = (ids: string[]) => new Set(ids).size === ids.length;
+
+/** Tarjetas que van a una de dos o tres cajas (lección 2: Tú / Tu empresa / Ambos); `grupo` es el id de la caja correcta. */
 const PasoClasificar = z
   .object({
     tipo: z.literal("clasificar"),
     pregunta: z.string(),
-    grupos: z.tuple([Opcion, Opcion]),
+    grupos: z.array(Opcion).min(2).max(3),
     // monto: si la tarjeta es un gasto, la caja muestra cuánto suma lo que va entrando.
     tarjetas: z.array(z.object({ id: z.string(), texto: z.string(), grupo: z.string(), monto: z.number().int().positive().optional() })).min(2),
   })
-  .refine((p) => p.tarjetas.every((t) => p.grupos.some((g) => g.id === t.grupo)), "cada tarjeta va a uno de los dos grupos")
+  .refine((p) => unicos(p.grupos.map((g) => g.id)) && unicos(p.tarjetas.map((t) => t.id)), "los ids de grupos y de tarjetas no se repiten")
+  .refine((p) => p.tarjetas.every((t) => p.grupos.some((g) => g.id === t.grupo)), "cada tarjeta va a uno de los grupos")
   .refine((p) => p.grupos.every((g) => p.tarjetas.some((t) => t.grupo === g.id)), "cada grupo recibe al menos una tarjeta");
+
+/** Tarjetas que se voltean: el frente nombra un concepto y el reverso lo explica (lección 3). */
+const PasoVoltear = z
+  .object({
+    tipo: z.literal("voltear"),
+    pregunta: z.string(),
+    tarjetas: z.array(z.object({ id: z.string(), frente: z.string().min(1), reverso: z.string().min(1) })).min(1),
+  })
+  .refine((p) => unicos(p.tarjetas.map((t) => t.id)), "los ids de las tarjetas no se repiten");
+
+/**
+ * Unir elementos de dos o tres columnas (lección 2: aporte → destino → para qué sirve). Cada fila de `parejas`
+ * es una respuesta correcta: un id por columna, en el orden de las columnas. Cada elemento sale en una sola fila.
+ */
+const PasoEmparejar = z
+  .object({
+    tipo: z.literal("emparejar"),
+    pregunta: z.string(),
+    columnas: z.array(z.object({ titulo: z.string(), elementos: z.array(Opcion).min(2) })).min(2).max(3),
+    parejas: z.array(z.array(z.string())).min(2),
+  })
+  .refine((p) => p.columnas.every((c) => unicos(c.elementos.map((e) => e.id))), "los ids no se repiten dentro de una columna")
+  .refine((p) => p.columnas.every((c) => c.elementos.length === p.parejas.length), "todas las columnas tienen un elemento por pareja")
+  .refine((p) => p.parejas.every((fila) => fila.length === p.columnas.length), "cada pareja tiene un id por columna")
+  .refine(
+    (p) => p.columnas.every((c, i) => c.elementos.every((e) => p.parejas.filter((fila) => fila[i] === e.id).length === 1)),
+    "cada elemento de cada columna sale en exactamente una pareja",
+  );
+
+/**
+ * Un documento (por ejemplo un desprendible) partido en zonas: encabezado, devengados, deducciones, totales.
+ * Cada zona trae la explicación de Luca que la app muestra al tocarla.
+ */
+const DocumentoConZonas = z
+  .object({
+    titulo: z.string(),
+    zonas: z
+      .array(
+        z.object({
+          id: z.string(),
+          nombre: z.string(),
+          explicacion: z.string().min(1),
+          renglones: z.array(z.object({ id: z.string(), etiqueta: z.string(), valor: z.string() })),
+        }),
+      )
+      .min(2),
+  })
+  .refine((d) => unicos(d.zonas.map((zona) => zona.id)), "los ids de las zonas no se repiten")
+  .refine((d) => unicos(d.zonas.flatMap((zona) => zona.renglones.map((r) => r.id))), "los ids de los renglones no se repiten en el documento");
+
+const zonaExiste = (d: z.infer<typeof DocumentoConZonas>, zona: string) => d.zonas.some((x) => x.id === zona);
+
+/**
+ * Tocar una zona del documento. Dos usos:
+ * - "ubicar" ("Toca dónde está…", lección 4): cada pregunta tiene una zona correcta.
+ * - "error" ("Caza el error", reto): el documento tiene un renglón con error; `zona` y `renglon` dicen dónde está,
+ *   y `explicacion` dice qué está mal.
+ */
+const PasoTocarZona = z.discriminatedUnion("modo", [
+  z
+    .object({
+      tipo: z.literal("tocar_zona"),
+      modo: z.literal("ubicar"),
+      documento: DocumentoConZonas,
+      preguntas: z.array(z.object({ id: z.string(), pregunta: z.string(), zona: z.string() })).min(1),
+    })
+    .refine((p) => unicos(p.preguntas.map((q) => q.id)), "los ids de las preguntas no se repiten")
+    .refine((p) => p.preguntas.every((q) => zonaExiste(p.documento, q.zona)), "cada pregunta apunta a una zona que existe"),
+  z
+    .object({
+      tipo: z.literal("tocar_zona"),
+      modo: z.literal("error"),
+      pregunta: z.string(),
+      documento: DocumentoConZonas,
+      error: z.object({ zona: z.string(), renglon: z.string(), explicacion: z.string().min(1) }),
+    })
+    .refine((p) => zonaExiste(p.documento, p.error.zona), "el error apunta a una zona que existe")
+    .refine(
+      (p) => p.documento.zonas.find((x) => x.id === p.error.zona)?.renglones.some((r) => r.id === p.error.renglon) ?? false,
+      "el renglón del error existe dentro de su zona",
+    ),
+]);
 
 /** Los tipos de paso que la app sabe pintar. Un tipo nuevo exige pantalla nueva. */
 export const Paso = z.discriminatedUnion("tipo", [
@@ -150,6 +247,11 @@ export const Paso = z.discriminatedUnion("tipo", [
     respuesta: Plata,
     /** Cómo se llega a la respuesta, para mostrar al revelar. */
     cuenta: z.string(),
+    /**
+     * true: es una predicción y no se califica (lección 1 del Módulo 1). La app guarda el valor que puso la persona
+     * y al revelar lo compara con `respuesta`, sin acierto ni error. Si falta, se califica como siempre.
+     */
+    prediccion: z.boolean().optional(),
   }),
   z.object({ tipo: z.literal("ordenar"), pregunta: z.string(), tarjetas: z.array(Opcion).min(2), ordenCorrecto: z.array(z.string()) }),
   z.object({ tipo: z.literal("repartir"), pregunta: z.string(), total: Plata, paso: Plata, destinos: z.array(Opcion).min(2) }),
@@ -163,6 +265,9 @@ export const Paso = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("accion"), texto: z.string(), comoSeComprueba: z.string() }),
   PasoClasificar,
   PasoSimular,
+  PasoVoltear,
+  PasoEmparejar,
+  PasoTocarZona,
 ]);
 export type Paso = z.infer<typeof Paso>;
 
@@ -172,6 +277,8 @@ export const Leccion = z.object({
   minutos: z.number().int().positive(),
   /** Ilustración de fondo, por nombre en apps/mobile/assets (por ejemplo "escenas/m0-flujo"). */
   escena: z.string().optional(),
+  /** Gotas de agua que cuesta la lección. La monetización por agua está apagada: si viene, es 0. */
+  costoAgua: z.literal(0).optional(),
   pasos: z.array(Paso).min(1),
 });
 export type Leccion = z.infer<typeof Leccion>;
