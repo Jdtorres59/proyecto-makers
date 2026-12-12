@@ -66,8 +66,8 @@ describe("núcleo", () => {
     }
   });
 
-  test("nada publicado hasta que una persona verifique", () => {
-    expect(modulos.every((m) => !m.publicado)).toBe(true);
+  test("solo el Módulo 1 está publicado: lo revisó Juan José Gil el 12 de diciembre de 2026 (#13)", () => {
+    expect(modulos.filter((m) => m.publicado).map((m) => m.id)).toEqual(["desprendible"]);
   });
 
   test("MODULOS se arma con la fecha de hoy", () => {
@@ -248,15 +248,15 @@ describe("módulo 1: tu desprendible", () => {
   test("candado (#13): no se publica mientras use cifras de core sin verificar como norma", () => {
     // Un módulo de la lista solo se publica cuando cada cifra existe como norma verificada en conocimiento.
     const pendientes = CIFRAS_SIN_VERIFICAR.filter((c) => (c.modulos as readonly string[]).includes(m.id) && !consultarNorma(c.norma, HOY));
-    expect(pendientes.map((c) => c.nombre)).toEqual(["UMBRAL_RETENCION_UVT"]);
+    expect(pendientes).toEqual([]);
     expect(
       !m.publicado || pendientes.length === 0,
       `#13: "${m.id}" está publicado pero usa cifras sin verificar (${pendientes.map((c) => `${c.nombre} = ${c.valor}, falta la norma "${c.norma}"`).join("; ")}). Una persona las verifica y las carga en conocimiento antes de publicar.`,
     ).toBe(true);
   });
 
-  test("datos del módulo: sin publicar hasta #13", () => {
-    expect(m).toMatchObject({ id: "desprendible", orden: 1, portada: "01-desprendible", medalla: "01-desprendible", publicado: false });
+  test("datos del módulo: publicado tras la revisión de #13", () => {
+    expect(m).toMatchObject({ id: "desprendible", orden: 1, portada: "01-desprendible", medalla: "01-desprendible", publicado: true });
   });
 
   test("cinco lecciones con ids definitivos y su escena", () => {

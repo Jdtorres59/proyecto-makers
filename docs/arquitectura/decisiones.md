@@ -6,7 +6,9 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **La lección 1 dice "a tu cuenta" y no "a Nequi".** El documento usaba la marca como palabra local, pero la app no nombra entidades ni da por hecho a dónde llega la nómina (regla de IA 8, en espíritu). Lo decidió el equipo el 12 de diciembre.
 
-**El 16 % de cotización a pensión es una norma de `conocimiento`.** Lo verificó Juan José Gil y ya no es una constante de core. El umbral de 95 UVT sigue en core, en `CIFRAS_SIN_VERIFICAR`, hasta que una persona lo verifique.
+**El 16 % de cotización a pensión y el umbral de retención de 95 UVT son normas de `conocimiento`.** Los verificó Juan José Gil el 12 de diciembre y ya no son constantes de core. Para el umbral, `Norma.unidad` acepta `"uvt"`: el valor se multiplica por la norma `uvt` del año.
+
+**El Módulo 1 se publica aunque falten verificaciones menores.** Quedan pendientes los porcentajes de recargos (la tarjeta sale sin ellos), el aviso de retención con un liquidador y la revisión legal ligera de los textos de descuentos. El equipo lo decidió el 12 de diciembre para el demo day. Lo haría cambiar que alguna de esas revisiones encuentre un error.
 
 ## 2026-12-12 · Reto final y cierre del Módulo 1 (issue #9)
 

@@ -2,20 +2,28 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 12 de diciembre de 2026 (issue #13: "tu cuenta" en vez de Nequi y 16 % de pensión verificado; faltan las 95 UVT para publicar).
+Última actualización: 12 de diciembre de 2026 (issue #13: Módulo 1 publicado tras la revisión de Juan José Gil).
 
 ## Módulo 1: validación y publicación (12 de diciembre de 2026, issue #13)
 
 Rama `claude/m1-publicar-13`, cortada de `v1` después de fusionar #18, #20, #19, #23, #24, #25 y #26.
 
+**Publicado: `desprendible` tiene `publicado: true`.** Lo revisó Juan José Gil (JuanJo) el 12 de diciembre de 2026.
+
 - **"Nequi"**: la pregunta de la lección 1 dice "¿Cuánto crees que te llega de verdad a tu cuenta cada mes?". Decisión del equipo.
-- **16 % de cotización a pensión**: verificado por Juan José Gil (JuanJo) el 12 de diciembre. Ahora es la norma `cotizacion_pension_total` de `conocimiento`, y `aportesDePension` la lee de ahí. Salió de `CIFRAS_SIN_VERIFICAR`.
-- **Falta para publicar**:
-  - El umbral de retención de 95 UVT ($4.975.530 en 2026) sigue sin verificar: el equipo tenía dudas sobre qué es. Mientras siga en `CIFRAS_SIN_VERIFICAR`, la prueba de `contenido.test.ts` no deja poner `publicado: true`.
-  - Los porcentajes de recargos (35 % nocturno; 90 % dominical y festivo desde el 1 de julio de 2026) tampoco están verificados. La tarjeta de la lección 4 sale sin ellos, y el texto con porcentajes está en la sección de #9.
-  - El aviso de retención de la calculadora (137,5 UVT, unos $7.200.000) está pendiente de verificar con un liquidador.
-  - La revisión legal ligera de los textos de descuentos con autorización (fondo social, libranza).
-- **`makers-dev`**: siguen sin aplicar `20261212000000_gamificacion.sql` y `20261213000000_reto_y_checklists.sql`, y sin limpiar los datos de prueba de `desprendible`. Esta sesión no tiene acceso a Supabase. El plan está en el PR.
+- **Normas verificadas por Juan José Gil el 12 de diciembre**:
+  - `cotizacion_pension_total` (16 %): `aportesDePension` la lee de ahí.
+  - `retencion_umbral_uvt` (95 UVT, art. 383 del Estatuto Tributario): `umbralRetencion` y el texto de la lección 3 la leen de ahí. `Norma.unidad` acepta ahora `"uvt"`.
+  - `CIFRAS_SIN_VERIFICAR` queda vacía. La prueba sigue en `contenido.test.ts` para las cifras que vengan.
+- **Ya verificadas antes**: salario mínimo, auxilio y UVT 2026 (11 de diciembre).
+- **Reforma pensional**: la lección 2 no explica fondos ni regímenes. Según la nota de `conocimiento`, la Ley 2381 de 2024 mantiene el 16 % y rige desde el 1 de abril de 2027; revisar al cargar 2027.
+- **Comprobado en la web** ("Probar sin cuenta", con el interruptor de desarrollo apagado): en Aprender solo "Tu desprendible" se abre, con sus 5 lecciones. Los demás dicen "Lo estamos escribiendo". Como el Módulo 2 no está publicado, el cierre muestra "muy pronto" en vez de "Ir al módulo 2".
+- **Quedó sin hacer, con el visto bueno del equipo para publicar igual**:
+  - Los porcentajes de recargos no están verificados; la tarjeta opcional de la lección 4 sale sin ellos.
+  - El aviso de retención de la calculadora (137,5 UVT, unos $7.200.000) no se verificó con un liquidador.
+  - No hubo revisión legal ligera de los textos de descuentos con autorización.
+  - No se probó el tono con personas del perfil.
+- **`makers-dev`, antes de desplegar la API o publicar una actualización de la app**: aplicar `20261212000000_gamificacion.sql` y `20261213000000_reto_y_checklists.sql`, revisar los avisos de seguridad y limpiar los datos de prueba de `desprendible`. Esta sesión no tiene acceso a Supabase. El plan está en el PR #27.
 
 Verificado: `pnpm typecheck` limpio, `pnpm test` 188 de 188, `pnpm eval` 7 de 7 y `expo lint` sin errores.
 

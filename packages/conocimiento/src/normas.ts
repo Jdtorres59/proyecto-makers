@@ -8,8 +8,8 @@ export const Norma = z.object({
   clave: z.string().regex(/^[a-z0-9_]+$/),
   nombre: z.string().min(1),
   valor: z.number(),
-  /** "dia": día del mes que fija la norma; el mes va en la clave y en el nombre. */
-  unidad: z.enum(["COP", "porcentaje", "dia"]),
+  /** "dia": día del mes que fija la norma; el mes va en la clave y en el nombre. "uvt": cuántas UVT (se multiplica por la norma `uvt`). */
+  unidad: z.enum(["COP", "porcentaje", "dia", "uvt"]),
   fuente: z.string().min(1),
   url: z.url(),
   vigenteDesde: z.iso.date(),
@@ -97,6 +97,19 @@ export const NORMAS: Norma[] = z.array(Norma).parse([
     verificadoPor: "Juan José Gil (JuanJo), revisión del Módulo 1",
     verificadoEl: "2026-12-12",
     nota: "La Ley 2381 de 2024 (art. 20) mantiene el 16 %; según la nota del Senado, sus artículos exequibles rigen desde el 1 de abril de 2027 (Sentencia C-264-26). Revisar al cargar 2027.",
+  },
+  {
+    clave: "retencion_umbral_uvt",
+    nombre: "Base gravable mensual desde la que empieza la retención en la fuente por salarios",
+    valor: 95,
+    unidad: "uvt",
+    fuente: "Estatuto Tributario, art. 383: la tabla de retención para pagos laborales tarifa 0 % hasta 95 UVT de base gravable mensual depurada",
+    url: "http://www.secretariasenado.gov.co/senado/basedoc/estatuto_tributario_pr015.html",
+    vigenteDesde: "2019-01-01",
+    vigenteHasta: null,
+    verificadoPor: "Juan José Gil (JuanJo), revisión del Módulo 1",
+    verificadoEl: "2026-12-12",
+    nota: "Se mide sobre la base depurada (salario menos aportes y deducciones permitidas), no sobre el bruto. El aviso de la calculadora (137,5 UVT de bruto) es una aproximación aparte.",
   },
   {
     clave: "fondo_solidaridad_pensional",
