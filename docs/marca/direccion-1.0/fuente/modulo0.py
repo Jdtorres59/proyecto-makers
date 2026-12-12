@@ -51,6 +51,24 @@ P.append(('medallas', '00-lo-basico', ['medallas/01-desprendible'],
           f'Mismo formato de medalla que la referencia; solo cambia el dibujo del centro.'))
 
 
+# Stickers de las tarjetas de clasificar: el nombre es el id de la tarjeta en packages/contenido (00-lo-basico.ts).
+# El tarro y el sobre de pago no se generan: ya existen en objetos/.
+for n, d in [
+    ('arriendo', 'una casita de dos pisos con techo de teja y una puerta verde, vista de frente'),
+    ('celular', 'un celular de pie con tres rayitas de señal en la pantalla verde'),
+    ('transporte', 'un bus urbano visto de frente, con el vidrio verde y las luces encendidas'),
+    ('mercado', 'una bolsa de tela llena, de la que asoman un plátano, una cebolla larga y un pan'),
+    ('salidas', 'dos boletas de cine cruzadas delante de una caja de crispetas'),
+    ('domicilios', 'una bolsa de domicilio de papel kraft cerrada, doblada arriba y sellada con una grapa'),
+    ('tercer-domicilio', 'tres bolsas de domicilio de papel kraft iguales, en fila, una detrás de otra'),
+    ('zapatos', 'un par de zapatos de cuero de trabajo, uno adelante del otro, en tres cuartos'),
+    ('suscripcion', 'una pantalla pequeña de televisor con un triángulo de reproducir, cubierta de polvo y una telaraña en una esquina'),
+]:
+    P.append(('stickers', n, ['objetos/tarro', 'objetos/sobre-prima'],
+              f'{TRAZO} Objeto solo, sin personaje: {d}. Mismo grosor de contorno, tintas y textura que las referencias, '
+              f'que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. {FONDO}'))
+
+
 def refs_png(crudo):
     """Las referencias aprobadas, en PNG sobre blanco (así se generó la biblioteca)."""
     from PIL import Image
@@ -94,7 +112,8 @@ def procesar(crudo):
         if carpeta == 'portadas':
             im = Image.open(src).convert('RGB'); im.thumbnail((1200, 1200)); im.save(dst, 'WEBP', quality=84, method=6)
         else:
-            lado = LADO_ESCENA if carpeta == 'escenas' else 640
+            # Los stickers se ven a 64 pt (192 px a 3x)
+            lado = {'escenas': LADO_ESCENA, 'stickers': 256}.get(carpeta, 640)
             subprocess.run([sys.executable, str(AQUI / 'recortar.py'), str(src), str(dst), str(lado), *HUECOS.get(nombre, [])], check=True, capture_output=True)
         hechos += 1
     print(f'{hechos} de {len(P)} piezas procesadas')

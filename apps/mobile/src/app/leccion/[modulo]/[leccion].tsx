@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeIn, Keyframe } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Boton } from '@/components/boton';
 import { Celebracion } from '@/components/celebracion';
@@ -9,10 +9,10 @@ import { Entrada } from '@/components/entrada';
 import { Icono } from '@/components/icono';
 import { Ilustracion } from '@/components/luca';
 import { Pantalla } from '@/components/pantalla';
-import { PasoVista, TarjetaRegla } from '@/components/pasos';
+import { PasoVista } from '@/components/pasos';
 import { Tajadas } from '@/components/tajadas';
 import { Texto } from '@/components/texto';
-import { Espacio, Forma, Movimiento, useTema } from '@/constants/tema';
+import { acento, Espacio, Forma, Movimiento, useTema } from '@/constants/tema';
 import type { NombreAsset } from '@/lib/assets';
 import { useLuca } from '@/lib/datos/contexto';
 import { leccionDePrueba } from '@/lib/datos/pasos-de-prueba';
@@ -48,6 +48,10 @@ export default function LeccionPantalla() {
   const [accionCumplida, setAccionCumplida] = useState(false);
   const [terminada, setTerminada] = useState(false);
   const alListo = () => setListo(true);
+  // 0: escena grande (idea y regla cuentan la historia); 1: escena chica, el ejercicio manda.
+  const narrativo = (tipo?: string) => tipo === 'idea' || tipo === 'regla';
+  const tipoActual = leccion?.pasos[indice]?.tipo;
+  const compacta = useSharedValue(narrativo(tipoActual) ? 0 : 1);
   // Se fija al abrir: al ganarla, progreso cambia y la pantalla de cierre debe seguir viéndola como nueva.
   const [yaTeniaMedalla] = useState(() => !!modulo && progreso.medallas.includes(modulo.id));
 
@@ -61,10 +65,20 @@ export default function LeccionPantalla() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [terminada]);
 
+  // Las escenas son casi cuadradas: franja de 0,6 del ancho, y el panel solo tapa su borde de abajo.
+  const anchoEscena = Math.min(width, 560);
+  const altoEscena = Math.round(anchoEscena * 0.6);
+  useEffect(() => {
+    compacta.set(withTiming(narrativo(tipoActual) ? 0 : 1, { duration: 380, easing: Easing.inOut(Easing.cubic) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tipoActual]);
+  // Chica, la escena queda en 0,42 y anclada arriba; el hueco sobre el panel se encoge con ella.
+  const escenaViva = useAnimatedStyle(() => ({ transform: [{ scale: 1 - compacta.value * 0.58 }] }));
+  const hueco = useAnimatedStyle(() => ({ height: Math.max(0, altoEscena * (1 - compacta.value * 0.58) * 0.88 - Espacio.l - Espacio.xl) }));
+
   if (!leccion) return null;
   const total = leccion.pasos.length;
   const ultimo = indice === total - 1;
-  const regla = leccion.pasos.find((p) => p.tipo === 'regla');
   const medallaNueva = accionCumplida && !yaTeniaMedalla && !!modulo;
 
   const saltar = () => {
@@ -116,11 +130,11 @@ export default function LeccionPantalla() {
     return (
       <Pantalla pie={pie}>
         <Entrada indice={0} style={{ marginTop: Espacio.l }}>
-          <Celebracion tamano={140} />
+          <Celebracion tamano={120} />
         </Entrada>
         <Entrada indice={1} style={{ gap: Espacio.s }}>
-          <Texto tipo="titulo" style={{ textAlign: 'center' }}>
-            Lección terminada
+          <Texto tipo="titulo" style={[{ textAlign: 'center' }, acento]}>
+            {modulo ? `Lección ${posicion + 1} de ${modulo.lecciones.length}, lista` : 'Lección terminada'}
           </Texto>
           <Texto suave style={{ textAlign: 'center' }}>
             {leccion.titulo}
@@ -131,13 +145,13 @@ export default function LeccionPantalla() {
             <Animated.View entering={MEDALLA}>
               <Ilustracion nombre={`medallas/${modulo!.medalla}` as NombreAsset} ancho={128} />
             </Animated.View>
-            <Texto tipo="titulo3" style={{ textAlign: 'center' }}>
+            <Texto tipo="titulo2" style={[{ textAlign: 'center' }, acento]}>
               Ganaste la medalla de {modulo!.titulo.toLowerCase()}
             </Texto>
           </Entrada>
-        ) : regla && regla.tipo === 'regla' ? (
+        ) : modulo ? (
           <Entrada indice={2}>
-            <TarjetaRegla texto={regla.texto} />
+            <CaminoLecciones lecciones={modulo.lecciones} terminadas={[...progreso.leccionesTerminadas, leccion.id]} actual={leccion.id} medalla={modulo.medalla} titulo={modulo.titulo} />
           </Entrada>
         ) : null}
       </Pantalla>
@@ -151,13 +165,11 @@ export default function LeccionPantalla() {
     </Texto>
   );
   /* La clave reinicia el paso: entradas, voz de Luca y estado. */
-  const paso = <PasoVista key={indice} paso={leccion.pasos[indice]} alListo={alListo} alCumplirAccion={() => setAccionCumplida(true)} />;
-  // Las escenas son casi cuadradas: franja de 0,6 del ancho, y el panel solo tapa su borde de abajo.
-  const anchoEscena = Math.min(width, 560);
-  const altoEscena = Math.round(anchoEscena * 0.6);
+  const paso = <PasoVista key={indice} paso={leccion.pasos[indice]} alListo={alListo} alCumplirAccion={() => setAccionCumplida(true)} conEscena={!!leccion.escena} />;
 
   return (
     <Pantalla
+      claveScroll={indice}
       cabecera={
         enBienvenida ? (
           <>
@@ -174,7 +186,7 @@ export default function LeccionPantalla() {
       }
       fondo={
         leccion.escena ? (
-          <Animated.View entering={FadeIn.duration(Movimiento.medio)}>
+          <Animated.View entering={FadeIn.duration(Movimiento.medio)} style={[{ transformOrigin: 'top' }, escenaViva]}>
             <Ilustracion nombre={leccion.escena as NombreAsset} ancho={anchoEscena} alto={altoEscena} />
           </Animated.View>
         ) : undefined
@@ -182,7 +194,7 @@ export default function LeccionPantalla() {
       pie={<Boton titulo={ultimo ? 'Terminar' : 'Seguir'} disabled={!listo} onPress={seguir} />}>
       {leccion.escena ? (
         <>
-          <View style={{ height: Math.max(0, altoEscena * 0.88 - Espacio.l - Espacio.xl) }} />
+          <Animated.View style={hueco} />
           {/* El texto nunca va sobre la ilustración: siempre en papel. */}
           <View style={{ paddingBottom: Forma.sombra }}>
             <View style={[estilos.sombra, { backgroundColor: tema.linea }]} />
@@ -202,7 +214,45 @@ export default function LeccionPantalla() {
   );
 }
 
+/** Las lecciones del módulo como un camino: las hechas en verde, la recién terminada salta, las que faltan punteadas. */
+function CaminoLecciones({ lecciones, terminadas, actual, medalla, titulo }: { lecciones: { id: string; titulo: string }[]; terminadas: string[]; actual: string; medalla: string; titulo: string }) {
+  const tema = useTema();
+  return (
+    <View accessible accessibilityLabel={`Llevas ${lecciones.filter((l) => terminadas.includes(l.id)).length} de ${lecciones.length} lecciones`}>
+      {lecciones.map((l, i) => {
+        const hecha = terminadas.includes(l.id);
+        const esta = l.id === actual;
+        return (
+          <View key={l.id} style={estilos.paradaCamino}>
+            {i < lecciones.length - 1 ? <View style={[estilos.tramo, { backgroundColor: hecha ? tema.verde : tema.lineaSuave }]} /> : null}
+            <Animated.View
+              entering={esta ? MEDALLA : undefined}
+              style={[estilos.parada, { borderColor: tema.linea, borderStyle: hecha ? 'solid' : 'dashed', backgroundColor: esta ? tema.maiz : hecha ? tema.verde : tema.papel }]}>
+              {hecha ? <Icono nombre="check" tamano={16} color={esta ? tema.sobreMaiz : tema.sobreVerde} /> : <Texto tipo="pequeno" suave esCifra>{i + 1}</Texto>}
+            </Animated.View>
+            <Texto tipo={esta ? 'cuerpoFuerte' : 'cuerpo'} suave={!hecha} style={{ flex: 1 }}>
+              {l.titulo}
+            </Texto>
+          </View>
+        );
+      })}
+      {/* La meta del camino: la medalla, apagada hasta ganarla. */}
+      <View style={[estilos.paradaCamino, { marginTop: Espacio.xs }]}>
+        <View style={{ width: 30, alignItems: 'center', opacity: 0.45 }}>
+          <Ilustracion nombre={`medallas/${medalla}` as NombreAsset} ancho={40} />
+        </View>
+        <Texto tipo="pequeno" suave style={{ flex: 1 }}>
+          Al final, la medalla de {titulo.toLowerCase()}
+        </Texto>
+      </View>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
+  paradaCamino: { flexDirection: 'row', alignItems: 'center', gap: Espacio.m, minHeight: 44 },
+  parada: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  tramo: { position: 'absolute', left: 14, top: 30 + 7, width: 3, height: 44 - 30 },
   cerrar: { width: 44, height: 44, borderRadius: Forma.radioChico, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   saltar: { minHeight: 44, paddingHorizontal: Espacio.m, borderRadius: Forma.radioChico, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   panel: { borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.l, gap: Espacio.l },
