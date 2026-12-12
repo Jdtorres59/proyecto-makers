@@ -99,7 +99,7 @@ Después se fusionó también #19 (calculadora de neto): la lección de prueba t
 
 Verificado el 12 de diciembre, con #18, #20 y #19 fusionados: `pnpm typecheck` limpio, `pnpm test` 104 de 104, `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web (Chromium a 390 × 844, claro, "Probar sin cuenta", lección de prueba): clasificar de 2 cajas (un fallo con "Uy, casi." y la tarjeta al fondo del mazo, un arrastre real, toques en las cajas, stickers en la caja), estimar normal y con predicción, la calculadora de neto (deslizador cruzando el tope y "Tu neto"), clasificar de 3 cajas apiladas tocando las cajas, voltear, emparejar, ubicar y Caza el error, cada uno con un fallo; consola sin errores. Capturas fuera del repo.
 
-Pendiente: como `Nota` ahora baja la pantalla al final (`useAlFinal`), en `tocar_zona`, donde la nota va arriba del documento, la nota queda en parte fuera de la vista al cazar el error. No verificado: oscuro, simulador y lectores de pantalla después de la fusión.
+`Nota` baja la pantalla al final (`useAlFinal`); en `tocar_zona`, donde la nota va arriba del documento, se pinta con `bajar={false}` para que no quede fuera de la vista. No verificado: oscuro, simulador y lectores de pantalla después de la fusión.
 
 ## Módulo 1: calculadora de neto (11 de diciembre de 2026, issue #6)
 

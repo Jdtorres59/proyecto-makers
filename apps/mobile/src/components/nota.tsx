@@ -16,14 +16,15 @@ export function conCifras(texto: string): (string | { fuerte: string })[] {
 /**
  * Lo que Luca responde a una respuesta: celebra en verde si acierta, se ve atento si no. Cuando la persona falla,
  * el texto empieza por "Uy, casi." y explica; nunca dice "incorrecto". `neutra` es para lo que no se califica
- * (una predicción): Luca solo explica. Al aparecer, la pantalla baja hasta ella y VoiceOver la lee.
+ * (una predicción): Luca solo explica. Al aparecer, la pantalla baja hasta ella y VoiceOver la lee. Con
+ * `bajar={false}` no baja: sirve cuando la nota va arriba de lo que se está tocando (el desprendible de `tocar_zona`).
  */
-export function Nota({ texto, bien, neutra }: { texto: string; bien: boolean; neutra?: boolean }) {
+export function Nota({ texto, bien, neutra, bajar = true }: { texto: string; bien: boolean; neutra?: boolean; bajar?: boolean }) {
   const tema = useTema();
   const alFinal = useAlFinal();
   useEffect(() => {
-    alFinal();
-  }, [alFinal]);
+    if (bajar) alFinal();
+  }, [alFinal, bajar]);
   useAnunciar(texto);
   const verde = bien && !neutra;
   const color = verde ? tema.sobreVerde : tema.texto;

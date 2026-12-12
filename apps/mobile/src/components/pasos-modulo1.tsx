@@ -276,7 +276,7 @@ function Ubicar({ paso, alListo }: { paso: Extract<PasoZona, { modo: 'ubicar' }>
       </Entrada>
       {nota ? (
         <Animated.View key={`${respuesta?.zona}-${cola.join()}`} entering={aparece} style={{ gap: Espacio.s }}>
-          <Nota bien={respuesta!.bien} texto={nota} />
+          <Nota bien={respuesta!.bien} texto={nota} bajar={false} />
           {!terminado ? <Boton titulo={respuesta!.bien ? 'Siguiente pregunta' : 'Seguir'} variante="secundario" onPress={siguiente} /> : null}
         </Animated.View>
       ) : null}
@@ -322,7 +322,7 @@ function CazaElError({ paso, alListo }: { paso: Extract<PasoZona, { modo: 'error
       </Entrada>
       {nota ? (
         <Animated.View key={`${ultimo}-${encontrado}`} entering={aparece}>
-          <Nota bien={encontrado} texto={nota} />
+          <Nota bien={encontrado} texto={nota} bajar={false} />
         </Animated.View>
       ) : (
         <Texto tipo="pequeno" suave style={{ textAlign: 'center' }}>
