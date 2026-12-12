@@ -40,6 +40,12 @@ export const ESCENAS = [
   'm0-cobra',
   'm0-precios',
   'm0-tus-numeros',
+  // Módulo 1 (issue #4). Mientras no estén en assets, se ve el marco grabado vacío.
+  'm1-cuanto-llega',
+  'm1-a-donde-van',
+  'm1-excepciones',
+  'm1-linea-por-linea',
+  'm1-tu-neto',
 ] as const;
 
 export type Pose = (typeof POSES)[number];

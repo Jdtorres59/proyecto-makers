@@ -1,11 +1,28 @@
-import { costoPrestamo, costoTarjeta, type Leccion } from '@makers/core';
+import { hoyEnColombia } from '@makers/conocimiento';
+import { costoPrestamo, costoTarjeta, formatearCOP, type Leccion, netoConAuxilio } from '@makers/core';
 
 /**
- * Solo desarrollo: una lección con los diez tipos de paso para revisar el reproductor. No es contenido: no aparece en un build de producción.
+ * Solo desarrollo: una lección con todos los tipos de paso (y sus variantes del Módulo 1) para revisar el reproductor. No es contenido: no aparece en un build de producción.
  */
 export function leccionDePrueba(): Leccion {
   const doce = costoTarjeta(2_400_000, 26.5, 12);
   const prestamo = costoPrestamo(2_400_000, 18.9, 12, 4_800);
+  // Desprendible ficticio con las cifras de core (nada a mano). El error del "Caza el error" es la salud al doble.
+  const bruto = 3_500_000;
+  const n = netoConAuxilio(bruto, hoyEnColombia());
+  const desprendible = {
+    titulo: 'Desprendible de ejemplo · Empresa Ejemplo S.A.S.',
+    zonas: [
+      { id: 'encabezado', nombre: 'Encabezado', explicacion: 'Quién te paga, a quién y qué periodo es.', renglones: [{ id: 'empleado', etiqueta: 'Empleado', valor: 'Valentina Ejemplo' }, { id: 'periodo', etiqueta: 'Periodo', valor: '1 al 30 de noviembre' }] },
+      { id: 'devengados', nombre: 'Devengados', explicacion: 'Lo que ganaste en el periodo.', renglones: [{ id: 'basico', etiqueta: 'Salario básico', valor: formatearCOP(bruto) }, { id: 'auxilio', etiqueta: 'Auxilio de transporte', valor: formatearCOP(n.auxilio) }] },
+      { id: 'deducciones', nombre: 'Deducciones', explicacion: 'Lo que te descuentan antes de pagarte.', renglones: [{ id: 'salud', etiqueta: 'Salud 4 %', valor: formatearCOP(n.salud) }, { id: 'pension', etiqueta: 'Pensión 4 %', valor: formatearCOP(n.pension) }] },
+      { id: 'totales', nombre: 'Totales', explicacion: 'Lo que te llega a la cuenta.', renglones: [{ id: 'neto', etiqueta: 'Neto a pagar', valor: formatearCOP(n.neto) }] },
+    ],
+  };
+  const conError = {
+    ...desprendible,
+    zonas: desprendible.zonas.map((z) => (z.id === 'deducciones' ? { ...z, renglones: z.renglones.map((r) => (r.id === 'salud' ? { ...r, valor: formatearCOP(n.salud * 2) } : r)) } : z)),
+  };
   return {
     id: 'prueba.todos-los-pasos',
     titulo: 'Todos los tipos de paso',
@@ -37,6 +54,42 @@ export function leccionDePrueba(): Leccion {
         parametros: { aporteMensual: 100_000, tasaEA: 10 },
         variable: { etiqueta: 'Años guardando', min: 1, max: 20, paso: 1, inicial: 5 },
         etiquetas: { base: 'Lo que puso', resultado: 'Lo que tiene' },
+      },
+      // Módulo 1 (issue #5).
+      { tipo: 'estimar', prediccion: true, pregunta: 'Predicción, sin nota: ¿cuánto te llega de un bruto de $3.500.000?', min: 2_500_000, max: 3_500_000, paso: 10_000, respuesta: n.neto, cuenta: 'Bruto menos salud y pensión, más el auxilio de transporte.' },
+      {
+        tipo: 'clasificar',
+        pregunta: '¿Quién lo paga: tú, tu empresa o ambos?',
+        grupos: [{ id: 'tu', texto: 'Tú' }, { id: 'empresa', texto: 'Tu empresa' }, { id: 'ambos', texto: 'Ambos' }],
+        tarjetas: [{ id: 'arl', texto: 'ARL', grupo: 'empresa' }, { id: 'salud', texto: 'Salud', grupo: 'ambos' }, { id: 'libre', texto: 'Un crédito de libranza', grupo: 'tu' }, { id: 'caja', texto: 'Caja de compensación', grupo: 'empresa' }],
+      },
+      {
+        tipo: 'voltear',
+        pregunta: 'Voltea cada tarjeta.',
+        tarjetas: [{ id: 'bruto', frente: 'Bruto', reverso: 'Lo que dice tu contrato, antes de descuentos.' }, { id: 'neto', frente: 'Neto', reverso: 'Lo que te llega a la cuenta.' }],
+      },
+      {
+        tipo: 'emparejar',
+        pregunta: 'Une cada aporte con su destino y para qué sirve.',
+        columnas: [
+          { titulo: 'Aporte', elementos: [{ id: 'salud', texto: 'Salud' }, { id: 'pension', texto: 'Pensión' }] },
+          { titulo: 'Destino', elementos: [{ id: 'eps', texto: 'EPS' }, { id: 'fondo', texto: 'Fondo de pensiones' }] },
+          { titulo: 'Para qué', elementos: [{ id: 'citas', texto: 'Citas y medicamentos' }, { id: 'vejez', texto: 'Tu vejez' }] },
+        ],
+        parejas: [['salud', 'eps', 'citas'], ['pension', 'fondo', 'vejez']],
+      },
+      {
+        tipo: 'tocar_zona',
+        modo: 'ubicar',
+        documento: desprendible,
+        preguntas: [{ id: 'q1', pregunta: 'Toca dónde está lo que te descuentan.', zona: 'deducciones' }, { id: 'q2', pregunta: 'Toca dónde ves lo que te llega.', zona: 'totales' }],
+      },
+      {
+        tipo: 'tocar_zona',
+        modo: 'error',
+        pregunta: 'Caza el error: uno de estos renglones está mal.',
+        documento: conError,
+        error: { zona: 'deducciones', renglon: 'salud', explicacion: `La salud es el 4 % del bruto: ${formatearCOP(n.salud)}, no ${formatearCOP(n.salud * 2)}.` },
       },
       { tipo: 'regla', texto: 'Comparo el total, no la cuota.' },
       { tipo: 'accion', texto: 'Una acción fuera de la app.', comoSeComprueba: 'Tocas "Ya lo hice".' },
