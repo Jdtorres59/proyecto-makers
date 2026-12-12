@@ -95,6 +95,12 @@ No verificado:
 - **`clasificar`**: la base es la de #21 (se toca la caja o se arrastra, la tarjeta vuela, puntos, aviso arriba de la tarjeta, montos y stickers). De #20: 2 o 3 cajas (tres van apiladas y siguen siendo botones, así que tocar la caja es la alternativa a arrastrar), lo fallado va al fondo del mazo con "Uy, casi." en el aviso, la tarjeta bloqueada mientras tiembla y sin `Keyframe` en la web (también el aviso y las fichas). Los botones por caja dentro de la tarjeta de #20 ya no existen: los reemplazan las cajas tocables de #21. Los nombres a mitad de frase pasan a minúscula solo en la primera letra, para no dañar siglas como "ARL".
 - **`estimar`**: el `veredicto` de #21 (dentro del 10 % cuenta como acierto) y, con `prediccion: true`, nada se califica: "Tu predicción" en la etiqueta, el botón "Guardar mi predicción", la tarjeta con la predicción junto a la respuesta y una nota neutra ("Predijiste…").
 
+Después se fusionó también #19 (calculadora de neto): la lección de prueba trae los pasos de los dos PR.
+
+Verificado el 12 de diciembre, con #18, #20 y #19 fusionados: `pnpm typecheck` limpio, `pnpm test` 104 de 104, `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web (Chromium a 390 × 844, claro, "Probar sin cuenta", lección de prueba): clasificar de 2 cajas (un fallo con "Uy, casi." y la tarjeta al fondo del mazo, un arrastre real, toques en las cajas, stickers en la caja), estimar normal y con predicción, la calculadora de neto (deslizador cruzando el tope y "Tu neto"), clasificar de 3 cajas apiladas tocando las cajas, voltear, emparejar, ubicar y Caza el error, cada uno con un fallo; consola sin errores. Capturas fuera del repo.
+
+Pendiente: como `Nota` ahora baja la pantalla al final (`useAlFinal`), en `tocar_zona`, donde la nota va arriba del documento, la nota queda en parte fuera de la vista al cazar el error. No verificado: oscuro, simulador y lectores de pantalla después de la fusión.
+
 ## Módulo 1: calculadora de neto (11 de diciembre de 2026, issue #6)
 
 Rama `claude/project-thread-57f5e2`, cortada de `v1`. Toca `apps/mobile` (componente nuevo y una línea de `pasos.tsx`) y, por el modo "Tu neto", un campo opcional en `esquemas.ts` y dos funciones en `cuentas.ts`.
