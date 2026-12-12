@@ -40,6 +40,12 @@ export const ESCENAS = [
   'm0-cobra',
   'm0-precios',
   'm0-tus-numeros',
+  // Módulo 1 (issue #4). Mientras no estén en assets, se ve el marco grabado vacío.
+  'm1-cuanto-llega',
+  'm1-a-donde-van',
+  'm1-excepciones',
+  'm1-linea-por-linea',
+  'm1-tu-neto',
 ] as const;
 
 export type Pose = (typeof POSES)[number];
@@ -61,11 +67,16 @@ export function familiaDe(nombre: NombreAsset): Familia {
   )[carpeta as 'luca']!;
 }
 
-const contexto = require.context('../../assets', true, /^\.\/(luca|portadas|medallas|crecimiento|objetos|escenas)\/[^/]+\.webp$/);
+const contexto = require.context('../../assets', true, /^\.\/(luca|portadas|medallas|crecimiento|objetos|escenas|stickers)\/[^/]+\.webp$/);
 const disponibles = new Map<string, ImageSource>(contexto.keys().map((ruta) => [ruta.slice(2, -'.webp'.length), contexto(ruta)]));
 
 export function asset(nombre: NombreAsset): ImageSource | null {
   return disponibles.get(nombre) ?? null;
+}
+
+/** Sticker de una tarjeta de `clasificar`, por su id (assets/stickers/<id>.webp). Sin archivo, la tarjeta va sin dibujo. */
+export function sticker(id: string): ImageSource | null {
+  return disponibles.get(`stickers/${id}`) ?? null;
 }
 
 /** Íconos de interfaz (SVG de trazo). Se tiñen con el color del tema. */

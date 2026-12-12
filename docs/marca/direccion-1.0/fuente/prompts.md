@@ -24,7 +24,7 @@ La ronda 1 (colibrí, grano de maíz, oso de anteojos) está en el historial de 
 
 ## Módulo 0, Lo básico
 
-8 piezas, con `modulo0.py`. Referencias: los WebP aprobados de `apps/mobile/assets`, puestos sobre blanco. Estilo común (`TRAZO`, `ESTILO`, `ESCENA`, `FONDO`) de `biblioteca.py`; `GRUPO` (escena compacta sin personas, fondo blanco para recortar) de `modulo0.py`. Las escenas salen a 1200 px porque van de fondo a todo el ancho.
+17 piezas, con `modulo0.py`. Referencias: los WebP aprobados de `apps/mobile/assets`, puestos sobre blanco. Estilo común (`TRAZO`, `ESTILO`, `ESCENA`, `FONDO`) de `biblioteca.py`; `GRUPO` (escena compacta sin personas, fondo blanco para recortar) de `modulo0.py`. Las escenas salen a 1200 px porque van de fondo a todo el ancho.
 
 | Archivo | Ref. | Prompt (parte propia) |
 |---|---|---|
@@ -36,6 +36,27 @@ La ronda 1 (colibrí, grano de maíz, oso de anteojos) está en el historial de 
 | `escenas/m0-tus-numeros.webp` | luca/luca-saluda | Un desprendible de nómina genérico de papel, apoyado en un atril pequeño, con renglones abstractos lisos y sin datos; Luca a un lado sostiene una lupa grande frente a él y mira hacia afuera del cuadro con una sonrisa, como invitando. |
 | `portadas/00-lo-basico.webp` | luca/luca-saluda, portadas/03-plan-del-mes | Luca sentado en el piso junto a un sobre de pago abierto ordena unas monedas en dos montones, uno grande y uno pequeño, con un tarro de vidrio vacío al lado, como quien empieza. Mismo personaje que la primera referencia; mismo formato, fondo y aire que la segunda, que es otra portada de la serie (no copies su escena). |
 | `medallas/00-lo-basico.webp` | medallas/01-desprendible | Medalla circular de logro con forma de sello de grabado, borde dentado como una estampilla, anillo exterior maíz tostado, centro crema con un tarro de vidrio pequeño del que sale un brote de dos hojas estampado en tinta café y verde, sin texto. Mismo formato de medalla que la referencia; solo cambia el dibujo del centro. |
+| `stickers/arriendo.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: una casita de dos pisos con techo de teja y una puerta verde, vista de frente. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/celular.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: un celular de pie con tres rayitas de señal en la pantalla verde. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/transporte.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: un bus urbano visto de frente, con el vidrio verde y las luces encendidas. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/mercado.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: una bolsa de tela llena, de la que asoman un plátano, una cebolla larga y un pan. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/salidas.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: dos boletas de cine cruzadas delante de una caja de crispetas. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/domicilios.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: una bolsa de domicilio de papel kraft cerrada, doblada arriba y sellada con una grapa. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/tercer-domicilio.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: tres bolsas de domicilio de papel kraft iguales, en fila, una detrás de otra. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/zapatos.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: un par de zapatos de cuero de trabajo, uno adelante del otro, en tres cuartos. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+| `stickers/suscripcion.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: una pantalla pequeña de televisor con un triángulo de reproducir, cubierta de polvo y una telaraña en una esquina. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
+
+## Módulo 1, Tu desprendible
+
+5 escenas, con `modulo1.py`. Hoy en la app van las provisionales de `modulo1.py componer` (piezas aprobadas más vectores); estos prompts son para regenerarlas con Codex con el mismo proceso del Módulo 0 (`ESTILO` y `GRUPO`).
+
+| Archivo | Ref. | Prompt (parte propia) |
+|---|---|---|
+| `escenas/m1-cuanto-llega.webp` | luca/luca-saluda | Un sobre de pago crema abierto con billetes estilizados asomando, del que caen dos gotas de agua verde salvia; Luca al lado lo mira sorprendido, con los ojos muy abiertos. |
+| `escenas/m1-a-donde-van.webp` | luca/luca-saluda | Un tarro de vidrio con monedas, como alcancía de ahorro para el futuro, y al lado una pequeña cajita de primeros auxilios con una cruz simple; dos gotas de agua caen hacia el tarro. Luca señala el tarro y explica con calma. |
+| `escenas/m1-excepciones.webp` | luca/luca-saluda | Un gráfico de barras grande hecho de bloques de madera maíz, que suben como escalera y en un punto bajan un escalón antes de volver a subir, con una flecha curva verde marcando la caída; Luca al lado, con la mano en el mentón, piensa. |
+| `escenas/m1-linea-por-linea.webp` | luca/luca-saluda | Un desprendible de nómina genérico de papel, apoyado de pie, con cuatro bloques de renglones abstractos lisos sin datos ni letras; Luca lo lee con atención sosteniendo una hoja y una lupa grande reposa al lado. |
+| `escenas/m1-tu-neto.webp` | luca/luca-saluda | Una hoja de calendario con un día marcado y un sobre de pago abierto con billetes estilizados, ordenados como punto de partida; Luca al lado levanta el pulgar, satisfecho. |
 
 ## Biblioteca del paso 2 (lista cerrada)
 

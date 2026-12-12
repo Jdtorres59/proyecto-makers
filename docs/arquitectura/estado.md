@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 11 de diciembre de 2026 (issue #6: calculadora de neto con el escalón).
+Última actualización: 12 de diciembre de 2026 (base del Módulo 1: fusión de los ejercicios del Módulo 1, #20, sobre la UX del Módulo 0, #21, y de la calculadora de neto, #19).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -20,6 +20,17 @@ Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (
 Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: arte (11 de diciembre de 2026, issue #4)
+
+Solo toca `apps/mobile/assets`, `docs/marca` y `DESIGN.md`.
+
+- **5 escenas** en `apps/mobile/assets/escenas`, una por lección: `m1-cuanto-llega`, `m1-a-donde-van`, `m1-excepciones`, `m1-linea-por-linea`, `m1-tu-neto`. Son **provisionales**: salen de `docs/marca/direccion-1.0/fuente/modulo1.py componer`, que arma poses y objetos ya aprobados con las gotas y un gráfico del escalón en vector (`componer_m1.cjs`). Los prompts para generarlas con Codex, como las del Módulo 0, están en `modulo1.py` y en `prompts.md`. `lib/assets.ts` todavía no las nombra en `ESCENAS`: la app (#5 o quien escriba el contenido) las agrega y el contenido las pone en `Leccion.escena`.
+- **Gotas y primera hoja** en `apps/mobile/assets/grabado`, SVG con variante `-oscuro`: `gota`, `gota-cae-1` a `-3` (revelación de la lección 1), `hoja-brote-1` a `-4` (brote con el nacimiento fijo en (32, 60) del viewBox 64×64) y `hoja`. Salen de `vectores_m1.py`. La animación la hace la app (#7).
+- **Desprendible de Empresa Ejemplo S.A.S.**: componente `documento-zonas.tsx` de #5, no imagen. Datos y colores de las zonas A a D en la sección "Desprendible de ejemplo" de `DESIGN.md`; maqueta en `docs/marca/direccion-1.0/desprendible-ejemplo.webp`.
+- **Hoja de contacto** en claro y oscuro: `docs/marca/direccion-1.0/modulo1-hoja.webp` (`modulo1.py hoja`), con las escenas, los vectores, la maqueta y tres maquetas de la lección (franja de 0,6 del ancho y el panel encima, como en `[leccion].tsx`).
+
+No verificado: las escenas dentro de la app real (se revisaron en la maqueta de la hoja de contacto, no en el simulador), y el contraste de la tinta de las escenas en oscuro, que tiene el mismo límite que las del Módulo 0 (sin variante oscura).
 
 ## Módulo 1: neto con auxilio (11 de diciembre de 2026, issue #2)
 
@@ -48,13 +59,47 @@ Contrato para las pantallas (#5). Todo está en `packages/core/src/esquemas.ts`,
 
 - **Deslizador de `simular`**: a lo sumo 201 posiciones (`(max - min) / paso <= 200`), porque la curva calcula una por posición. $1.500.000 a $8.000.000 de a $50.000 son 131.
 
-Para #5, lo que hoy falla en `apps/mobile/src/components/pasos.tsx` cuando el contenido use lo nuevo:
+Para #5 (resuelto en la sección de arriba salvo `Simular` y `contenido.test.ts`, que son de #6), lo que fallaba en `apps/mobile/src/components/pasos.tsx`:
 - El `switch` de `PasoVista` no tiene `default` con `never`, así que tsc no avisa que faltan `voltear`, `emparejar` y `tocar_zona`.
 - `Clasificar` crea solo dos refs de caja (`cajaA`, `cajaB`): con tres cajas la tercera queda sin ref y `measure` falla. El aviso "Prueba en la otra caja" tampoco sirve con tres.
 - `Simular` siempre muestra el valor como años: con "neto" hay que mostrar pesos con `formatearCOP`.
 - En `contenido.test.ts`, la prueba de simular trata el valor como años en todo cálculo; separarla por `calculo` cuando haya un "neto" en contenido.
 
 Verificado: `pnpm typecheck` limpio (6 paquetes) y `pnpm test` con todo en verde salvo la norma de usura de siempre.
+
+## Módulo 1: la app pinta los ejercicios nuevos (11 de diciembre de 2026, issue #5)
+
+Rama `claude/project-thread-x4z6jr`, cortada de `v1`. Solo toca `apps/mobile` (menos `assets`) y este documento. No cambia `esquemas.ts`.
+
+- **Archivos**: `components/pasos-modulo1.tsx` (voltear, emparejar, tocar zona y Caza el error), `components/documento-zonas.tsx` (el documento con zonas, dibujado con tokens y no como imagen) y `components/nota.tsx` (la nota de Luca, que salió de `pasos.tsx`). En `pasos.tsx` cambian `Estimar`, `Clasificar` y el `switch`, que ahora tiene `default` con `never`: un tipo nuevo en core sin pantalla no compila. `Simular` no se tocó (es de #6).
+- **Tono al fallar**: todo empieza por "Uy, casi.", dice qué falló y cuál era la respuesta, y lo fallado vuelve al final de la ronda (la tarjeta al fondo del mazo en clasificar, el elemento al final en emparejar, la pregunta al final en "ubicar"). Nunca dice "incorrecto". El esquema no trae una explicación por tarjeta en clasificar ni por pareja en emparejar, así que la explicación es la respuesta correcta ("Va en Tu empresa", "Va así: Salud → EPS → Citas"). Si el contenido necesita un porqué, backend puede agregar un campo opcional `explicacion`.
+- **voltear**: se sigue cuando todas las tarjetas se voltearon una vez. **emparejar**: un elemento de la primera columna a la vez; su pareja se elige con botones en cada columna siguiente (no hay arrastre). **tocar_zona "ubicar"**: las zonas se ven como "Zona A, B…" hasta que se encuentran, para no regalar la respuesta; al tocar, Luca lee la `explicacion` de la zona tocada. **"error"**: cada renglón es un botón; el cazado se imprime en maíz y Luca dice `error.explicacion`. Colores de zona: A `linea`, B `verde`, C `maiz`, D `tajada` (acordados con #4, que los usa en su maqueta).
+- **clasificar con 3 cajas**: las cajas van una debajo de otra a todo el ancho (a lo ancho se cortaban las fichas). Cada tarjeta sigue con un botón por caja.
+- **estimar con `prediccion: true`**: el botón dice "Guardar mi predicción" y al revelar pone la predicción junto a la respuesta, sin visto ni "le pegaste". El valor vive solo en el paso; si una lección posterior lo necesita, hay que subirlo al reproductor.
+- **VoiceOver**: `accessibilityLiveRegion` solo funciona en Android, así que en iOS las notas, el fin de voltear y cada pregunta nueva de "ubicar" se anuncian con `AccessibilityInfo.announceForAccessibility`.
+- **Arreglo en la web (también afectaba al Módulo 0)**: Reanimated deja con `position: absolute` la vista que entra con un `Keyframe`, así que en la web la tarjeta de clasificar dejaba de ocupar su lugar y tapaba las cajas. En la web la tarjeta y las fichas entran sin animación.
+- **Escenas `m1-*`** agregadas a `ESCENAS` en `lib/assets.ts` (las dibuja #4, PR 18). Mientras no estén, se ve el marco grabado vacío.
+- **Lección de prueba**: suma seis pasos (predicción, 3 cajas, voltear, emparejar de 3 columnas, ubicar y Caza el error) sobre un desprendible ficticio de Empresa Ejemplo S.A.S. con las cifras de `netoConAuxilio`, nada a mano.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde, `pnpm eval` 7 de 7 y `expo lint` sin errores. Recorrido completo en la web (Chromium a 390 × 844, "Probar sin cuenta", lección de prueba) en claro y en oscuro, con un fallo a propósito en cada ejercicio y un arrastre real a una caja. Capturas en `docs/arquitectura/capturas/modulo1/` (`apps/mobile/capturas` está en `.gitignore`).
+
+No verificado:
+- El simulador de iOS y Android: esta sesión no tiene simulador. Falta recorrer los seis pasos en Expo Go, sobre todo el arrastre a 3 cajas apiladas y el volteo.
+- VoiceOver y TalkBack reales.
+- Letra grande del sistema en los pasos nuevos.
+
+### Fusión con la UX del Módulo 0 (12 de diciembre, rama `claude/m1-base`)
+
+#20 se cortó de `v1` antes de #21 (UX del Módulo 0). Al fusionarlos se dejó todo lo de #21 y se sumó lo de #20:
+- **`Nota`** vive solo en `components/nota.tsx`, con lo de #21 (baja la pantalla con `useAlFinal`, cifras en negrilla con `conCifras`, verde si acierta, Luca de 60) y lo de #20 (`textoCasi`, anuncio a VoiceOver en iOS). `conCifras` se mudó ahí también; `pasos.tsx` lo reexporta. Nota nueva `neutra`: Luca "explica", sin verde ni gesto.
+- **`clasificar`**: la base es la de #21 (se toca la caja o se arrastra, la tarjeta vuela, puntos, aviso arriba de la tarjeta, montos y stickers). De #20: 2 o 3 cajas (tres van apiladas y siguen siendo botones, así que tocar la caja es la alternativa a arrastrar), lo fallado va al fondo del mazo con "Uy, casi." en el aviso, la tarjeta bloqueada mientras tiembla y sin `Keyframe` en la web (también el aviso y las fichas). Los botones por caja dentro de la tarjeta de #20 ya no existen: los reemplazan las cajas tocables de #21. Los nombres a mitad de frase pasan a minúscula solo en la primera letra, para no dañar siglas como "ARL".
+- **`estimar`**: el `veredicto` de #21 (dentro del 10 % cuenta como acierto) y, con `prediccion: true`, nada se califica: "Tu predicción" en la etiqueta, el botón "Guardar mi predicción", la tarjeta con la predicción junto a la respuesta y una nota neutra ("Predijiste…").
+
+Después se fusionó también #19 (calculadora de neto): la lección de prueba trae los pasos de los dos PR.
+
+Verificado el 12 de diciembre, con #18, #20 y #19 fusionados: `pnpm typecheck` limpio, `pnpm test` 104 de 104, `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web (Chromium a 390 × 844, claro, "Probar sin cuenta", lección de prueba): clasificar de 2 cajas (un fallo con "Uy, casi." y la tarjeta al fondo del mazo, un arrastre real, toques en las cajas, stickers en la caja), estimar normal y con predicción, la calculadora de neto (deslizador cruzando el tope y "Tu neto"), clasificar de 3 cajas apiladas tocando las cajas, voltear, emparejar, ubicar y Caza el error, cada uno con un fallo; consola sin errores. Capturas fuera del repo.
+
+`Nota` baja la pantalla al final (`useAlFinal`); en `tocar_zona`, donde la nota va arriba del documento, se pinta con `bajar={false}` para que no quede fuera de la vista. No verificado: oscuro, simulador y lectores de pantalla después de la fusión.
 
 ## Módulo 1: calculadora de neto (11 de diciembre de 2026, issue #6)
 
@@ -122,8 +167,33 @@ No verificado:
 
 Límites conocidos:
 - Al volver a una lección se empieza en su primer paso, porque el avance dentro de la lección no se guarda.
-- En `clasificar`, con muchas tarjetas las fichas de las cajas ocupan 2 o 3 líneas y la pantalla necesita scroll.
 - En Expo Go, el botón flotante del menú de desarrollo tapa la mitad de "Saltar". En un build no aparece.
+
+## Módulo 0: UX de las lecciones (11 de diciembre de 2026)
+
+En `v1`, sin commit. Toca `apps/mobile` (pasos, pantalla, lección), `packages/core/src/esquemas.ts` y `packages/contenido` (módulo 0 y su prueba).
+
+- **Contrato**: la tarjeta de `clasificar` tiene `monto?` opcional. Si alguna lo trae, cada caja muestra la suma de lo que tiene. Lo usa la lección 1 (gastos de Valentina).
+- **Escena**: grande en `idea` y `regla`, y se encoge (0,42 de su tamaño) en los ejercicios para que quepan en una pantalla. En `regla` sale una sola vez Luca (la escena), con un sello que se estampa.
+- **Pasos**: las cifras de plata y los porcentajes van en negrilla en las burbujas (`conCifras`, sin partir "10 %"). Cada paso nuevo empieza arriba y la pantalla baja sola hasta la respuesta de Luca (`useAlFinal`).
+  - `clasificar`: se toca la caja o se arrastra la tarjeta; la tarjeta vuela a su caja, con puntos de avance y el aviso arriba de la tarjeta. Las cajas son botones con etiqueta para VoiceOver (reemplazan los botones de la tarjeta).
+  - `estimar`: el deslizador arranca en la mitad; la respuesta muestra una pista con "Tú" y "Real" y dice por cuánto te pasaste o te faltó.
+  - `comparar`: primero apuestas cuál sale más caro (solo se ven cuota y plazo); al tocar se revelan las barras una tras otra, el total, lo que cuesta de más y "Tu apuesta".
+  - `simular`: gráfica de columnas año a año (lo que puso y lo que ganó o perdió), que se toca o se recorre con el dedo; el deslizador sigue para accesibilidad.
+- **Final de lección**: "Lección N de 6, lista" y, si no hay medalla nueva, el camino de las 6 lecciones con la medalla del módulo al final.
+- **Contenido**: las preguntas de `simular` ya no dicen el resultado (la prueba ahora exige que no lo digan); `AÑOS_QUIETA` es 5 y es el punto de partida de la lección 5.
+
+Verificado el 11 de diciembre: typecheck limpio en los 6 paquetes, `vitest` 77 de 78 (la norma de usura), evals 7 de 7 y `expo lint` sin errores en los tres archivos. En el simulador (iPhone 17 Pro, Expo Go, claro): lección 1 completa, estimar y simular de la lección 3, opción múltiple y comparar de la lección 4, y el final de lección; simular también en oscuro. Capturas en `docs/entregas/modulo-0/capturas/v2` (sin seguimiento en git).
+
+No verificado: simular de la lección 5 (mismo componente), movimiento reducido, VoiceOver en un teléfono y la web.
+
+### Stickers y fuente de acento (11 de diciembre)
+
+- **Stickers**: 9 en `apps/mobile/assets/stickers/<id>.webp` (256 px), uno por tarjeta de `clasificar` de las lecciones 1 y 2. Se generaron con `modulo0.py` (Codex, 9 generaciones, todas al primer intento) con `objetos/tarro` y `objetos/sobre-prima` como referencia de trazo. `sticker(id)` en `lib/assets.ts` los busca por id; una tarjeta sin archivo va sin dibujo. Van en la tarjeta (52 pt) y pegados en la caja al acertar (34 pt, un poco torcidos). En oscuro van sobre el sello de papel claro que usa Luca pequeño.
+- **Fraunces** (`@expo-google-fonts/fraunces`, 700 y 600 itálica) solo en el sello de la regla, "Lección N de 6, lista", "Ganaste la medalla…" y "Tu apuesta". `Fuente.acento` y `acento` en `constants/tema.ts`. Anotado en `DESIGN.md` y `decisiones.md`.
+- **Contenido**: el segundo camino del comparar de la lección 2 se llama "Uno a la semana, y el resto para un viaje"; antes decía la cifra del viaje y chocaba con el total de $1.200.000 que muestra la barra.
+
+Verificado: typecheck, `vitest` 77 de 78 (la usura), evals 7 de 7 y lint. En el simulador: las clasificaciones completas de las lecciones 1 y 2, la regla, el final de la lección y el comparar de la lección 2 en claro; los stickers en oscuro. Falta ver el comparar de la lección 2 con el título nuevo y "Ganaste la medalla" (sale solo al cumplir la acción de la lección 6).
 
 ## Luca 1.0: en qué paso va
 
