@@ -221,6 +221,8 @@ function Estimar({ paso, alListo, responder, alPredecir }: De<'estimar'> & { alP
   const medio = paso.min + Math.round((paso.max - paso.min) / 2 / paso.paso) * paso.paso;
   const [apuesta, setApuesta] = useState(medio);
   const [revelado, setRevelado] = useState(false);
+  // Un doble toque llega antes de que `revelado` cambie: el ref evita responder o predecir dos veces.
+  const yaRevelado = useRef(false);
   const prediccion = paso.prediccion === true;
   const juicio = prediccion ? { bien: false, texto: comparacion(apuesta, paso.respuesta) } : veredicto(apuesta, paso.respuesta);
   return (
@@ -257,7 +259,8 @@ function Estimar({ paso, alListo, responder, alPredecir }: De<'estimar'> & { alP
             titulo={prediccion ? 'Guardar mi predicción' : 'Ver la respuesta'}
             variante="secundario"
             onPress={() => {
-              if (revelado) return;
+              if (revelado || yaRevelado.current) return;
+              yaRevelado.current = true;
               haptica.firme();
               setRevelado(true);
               // Una predicción no se califica: no responde, pero avisa lo que predijo.

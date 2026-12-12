@@ -10,7 +10,9 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **`aciertos` e `intentos` cuentan respuestas, no pasos.** En clasificar, emparejar y tocar zona cada pieza es una respuesta, igual que para las gotas. La cifra del pitch usa solo la primera vez que cada persona termina cada lección (`repetida: false`), porque al repasar ya sabe las respuestas.
 
-**`prediccion_neto` vale para cualquier `estimar` de predicción**, no solo para la lección 1 del Módulo 1. La consulta toma la primera predicción de cada persona en el módulo.
+**`prediccion_neto` vale para cualquier `estimar` de predicción**, no solo para la lección 1 del Módulo 1. La consulta toma la primera predicción de cada persona en cada lección. Hoy `real` es la respuesta del paso, el neto del ejemplo de la lección, y `predicho` es una opinión sobre ese ejemplo. **Si un `estimar` se personaliza con el salario de la persona, `predicho` y `real` pasan a ser datos personales**: habrá que tratarlos como tales en `events` (borrado, retención) y revisar quién corre la consulta.
+
+**La consulta no confía en las propiedades.** `events` acepta cualquier JSON de su dueño, así que la consulta revisa el tipo de cada valor antes de convertirlo y descarta lo incoherente, y toma el primer evento por persona y lección. Validar el contrato en la base (un `check` o un trigger) quedó fuera: exigiría una migración y repetir el contrato de core en SQL.
 
 ## 2026-12-12 · Gotas y racha (issue #7)
 

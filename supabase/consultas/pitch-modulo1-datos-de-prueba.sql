@@ -3,8 +3,10 @@
 --
 -- Lo que la consulta debe dar con estos datos (módulo `desprendible`):
 --   empezaron 4 (Ana, Beto, Caro, Dani), terminaron 3 (Caro no), 75 %; 7 lecciones primera vez (el repaso de Beto
---   y la lección de prueba de Eli no cuentan); aciertos 41 de 49; predijeron 4 (la segunda predicción de Dani no
---   cuenta): diferencia −262.000 y −7,9 %, desfase 356.000 y 10,7 %, 3 predijeron menos.
+--   y la lección de prueba de Eli no cuentan); aciertos 41 de 49 (5,9 por lección, 83,7 %); mediana 3,5 minutos
+--   (210 s) y promedio 4,0; predicciones 4 en 1 lección (la segunda predicción de Dani no cuenta): diferencia
+--   −262.000 y −7,9 %, desfase 356.000 y 10,7 %, 3 predijeron menos.
+-- Después, pitch-modulo1-datos-raros.sql agrega filas con tipos raros y un duplicado: la salida no debe cambiar.
 insert into auth.users (id, email) values
   ('a0000000-0000-4000-8000-00000000000a', 'ana@ejemplo.test'),
   ('b0000000-0000-4000-8000-00000000000b', 'beto@ejemplo.test'),
