@@ -39,8 +39,16 @@ export const supabase = createClient(
   },
 );
 
-/** Evento de uso. Es la materia prima de la personalización futura: registrar de más es barato. */
+/**
+ * Evento de uso. Es la materia prima de la personalización futura y de la evidencia de uso: registrar de más es barato.
+ * Se inserta como la persona (RLS "registrar mis eventos": `user_id` sale de `auth.uid()`). Nunca lanza: un evento
+ * perdido no puede romper la lección ni la pantalla que lo manda.
+ */
 export async function registrarEvento(name: string, properties: Record<string, unknown> = {}) {
-  const { error } = await supabase.from('events').insert({ name, properties });
-  if (error) console.warn('No se registró el evento', name, error.message);
+  try {
+    const { error } = await supabase.from('events').insert({ name, properties });
+    if (error) console.warn('No se registró el evento', name, error.message);
+  } catch (e) {
+    console.warn('No se registró el evento', name, e);
+  }
 }

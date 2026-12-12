@@ -2,6 +2,16 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-12 · Eventos de uso (issue #10)
+
+**La consulta del pitch es un archivo `.sql`, no una vista.** `supabase/consultas/pitch-modulo1.sql` se corre en el editor SQL de Supabase (rol postgres). Una vista en `public` salta RLS si no es `security_invoker` y, con `security_invoker`, a cada persona solo le mostraría sus filas: no sirve para la cifra agregada y sí abre una superficie que no hace falta. Cambiaría si se arma un tablero que la lea con la llave secreta.
+
+**Los eventos de medición llevan `modulo` en sus propiedades.** `lesson_progress` no guarda el módulo y los ids de las lecciones del Módulo 1 no existen todavía, así que la consulta filtra por `properties.modulo` y no por ids de lección. "Empezó un módulo" = terminó al menos una lección de él: no hay evento de abrir.
+
+**`aciertos` e `intentos` cuentan respuestas, no pasos.** En clasificar, emparejar y tocar zona cada pieza es una respuesta, igual que para las gotas. La cifra del pitch usa solo la primera vez que cada persona termina cada lección (`repetida: false`), porque al repasar ya sabe las respuestas.
+
+**`prediccion_neto` vale para cualquier `estimar` de predicción**, no solo para la lección 1 del Módulo 1. La consulta toma la primera predicción de cada persona en el módulo.
+
 ## 2026-12-12 · Gotas y racha (issue #7)
 
 **Hay racha diaria.** Cambia la decisión del 15 de noviembre ("Sin racha diaria"): la pidió el issue #7 del Módulo 1. Cuenta un día con al menos una lección terminada, en hora de Colombia, y no castiga: un día sin lección la deja en 0, sin mensajes ni vidas. Lo haría cambiar que la medición muestre que presiona en vez de traer de vuelta.

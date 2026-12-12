@@ -48,10 +48,12 @@ type Props = {
   conEscena?: boolean;
   /** Cada respuesta en un paso calificado, con su intento. Los pasos sin calificar no lo llaman. */
   alResponder?(r: Respuesta): void;
+  /** Para un "estimar" de predicción: al revelar, el valor que la persona predijo (en pesos). Lo mide `prediccion_neto`. */
+  alPredecir?(predicho: number): void;
 };
 
 /** Pinta cualquier paso del contrato `Paso` de packages/core. Un tipo nuevo exige un caso nuevo aquí. */
-export function PasoVista({ paso, alListo, alCumplirAccion, conEscena, alResponder }: Props) {
+export function PasoVista({ paso, alListo, alCumplirAccion, conEscena, alResponder, alPredecir }: Props) {
   // PasoVista se monta de nuevo en cada paso (key), así los intentos empiezan en 1.
   const responder = useResponder(alResponder);
   switch (paso.tipo) {
@@ -60,7 +62,7 @@ export function PasoVista({ paso, alListo, alCumplirAccion, conEscena, alRespond
     case 'opcion_multiple':
       return <OpcionMultiple paso={paso} alListo={alListo} responder={responder} />;
     case 'estimar':
-      return <Estimar paso={paso} alListo={alListo} responder={responder} />;
+      return <Estimar paso={paso} alListo={alListo} responder={responder} alPredecir={alPredecir} />;
     case 'ordenar':
       return <Ordenar paso={paso} alListo={alListo} responder={responder} />;
     case 'repartir':
@@ -213,7 +215,7 @@ function comparacion(apuesta: number, respuesta: number) {
   return `Predijiste ${formatearCOP(apuesta)}: es ${formatearCOP(Math.abs(diferencia))} ${diferencia > 0 ? 'más' : 'menos'} de lo que pensabas.`;
 }
 
-function Estimar({ paso, alListo, responder }: De<'estimar'>) {
+function Estimar({ paso, alListo, responder, alPredecir }: De<'estimar'> & { alPredecir?(predicho: number): void }) {
   const tema = useTema();
   // Arranca en la mitad: no le sugiere a nadie una respuesta.
   const medio = paso.min + Math.round((paso.max - paso.min) / 2 / paso.paso) * paso.paso;
@@ -258,8 +260,9 @@ function Estimar({ paso, alListo, responder }: De<'estimar'>) {
               if (revelado) return;
               haptica.firme();
               setRevelado(true);
-              // Una predicción no se califica: no responde.
-              if (!prediccion) responder?.(juicio.bien);
+              // Una predicción no se califica: no responde, pero avisa lo que predijo.
+              if (prediccion) alPredecir?.(apuesta);
+              else responder?.(juicio.bien);
               alListo();
             }}
           />

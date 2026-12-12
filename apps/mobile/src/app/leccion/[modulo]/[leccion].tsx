@@ -1,4 +1,4 @@
-import { gotasDeLeccion, INSIGNIAS, type Progreso, type RespuestaDePaso, type ResultadoDeLeccion } from '@makers/core';
+import { gotasDeLeccion, INSIGNIAS, medicionDeLeccion, type Progreso, type RespuestaDePaso, type ResultadoDeLeccion, segundosEntre } from '@makers/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -63,6 +63,10 @@ export default function LeccionPantalla() {
   /** Las respuestas de los pasos calificados, con su paso: de aquí salen las gotas (core) y la medición (#10). */
   const [respuestas, setRespuestas] = useState<RespuestaDePaso[]>([]);
   const [resultado, setResultado] = useState<ResultadoDeLeccion | null>(null);
+  // Para `segundos` de leccion_terminada: desde que se abrió la lección.
+  const [abiertaEn] = useState(() => Date.now());
+  // El módulo de los eventos: en la lección de prueba de desarrollo no hay módulo, va "prueba".
+  const idModuloEvento = modulo?.id ?? idModulo;
 
   // Un módulo sin paso de acción (el Módulo 1) da su medalla al terminar todas sus lecciones.
   const sinAccion = !!modulo && !modulo.lecciones.some((l) => l.pasos.some((p) => p.tipo === 'accion'));
@@ -78,6 +82,19 @@ export default function LeccionPantalla() {
 
   useEffect(() => {
     if (!terminada || !leccion) return;
+    // Medición (#10): cada vez que se termina, también al repasarla. Ver EventoDeUso en core.
+    registrarEvento({
+      name: 'leccion_terminada',
+      properties: {
+        modulo: idModuloEvento,
+        leccion: leccion.id,
+        ...medicionDeLeccion(leccion, respuestas),
+        segundos: segundosEntre(abiertaEn, Date.now()),
+        repetida: yaTerminada,
+      },
+    });
+    // La primera vez que quedan terminadas todas sus lecciones (no depende de la medalla).
+    if (modulo && !yaTerminada && completaLecciones) registrarEvento({ name: 'modulo_terminado', properties: { modulo: modulo.id } });
     if (modulo) {
       terminarLeccion(leccion.id, respuestas).then(setResultado);
       if (ganaMedalla) ganarMedalla(modulo.id);
@@ -216,6 +233,11 @@ export default function LeccionPantalla() {
       alCumplirAccion={() => setAccionCumplida(true)}
       conEscena={!!leccion.escena}
       alResponder={(r) => setRespuestas((rs) => [...rs, { paso: indice, ...r }])}
+      alPredecir={(predicho) => {
+        const actual = leccion.pasos[indice];
+        if (actual?.tipo !== 'estimar' || !actual.prediccion) return;
+        registrarEvento({ name: 'prediccion_neto', properties: { modulo: idModuloEvento, leccion: leccion.id, predicho, real: actual.respuesta } });
+      }}
     />
   );
 
