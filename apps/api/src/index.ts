@@ -238,14 +238,44 @@ const datos: Datos = {
     return filas.reduce((t, f) => t + f.amount, 0);
   },
 
-  async contarRondas(usuarioId, modulo) {
-    const { count, error } = await supabase.from("challenge_rounds").select("id", { count: "exact", head: true }).eq("user_id", usuarioId).eq("module_id", modulo);
-    if (error) throw error;
-    return count ?? 0;
+  async leccionesConGotas(usuarioId, ids) {
+    if (!ids.length) return [];
+    return lista(await supabase.from("drop_movements").select("ref").eq("user_id", usuarioId).eq("kind", "leccion").in("ref", ids)).map((f) => f.ref as string);
   },
 
-  async registrarRonda(usuarioId, { modulo, ronda, aciertos, de, aprobado }) {
-    o(await supabase.from("challenge_rounds").insert({ user_id: usuarioId, module_id: modulo, round: ronda, correct: aciertos, total: de, passed: aprobado }));
+  async empezarRonda(usuarioId, { modulo, de, aprobarCon }) {
+    // El número siguiente al último. Si otra llamada toma el mismo a la vez, la clave única lo rechaza (23505) y se
+    // vuelve a leer: cada ronda empezada tiene su número.
+    for (let intento = 0; intento < 5; intento++) {
+      const ultima = o(await supabase.from("challenge_rounds").select("round").eq("user_id", usuarioId).eq("module_id", modulo).order("round", { ascending: false }).limit(1).maybeSingle());
+      const ronda = ((ultima?.round as number | undefined) ?? 0) + 1;
+      const { error } = await supabase.from("challenge_rounds").insert({ user_id: usuarioId, module_id: modulo, round: ronda, total: de, required: aprobarCon });
+      if (!error) return ronda;
+      if ((error as { code?: string }).code !== "23505") throw error;
+    }
+    throw new Error("No pude abrir la ronda del reto");
+  },
+
+  async ultimaRonda(usuarioId, modulo) {
+    const f = o(
+      await supabase.from("challenge_rounds").select("round, total, required, correct, passed").eq("user_id", usuarioId).eq("module_id", modulo).order("round", { ascending: false }).limit(1).maybeSingle(),
+    );
+    return f ? { ronda: f.round, de: f.total, aprobarCon: f.required, aciertos: f.correct, aprobado: f.passed } : null;
+  },
+
+  async cerrarRonda(usuarioId, { modulo, ronda, aciertos, aprobado }) {
+    // Solo si sigue abierta (passed is null): de dos llamadas a la vez, una sola la cierra.
+    const filas = lista(
+      await supabase
+        .from("challenge_rounds")
+        .update({ correct: aciertos, passed: aprobado, finished_at: new Date().toISOString() })
+        .eq("user_id", usuarioId)
+        .eq("module_id", modulo)
+        .eq("round", ronda)
+        .is("passed", null)
+        .select("id"),
+    );
+    return filas.length > 0;
   },
 
   async leerChecklists(usuarioId) {

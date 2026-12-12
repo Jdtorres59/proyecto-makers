@@ -181,6 +181,8 @@ describe("calificar el reto", () => {
       expect(otra).not.toEqual(orden);
       expect(otra.slice(0, falladas.length).sort()).toEqual([...falladas].sort());
     }
+    // El límite del comentario: con grupos de una pregunta y la fallada ya primero, el orden se repite.
+    expect(ordenDeOtraRonda(["a", "b"], ["a"])).toEqual(["a", "b"]);
   });
 });
 

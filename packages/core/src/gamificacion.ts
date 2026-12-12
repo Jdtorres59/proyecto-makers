@@ -122,7 +122,8 @@ export function calificarReto(reto: Reto, { respuestas }: RondaDeReto): RetoCali
 
 /**
  * El orden de la ronda siguiente del reto: las mismas preguntas, primero las falladas y después las acertadas, cada
- * grupo al revés de como salió. Así, con dos preguntas o más, el orden nunca se repite.
+ * grupo al revés de como salió. No garantiza un orden distinto: si cada grupo tiene a lo sumo una pregunta y las
+ * falladas ya iban primero (por ejemplo [a, b] con a fallada), sale igual.
  */
 export function ordenDeOtraRonda(orden: string[], falladas: string[]): string[] {
   const malas = orden.filter((id) => falladas.includes(id)).reverse();

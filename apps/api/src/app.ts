@@ -12,13 +12,16 @@ import {
   gotasDeLeccion,
   gotasDelReto,
   LeccionTerminada,
+  medallaConReto,
   type Modulo,
   netoDelMes,
   PerfilFinanciero,
   Progreso,
   type ResultadoDeLeccion,
   type ResultadoDeReto,
+  type RetoSinLecciones,
   RondaDeReto,
+  type RondaEmpezada,
   SolicitudIA,
 } from "@makers/core";
 import { type Context, Hono } from "hono";
@@ -27,6 +30,9 @@ import { createMiddleware } from "hono/factory";
 import { stream } from "hono/streaming";
 import { validator } from "hono/validator";
 import { z } from "zod";
+
+/** Una ronda del reto guardada en challenge_rounds. `aciertos` y `aprobado` son null mientras está abierta. */
+export type RondaGuardada = { ronda: number; de: number; aprobarCon: number; aciertos: number | null; aprobado: boolean | null };
 
 /** Acceso a los datos de una persona. En producción es Supabase (index.ts); en pruebas, un doble en memoria. */
 export type Datos = {
@@ -59,10 +65,17 @@ export type Datos = {
   sumarGotas(usuarioId: string, movimiento: MovimientoDeGotas): Promise<boolean>;
   /** Suma de las gotas de la persona en movimientos cuya referencia está en `refs` (lecciones y módulo, para el cierre). */
   gotasDe(usuarioId: string, refs: string[]): Promise<number>;
-  /** Cuántas rondas del reto de ese módulo ha mandado la persona (challenge_rounds). */
-  contarRondas(usuarioId: string, modulo: string): Promise<number>;
-  /** Guarda una ronda del reto, apruebe o no. */
-  registrarRonda(usuarioId: string, ronda: { modulo: string; ronda: number; aciertos: number; de: number; aprobado: boolean }): Promise<void>;
+  /** De las lecciones `ids`, las que ya dieron sus gotas (drop_movements de tipo 'leccion'; solo la API los escribe). */
+  leccionesConGotas(usuarioId: string, ids: string[]): Promise<string[]>;
+  /**
+   * Abre una ronda nueva del reto (challenge_rounds) con el número siguiente al último y lo devuelve. La clave única
+   * (user_id, module_id, round) impide dos rondas con el mismo número: si dos empiezan a la vez, una toma el siguiente.
+   */
+  empezarRonda(usuarioId: string, ronda: { modulo: string; de: number; aprobarCon: number }): Promise<number>;
+  /** La ronda con el número más alto de ese reto, abierta (aciertos y aprobado en null) o cerrada; null si no hay. */
+  ultimaRonda(usuarioId: string, modulo: string): Promise<RondaGuardada | null>;
+  /** Cierra una ronda abierta con su calificación. Devuelve false si ya estaba cerrada (otra llamada la cerró antes). */
+  cerrarRonda(usuarioId: string, ronda: { modulo: string; ronda: number; aciertos: number; aprobado: boolean }): Promise<boolean>;
   /** Las listas (paso checklist) que la persona guardó en su perfil. */
   leerChecklists(usuarioId: string): Promise<ChecklistGuardada[]>;
   /** Guarda que la persona guardó la lista `id`. Repetirlo no hace nada: la fecha es la de la primera vez. */
@@ -166,6 +179,14 @@ export function crearApp(d: Dependencias) {
     return { ...saldos, racha: calcularRacha(dias, hoy) };
   };
 
+  /** Para el reto: las lecciones del módulo que todavía no dieron sus gotas, como cuerpo del 409; null si están todas. */
+  const leccionesQueFaltan = async (usuarioId: string, modulo: Modulo): Promise<RetoSinLecciones | null> => {
+    const ids = modulo.lecciones.map((l) => l.id);
+    const hechas = new Set(await d.datos.leccionesConGotas(usuarioId, ids));
+    const faltan = ids.filter((id) => !hechas.has(id));
+    return faltan.length ? { error: "Termina las lecciones del módulo antes del reto", faltan } : null;
+  };
+
   return (
     new Hono<Entorno>()
       // Va primero: la consulta previa del navegador (OPTIONS) no lleva sesión.
@@ -260,7 +281,10 @@ export function crearApp(d: Dependencias) {
       .get("/progreso", async (c) => c.json(await d.datos.leerProgreso(c.get("usuarioId"))))
       .post("/progreso", json(Progreso), async (c) => {
         const usuarioId = c.get("usuarioId");
-        await d.datos.sumarProgreso(usuarioId, c.req.valid("json"));
+        const pedido = c.req.valid("json");
+        // Las medallas de los módulos con reto solo las da POST /retos/:id/aprobar: aquí se ignoran.
+        const conReto = new Set((await d.modulos()).filter(medallaConReto).map((m) => m.id));
+        await d.datos.sumarProgreso(usuarioId, { ...pedido, medallas: pedido.medallas.filter((m) => !conReto.has(m)) });
         return c.json(await d.datos.leerProgreso(usuarioId));
       })
 
@@ -286,12 +310,29 @@ export function crearApp(d: Dependencias) {
         const resultado: ResultadoDeLeccion = { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado, progreso };
         return c.json(resultado);
       })
-      // Una ronda del reto final de un módulo (issue #9). El teléfono manda la primera respuesta a cada pregunta y el
-      // servidor califica con el contenido: no confía en un número de aciertos. Se exige que el módulo tenga reto (404),
-      // una respuesta por pregunta (400) y todas las lecciones del módulo terminadas en lesson_progress (409).
-      // Cada ronda se guarda, apruebe o no: así el servidor sabe cuál es la primera. Al aprobar (4 de 5 en el Módulo 1)
-      // suma la medalla y las gotas una sola vez: +50 la primera vez que aprueba (drop_movements 'reto') y +20 si la
-      // ronda 1 salió perfecta ('reto_perfecto'). Repetir el reto después no da más.
+      // El reto final de un módulo (issue #9) va en dos llamadas. /empezar abre una ronda en challenge_rounds al tocar
+      // "Empezar el reto" (y "Otra ronda"): desde ahí la ronda cuenta, aunque la persona salga a la mitad. /aprobar
+      // califica con el contenido la última ronda abierta. El extra de "5 de 5 a la primera" solo vale en la ronda 1, la
+      // primera que existe: salir antes de ver el resultado y volver a empezar ya es la ronda 2.
+      // Las dos exigen que el módulo tenga reto (404) y que cada lección del módulo haya dado sus gotas (409 con las que
+      // faltan): drop_movements lo escribe solo la API al terminar una lección, a diferencia de POST /progreso.
+      .post("/retos/:id/empezar", conIdDeContenido, async (c) => {
+        const usuarioId = c.get("usuarioId");
+        const { id } = c.req.valid("param");
+        const modulo = (await d.modulos()).find((m) => m.id === id);
+        if (!modulo?.reto) return c.json({ error: "Ese módulo no tiene reto" }, 404);
+        const faltan = await leccionesQueFaltan(usuarioId, modulo);
+        if (faltan) return c.json(faltan, 409);
+        const ronda = await d.datos.empezarRonda(usuarioId, { modulo: id, de: modulo.reto.preguntas.length, aprobarCon: modulo.reto.aprobarCon });
+        const empezada: RondaEmpezada = { ronda };
+        return c.json(empezada);
+      })
+      // Califica la última ronda abierta: 400 si las respuestas no calzan con las preguntas, 409 si no hay ronda abierta
+      // (sin /empezar, o ya calificada y no aprobada). Al aprobar (4 de 5 en el Módulo 1) suma la medalla y las gotas una
+      // sola vez: +50 la primera vez ('reto') y +20 si la ronda 1 salió perfecta ('reto_perfecto').
+      // La ronda se cierra antes de sumar: dos llamadas a la vez sobre la misma ronda la califican una sola vez. Si
+      // sumar falla después, reintentar encuentra la ronda cerrada y aprobada y vuelve a sumar lo que falte, con su
+      // calificación guardada (todo es idempotente por la clave de drop_movements).
       .post("/retos/:id/aprobar", conIdDeContenido, json(RondaDeReto), async (c) => {
         const usuarioId = c.get("usuarioId");
         const { id } = c.req.valid("param");
@@ -299,14 +340,22 @@ export function crearApp(d: Dependencias) {
         if (!modulo?.reto) return c.json({ error: "Ese módulo no tiene reto" }, 404);
         const nota = calificarReto(modulo.reto, c.req.valid("json"));
         if (!nota) return c.json({ error: "Responde cada pregunta del reto una vez" }, 400);
-        const antes = await d.datos.leerProgreso(usuarioId);
-        if (!modulo.lecciones.every((l) => antes.leccionesTerminadas.includes(l.id))) {
-          return c.json({ error: "Termina las lecciones del módulo antes del reto" }, 409);
+        const faltan = await leccionesQueFaltan(usuarioId, modulo);
+        if (faltan) return c.json(faltan, 409);
+        let ultima = await d.datos.ultimaRonda(usuarioId, id);
+        if (!ultima) return c.json({ error: "Empieza el reto antes de mandar tus respuestas" }, 409);
+        let calificada: { ronda: number; aciertos: number; de: number; aprobado: boolean; falladas: string[] } | null = null;
+        if (ultima.aprobado === null) {
+          const cerrada = await d.datos.cerrarRonda(usuarioId, { modulo: id, ronda: ultima.ronda, aciertos: nota.aciertos, aprobado: nota.aprobado });
+          if (cerrada) calificada = { ronda: ultima.ronda, ...nota };
+          else ultima = await d.datos.ultimaRonda(usuarioId, id);
         }
-        const { aciertos, de, aprobado, falladas } = nota;
-        // La ronda se guarda al final: si algo falla antes, reintentar sigue siendo la misma ronda (y no pierde el
-        // extra de "a la primera"). Dos rondas a la vez pueden salir con el mismo número; las gotas igual se suman una vez.
-        const ronda = (await d.datos.contarRondas(usuarioId, id)) + 1;
+        if (!calificada) {
+          // La ronda ya estaba cerrada: solo sirve si quedó aprobada (reintento o llamada repetida).
+          if (!ultima?.aprobado || ultima.aciertos === null) return c.json({ error: "Esa ronda ya terminó. Empieza otra." }, 409);
+          calificada = { ronda: ultima.ronda, aciertos: ultima.aciertos, de: ultima.de, aprobado: true, falladas: [] };
+        }
+        const { ronda, aciertos, de, aprobado, falladas } = calificada;
         let ganadas = { reto: 0, perfecto: 0, total: 0 };
         if (aprobado) {
           // Primero la medalla, después las gotas: si sumar falla, la medalla ya quedó y reintentar es seguro.
@@ -316,7 +365,6 @@ export function crearApp(d: Dependencias) {
           const perfecto = posibles.perfecto > 0 && (await d.datos.sumarGotas(usuarioId, { tipo: "reto_perfecto", ref: id, gotas: posibles.perfecto, detalle: { aciertos, de, ronda } }));
           ganadas = { reto: reto ? posibles.reto : 0, perfecto: perfecto ? posibles.perfecto : 0, total: (reto ? posibles.reto : 0) + (perfecto ? posibles.perfecto : 0) };
         }
-        await d.datos.registrarRonda(usuarioId, { modulo: id, ronda, aciertos, de, aprobado });
         const [estado, progreso, gotasDelModulo] = await Promise.all([
           gamificacionDe(usuarioId),
           d.datos.leerProgreso(usuarioId),

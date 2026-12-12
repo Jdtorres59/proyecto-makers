@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ChecklistGuardada, EventoDeUso, Leccion, Modulo, Paso, PerfilFinanciero, ResultadoDeReto, RondaDeReto } from "./esquemas";
+import { ChecklistGuardada, EventoDeUso, Leccion, Modulo, Paso, PerfilFinanciero, ResultadoDeReto, RetoSinLecciones, RondaDeReto, RondaEmpezada } from "./esquemas";
 
 test("un perfil vacío es válido: Luca empieza sin saber nada", () => {
   const vacio = { nombre: null, empresa: null, cargo: null, salario: null, diaDePago: null, fechaIngreso: null, deudas: [], meta: null, vivienda: null };
@@ -300,6 +300,10 @@ test("módulo con reto: preguntas de opción múltiple o Caza el error, y la ron
   // La app ya no manda cuántos acertó: solo las respuestas.
   expect(RondaDeReto.safeParse({ aciertos: 5, de: 5 }).success).toBe(false);
   expect(RondaDeReto.safeParse({ respuestas: [] }).success).toBe(false);
+  expect(RondaEmpezada.safeParse({ ronda: 1 }).success).toBe(true);
+  expect(RondaEmpezada.safeParse({ ronda: 0 }).success).toBe(false);
+  expect(RetoSinLecciones.safeParse({ error: "x", faltan: ["m1-tu-neto"] }).success).toBe(true);
+  expect(RetoSinLecciones.safeParse({ error: "x", faltan: [] }).success).toBe(false);
   const resultado = {
     aprobado: true, aciertos: 4, de: 5, ronda: 1, falladas: ["q3"], ganadas: { reto: 50, perfecto: 0, total: 50 }, gotasDelModulo: 170,
     estado: { gotas: 170, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } }, progreso: { leccionesTerminadas: [], medallas: ["desprendible"] },

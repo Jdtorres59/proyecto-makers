@@ -557,8 +557,19 @@ export const GotasDeReto = z.object({ reto: z.number().int().nonnegative(), perf
 export type GotasDeReto = z.infer<typeof GotasDeReto>;
 
 /**
- * Respuesta de POST /retos/:id/aprobar. Cada ronda se registra, apruebe o no (`ronda` la cuenta el servidor: 1 es la
- * primera vez que la persona manda ese reto). `falladas`: ids de las preguntas falladas, para ordenar la siguiente.
+ * Respuesta de POST /retos/:id/empezar: el número de la ronda que se abrió. La ronda queda gastada desde que empieza,
+ * aunque la persona salga a la mitad: el extra de "a la primera" solo vale en la ronda 1.
+ */
+export const RondaEmpezada = z.object({ ronda: z.number().int().positive() });
+export type RondaEmpezada = z.infer<typeof RondaEmpezada>;
+
+/** Cuerpo del 409 del reto cuando faltan lecciones: los ids de las que faltan, en el orden del módulo. */
+export const RetoSinLecciones = z.object({ error: z.string(), faltan: z.array(IdDeRuta).min(1) });
+export type RetoSinLecciones = z.infer<typeof RetoSinLecciones>;
+
+/**
+ * Respuesta de POST /retos/:id/aprobar: la calificación de la última ronda abierta con /empezar (`ronda` la cuenta el
+ * servidor: 1 es la primera que la persona empezó de ese reto). `falladas`: ids de las preguntas falladas, para ordenar la siguiente.
  * `ganadas` en 0 si no aprobó o si ya había dado sus gotas. `gotasDelModulo`: todas las que la persona ganó en el módulo
  * (lecciones y reto), para la pantalla de cierre.
  */
