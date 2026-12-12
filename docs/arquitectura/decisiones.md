@@ -1,0 +1,108 @@
+# Decisiones
+
+Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
+
+## 2026-12-11 · Fuente de acento y stickers del Módulo 0
+
+**Fraunces como fuente de acento, solo en momentos de "estampa".** La pidió Juan David el 11 de diciembre para que las lecciones se sientan más vivas. Va en el sello de la regla, el título de cierre de la lección, el de la medalla y el sello "Tu apuesta" (700 y 600 itálica). Todo lo demás, cifras incluidas, sigue en Bricolage Grotesque. Se descartaron Alfa Slab One (un solo peso) y Caveat (manuscrita).
+
+**Stickers por id de tarjeta, sin tocar el esquema.** `clasificar` busca `assets/stickers/<id>.webp`; si no existe, la tarjeta va sin dibujo. Son 9, del mismo trazo que `objetos/`, generados con `modulo0.py`. Valentina dibujada quedó fuera: abriría personas en la biblioteca y es una decisión de marca aparte.
+
+## 2026-12-09 · Módulo 0 antes de pedir documentos
+
+**La primera experiencia deja de pedir el desprendible. Antes va un Módulo 0 ("Lo básico"): seis lecciones deterministas, sin IA y sin datos de la persona, con un personaje ficticio (Valentina).** Lo decidió Juan David. Pedir documentos desde el primer minuto genera fricción y desconfianza, y el equipo ya lo marcaba como el supuesto más riesgoso (`docs/ideas/04`). Al final, una transición invita a subir el desprendible, a contar los números o a seguir sin ellos. Se aparta de la recomendación de `docs/ideas/10` §2 ("no propongo un módulo cero de teoría al inicio") porque no es teoría: es práctica con predicción y revelación, y los conceptos se siguen presentando justo a tiempo en sus módulos. El contenido y el límite con el Módulo 1 están en `docs/ideas/11 - Modulo 0.md`, que espera el visto bueno de Juan David y la revisión de Juanjo antes de construirse. Lo haría cambiar que la medición (terminar, saltar, camino escogido) muestre que menos gente llega a dar sus números.
+
+## 2026-11-20 · Borrar la cuenta
+
+**Borrar la cuenta es una ruta aparte, `DELETE /cuenta`, no un parámetro de `DELETE /yo`.** Hace lo mismo que `DELETE /yo` (archivos y filas) y después borra el usuario de Supabase Auth con la llave secreta, lo que arrastra las autorizaciones (`consents`). Ruta aparte porque es irreversible y se distingue a simple vista en el código y en los registros: un parámetro olvidado o mal puesto no debe borrar una cuenta. Lo pide Apple para publicar en la App Store. `DELETE /yo` sigue igual: borra lo que Luca sabe y conserva la cuenta.
+
+## 2026-11-16 · Primer despliegue
+
+**Todo se despliega en el espacio personal de Vercel `juan-david-torres-casas-projects` (plan Hobby).** Lo decidió Juan David. Nunca en los equipos `topwdown` ni `nicolas-abril`. Proyectos: `luca-api` y `luca-demo`.
+
+**Producción usa la API de Anthropic directa (`AI_PROVIDER=anthropic`), no Bedrock.** Es la llave que hay hoy, con tope de 10 dólares. Bedrock sigue en el código; cambiar es mover variables en Vercel.
+
+**Se despliega desde la CLI con una copia limpia del commit (`git archive HEAD`), no conectando el repo a Vercel.** Así solo sube lo versionado (nunca un `.env` ni `docs/entregas/`) y no hace falta dar a Vercel acceso al repo de GitHub. Costo: cada publicación es manual (ver "Cómo volver a publicar" en `estado.md`). Cambia si el equipo quiere publicar en cada push: se conecta el repo y se deja la rama de producción.
+
+**La web pública lleva `EXPO_PUBLIC_MODO_DEMO=si`.** Muestra "Probar sin cuenta" junto al ingreso real, para que el enlace siga sirviendo de demo.
+
+
+**La API va a Vercel empaquetada con esbuild.** Los paquetes del monorepo son TypeScript sin compilar, con imports sin extensión: Node no los corre tal cual y el compilador de Vercel tampoco los resuelve. Un solo `dist/server.js` evita depender de cómo Vercel trate el monorepo. Cambia si los paquetes pasan a compilarse por su cuenta.
+
+**Bedrock por el endpoint `bedrock-mantle` con variables propias** (`BEDROCK_REGION`, `BEDROCK_AWS_ACCESS_KEY_ID`, `BEDROCK_AWS_SECRET_ACCESS_KEY`), no `AWS_REGION` ni `AWS_ACCESS_KEY_ID`. Vercel puede poner esas en la función con valores que no sirven como credenciales, y el SDK las tomaría sin avisar. Si falta algo, la API no arranca.
+
+**Los IDs de modelo de Bedrock se pueden fijar por variable** (`BEDROCK_MODELO_PRINCIPAL`, `BEDROCK_MODELO_ECONOMICO`), porque dependen de lo que tenga habilitado la cuenta. Por defecto, `anthropic.` más el ID de `modelos.ts`.
+
+**Opus 5.5 sigue de predeterminado; Haiku 5.5 queda como `economico` para pruebas** (`AI_MODELO=economico`). Pasar un agente o el predeterminado a Haiku se decide con `pnpm eval` contra el modelo real, comparando los dos. No se decide por precio: leer un desprendible mal cuesta más que la diferencia. Los casos de `evals/casos.json` corren con cualquier modelo (`AI_MODELO=economico AI_PROVIDER=bedrock pnpm eval`), así que no hizo falta un caso nuevo.
+
+**CORS por lista de orígenes** (`ORIGENES_PERMITIDOS`; por defecto `http://localhost:8081`). Va antes de la sesión, porque la consulta previa del navegador no lleva token.
+
+## 2026-11-16 · Modelo predeterminado
+
+**Todos los agentes usan Haiku 5.5 (`economico`) por ahora.** Lo pidió Juan David el 16 de noviembre: la llave de pruebas tiene un tope de 10 dólares y Opus 5.5 cuesta unas 40 veces más por token. Es una decisión de presupuesto, no de calidad: ningún eval ha corrido contra un modelo real. Se revisa corriendo `AI_MODELO=principal pnpm eval` contra `AI_MODELO=economico` cuando haya presupuesto, sobre todo en `leer_documento`.
+
+## 2026-11-15 · Backend de Luca 1.0
+
+**Las cuentas leen sus cifras legales de `conocimiento` en la fecha de la cuenta y fallan si no hay norma vigente.** `core` depende de `conocimiento`. Mejor un error que una cifra vieja.
+
+**`Deuda` gana `diaDePago` opcional.** Sin él no hay fecha para la cuota en "Lo que viene". Es opcional para no romper datos de muestra; una deuda sin día no genera evento.
+
+**Prima y cesantías se proyectan al final del periodo** suponiendo que la persona sigue en el mismo trabajo, como en el prototipo. Las cesantías se muestran el 14 de febrero (la ley dice "antes del 15"), no el 15 como el prototipo.
+
+**Sin auxilio de transporte por ahora.** Su valor de 2026 quedó enredado con la suspensión del decreto del salario mínimo y no se confirmó en fuente oficial. Con salario hasta 2 SMMLV los montos van en null en vez de salir mal. Cambia cuando una persona cargue la norma.
+
+**Auxilio de transporte en el neto (11 de diciembre de 2026, issue #2).** Se cargan `auxilio_transporte` 2026 ($249.095, Decreto 1470 de 2025) y `uvt` 2026 ($52.374, Resolución DIAN 000238 de 2025) con la cifra del documento del Módulo 1 que trajo Juan José. Juan José Gil verificó las dos cifras el 11 de diciembre de 2026. `netoConAuxilio` las usa para el neto del Módulo 1. Prima, cesantías y "Lo que viene" (`eventosDePlata`) todavía no suman el auxilio y siguen en null hasta 2 SMMLV: eso queda para otra tarea, porque cambia herramientas, textos de contenido y evals. El aviso de retención es una aproximación en UVT (`UMBRAL_AVISO_RETENCION_UVT`, 137,5 UVT ≈ $7.200.000), no un cálculo.
+
+**Pagar el mínimo se modela como diferir a 36 cuotas**, el supuesto del prototipo. El mínimo real lo da el extracto.
+
+**Salida estructurada para leer y explicar documentos** (`output_config.format`, disponible también en Bedrock), validada otra vez con zod. Si no cumple, la ejecución queda en error y la ruta responde 502.
+
+**La conversación de una decisión no se guarda en el servidor.** La app manda el historial en cada turno; el servidor arma el contexto con el perfil y las lecturas. Cambia si hace falta retomar una conversación en otro dispositivo.
+
+**"Borrar todo" borra también `ai_runs` y `events`**, porque guardan lo que la persona escribió. Conserva la cuenta y `consents` como prueba de la autorización. Efecto: borrar reinicia el tope diario de gasto.
+
+## 2026-11-15 · Luca 1.0
+
+**El producto es Luca y la 1.0 sale del prototipo cálido.** El equipo eligió el tono cálido (maíz y tinta, Bricolage Grotesque). El prototipo es la base de flujos, no el techo del diseño: la 1.0 debe verse bastante mejor. "Luca" es nombre de trabajo.
+
+**Luca lleva un personaje propio y una biblioteca de ilustraciones.** La moneda con tajada no puede ser el único recurso gráfico. Se toma de EZ (app anterior de Juan David) la mascota con poses, la portada ilustrada por tema y las medallas; estas últimas se ganan con la acción de cada módulo, no con un quiz.
+
+**Sin racha diaria ni registro de gastos.** Luca gira alrededor de las fechas de la plata de la persona ("Lo que viene"), no de entrar todos los días, y no es una central bancaria. Cambiaría si el equipo ve que hace falta un motivo de regreso diario.
+
+**"Aprender" muestra el núcleo de 12 módulos**, no los 28 del prototipo. Un módulo con cifras sin verificar por una persona va con `publicado: false` y la app lo muestra bloqueado.
+
+**Primero lo visual, después el contenido.** Los 12 módulos se escriben cuando el diseño de la app esté aprobado.
+
+**Los contratos entre app y API viven en `packages/core/src/esquemas.ts`.** La app arma sus datos de muestra con esos tipos y la API responde con ellos, para que las dos se construyan en paralelo.
+
+**La regla 8 (la IA no recomienda productos) sigue vigente.** La opción de nombrar productos de inversión como hechos espera al equipo y a un abogado.
+
+**Proveedor de modelo sin confirmar.** Se construye contra el proveedor simulado; la propuesta es Amazon Bedrock con créditos.
+
+## 2026-11-14 · Base técnica
+
+**App móvil multiplataforma con Expo.** El equipo quiere una app de teléfono para iOS y Android y probarla en sus propios celulares. Expo da un solo código en TypeScript. Cambiaría si el producto termina siendo sobre todo WhatsApp o web.
+
+**Servidor aparte (`apps/api`) en vez de rutas dentro de la app o funciones de Supabase.** La llave del modelo no puede ir en el celular y el ciclo de agente necesita Node y ejecuciones largas. Costo: una pieza más que desplegar. La opción más simple (todo dentro de Expo) se descartó a conciencia.
+
+**SDK oficial de Anthropic, sin frameworks de agentes.** El ciclo de herramientas son unas 100 líneas propias en `ejecutar.ts`. Se usan solo funciones disponibles también en Amazon Bedrock (mensajes, streaming, herramientas), porque el proveedor de créditos no está definido. Se evita Files API, Batches, Managed Agents y búsqueda web, que Bedrock no ofrece.
+
+**Modelo por defecto `claude-opus-5-5` con esfuerzo `medium`.** Vive en `modelos.ts`. Bajar a un modelo más barato o cambiar el esfuerzo se decide corriendo los evals contra el modelo real, no a ojo.
+
+**Sin modo estricto en las herramientas.** No se pudo probar contra la API qué acepta el modo estricto del esquema. Cada entrada se valida con zod antes de ejecutar. Revisar cuando haya llave.
+
+**Sin respaldo automático ante rechazos del modelo.** La API de Anthropic permite reintentar en otro modelo cuando un filtro de seguridad rechaza una solicitud, pero Bedrock no lo ofrece del lado del servidor. Por ahora un rechazo queda registrado con estado `rechazo` y la app muestra un aviso. Revisar cuando se escoja proveedor.
+
+**Registro propio en `ai_runs` en vez de una plataforma de trazas.** Una tabla basta para costo, auditoría y evals, y los datos quedan en nuestra base. Cambiaría cuando se necesite ver trazas paso a paso o comparar prompts en una interfaz.
+
+**`ai_runs` guarda el texto de entrada y de salida.** Hace falta para evals y para entender el uso. Es información sensible: la protege RLS y solo la escribe el servidor. Queda pendiente decidir cuánto tiempo se conserva.
+
+**Tope de gasto por usuario y por día** (`TOPE_DIARIO_USD`, 0,50 por defecto). Evita que un error o un abuso consuma los créditos.
+
+**Tres formas de entrar: Google, Apple o código al correo. Ninguna usa contraseña.** Lo pidió Juan David el 14 de noviembre como punto de partida. Google y Apple abren el navegador seguro del sistema y la app canjea un código de un solo uso (PKCE), así que funcionan en iOS, Android y web sin módulos nativos. Sumar otro proveedor de Supabase es una línea en `login.tsx`. Si se publica en la App Store con Google, Apple exige ofrecer también el ingreso con Apple, que ya está.
+
+**Plata como entero en pesos.** Sin decimales, para no arrastrar errores de punto flotante.
+
+**Una norma vencida rompe el CI a propósito.** Mostrar una cifra legal vieja es peor que un CI en rojo. Cada enero habrá que cargar el salario mínimo nuevo.
+
+**Sin ejecución durable, memoria de usuario, búsqueda semántica, notificaciones ni panel de administración.** Dependen de decisiones de producto que no se han tomado.

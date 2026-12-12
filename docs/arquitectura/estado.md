@@ -1,0 +1,516 @@
+# Estado
+
+Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
+
+Última actualización: 11 de diciembre de 2026 (issue #3: ejercicios nuevos del Módulo 1 en core; UX, stickers y fuente de acento del Módulo 0).
+
+## Pendiente al 16 de noviembre de 2026
+
+Web publicada y conectada a la API: https://luca-demo-delta.vercel.app (ingreso real más "Probar sin cuenta"). API: https://luca-api-flax.vercel.app. Detalle en "Producción".
+
+Lo que falta para cerrar la app 1.0, en orden:
+
+1. Hecho el 16 de noviembre: API desplegada, web conectada y primeras llamadas reales al modelo (ver "Producción").
+2. Juan David: URL de la web agregada en Supabase el 20 de noviembre. Falta probar un ingreso real con Google y con código al correo. Apple está sin configurar.
+3. Hecho el 20 de noviembre y fusionado en `v1`: pasada final (ver "pasada final"). La web la tiene: publicada el 20 de noviembre.
+4. Builds para teléfonos, 20 de noviembre (ver "Builds para teléfonos"): la tercera tanda, desde `v1` en `5e75007`, trae la Fase B y Configuración. APK de Android listo para instalar y build 4 de iPhone subido a App Store Connect; una actualización prendió el ingreso con Apple en el iPhone. Falta: agregar testers en TestFlight, probar los dos en un teléfono real (lista en "Tercera tanda") y permitir `makers://` en Supabase para entrar con Google.
+
+Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (seis lecciones sin IA antes de pedir documentos, la transición y el límite con el Módulo 1). Decisión en `decisiones.md`. Falta el visto bueno de Juan David y la revisión de Juanjo; después se construye en tres partes: backend (esquema con `orden` 0, pasos `clasificar` y `simular`, contenido, `onboarded_at`), diseño (6 escenas, portada y medalla) y app (pasos nuevos, bienvenida sin pedir el desprendible). El backend está hecho en `claude/m0-backend-0abc06` (ver "Módulo 0: backend") y la app en `claude/m0-app-a4a6ef` (ver "Módulo 0: app"); falta diseño.
+
+Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
+
+Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: neto con auxilio (11 de diciembre de 2026, issue #2)
+
+Rama `claude/project-thread-qi9swd`, cortada de `v1`. Solo toca `packages/conocimiento`, `packages/core` y estos documentos.
+
+- **Normas nuevas**: `auxilio_transporte` ($249.095) y `uvt` ($52.374), vigentes en 2026, verificadas por Juan José Gil el 11 de diciembre. Las de 2027 se cargan cuando salga el decreto: el 1 de enero la prueba de normas vigentes se pone en rojo a propósito.
+- **`netoConAuxilio(salario, fecha)`** en `cuentas.ts` devuelve `{ salud, pension, solidaridad, auxilio, neto }`. El auxilio aplica hasta 2 SMMLV, tope incluido. La calculadora y el paso `simular` del issue #3 la usan; nadie hace cuentas a mano.
+- **Aviso de retención**: `puedeTenerRetencion(salario, fecha)` y `umbralAvisoRetencion(fecha)` (137,5 UVT ≈ $7.201.425 en 2026). Es aproximado.
+- **Sin tocar**: `netoDelMes` (sigue sin auxilio, la usan la herramienta de IA y el Módulo 0), prima, cesantías y `eventosDePlata`, que siguen en null hasta 2 SMMLV.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde (con la usura de diciembre del PR #17 fusionada), `pnpm eval` 7 de 7. Las cifras de referencia del documento del Módulo 1 están en `packages/core/src/neto.test.ts`.
+
+## Módulo 1: ejercicios nuevos en core (11 de diciembre de 2026, issue #3)
+
+Contrato para las pantallas (#5). Todo está en `packages/core/src/esquemas.ts`, con pruebas en `esquemas.test.ts` y `cuentas.test.ts`. La app compila pero **todavía no pinta los tipos nuevos**: igual que pasó con el Módulo 0, una lección que los use se queda trabada hasta #5.
+
+- **`voltear`** `{ pregunta, tarjetas: { id, frente, reverso }[] }`: al menos una tarjeta, ids sin repetir, frente y reverso no vacíos.
+- **`emparejar`** `{ pregunta, columnas: { titulo, elementos: Opcion[] }[], parejas: string[][] }`: 2 o 3 columnas. Cada fila de `parejas` es una respuesta correcta, con un id por columna en el orden de las columnas. Todas las columnas tienen tantos elementos como parejas y cada elemento sale en una sola pareja.
+- **`tocar_zona`**: un `documento { titulo, zonas: { id, nombre, explicacion, renglones: { id, etiqueta, valor }[] }[] }` (al menos 2 zonas; ids de zonas y de renglones únicos). `explicacion` es lo que dice Luca al tocar la zona. Dos modos:
+  - `modo: "ubicar"` con `preguntas: { id, pregunta, zona }[]` ("Toca dónde está…"). Cada `zona` existe.
+  - `modo: "error"` con `pregunta` y `error: { zona, renglon, explicacion }` ("Caza el error"). La zona existe y el renglón está dentro de esa zona.
+- **`simular` con `calculo: "neto"`**, `parametros: {}`. El deslizador va en pesos de bruto (el contenido pone $1.500.000 a $8.000.000, paso $50.000; zod pide min > 0). `simular(paso, valor, fecha?)` devuelve `{ base: bruto, resultado: neto, desglose: { salud, pension, solidaridad, auxilio, neto } }` con `netoConAuxilio` de #2. `curvaDeSimular(paso, fecha?)` da un punto por posición del deslizador (`{ valor, base, resultado, desglose? }`) para el gráfico; sirve también para los otros cálculos. `fecha` solo la usa "neto" (si falta, hoy en Colombia).
+- **`clasificar`** acepta 2 o 3 cajas (`grupos` dejó de ser una tupla). Ids de grupos y de tarjetas sin repetir; cada caja recibe al menos una tarjeta.
+- **`estimar.prediccion?: boolean`**: con `true` no se califica. La app guarda el valor que puso la persona y al revelar lo compara con `respuesta`.
+- **`Leccion.costoAgua?: 0`**: la monetización por agua está apagada; si viene, zod solo acepta 0.
+
+- **Deslizador de `simular`**: a lo sumo 201 posiciones (`(max - min) / paso <= 200`), porque la curva calcula una por posición. $1.500.000 a $8.000.000 de a $50.000 son 131.
+
+Para #5, lo que hoy falla en `apps/mobile/src/components/pasos.tsx` cuando el contenido use lo nuevo:
+- El `switch` de `PasoVista` no tiene `default` con `never`, así que tsc no avisa que faltan `voltear`, `emparejar` y `tocar_zona`.
+- `Clasificar` crea solo dos refs de caja (`cajaA`, `cajaB`): con tres cajas la tercera queda sin ref y `measure` falla. El aviso "Prueba en la otra caja" tampoco sirve con tres.
+- `Simular` siempre muestra el valor como años: con "neto" hay que mostrar pesos con `formatearCOP`.
+- En `contenido.test.ts`, la prueba de simular trata el valor como años en todo cálculo; separarla por `calculo` cuando haya un "neto" en contenido.
+
+Verificado: `pnpm typecheck` limpio (6 paquetes) y `pnpm test` con todo en verde salvo la norma de usura de siempre.
+
+## Módulo 0: backend (9 de diciembre de 2026)
+
+Rama `claude/m0-backend-0abc06`, cortada de `v1`. Contrato para la sesión de app:
+
+- **`Modulo.orden`** acepta 0. `modulosPara` y `MODULOS` devuelven 13; el primero es `loBasico(hoy)` (`id: "lo-basico"`, `capacidad: "G"`, portada y medalla `00-lo-basico`, `publicado: false` hasta que Juan David revise el texto).
+- **`Leccion.escena?: string`**, nombre del asset. Las 6 lecciones (ids definitivos, ya se guardan en `lesson_progress`): `m0-flujo`, `m0-necesidad-gusto`, `m0-crece`, `m0-cobra`, `m0-precios`, `m0-tus-numeros`, con escena `escenas/<id>`.
+- **Paso `clasificar`**: `{ pregunta, grupos: [Opcion, Opcion], tarjetas: { id, texto, grupo }[] }`. `grupo` es el id de la caja correcta; zod exige que cada tarjeta vaya a uno de los dos grupos y que cada grupo reciba al menos una.
+- **Paso `simular`**: `{ pregunta, calculo: "ahorro_compuesto" | "poder_de_compra", parametros, variable: { etiqueta, min, max, paso, inicial }, etiquetas: { base, resultado } }`. El deslizador va en años (enteros). La app no calcula: `simular(paso, años)` de `@makers/core` devuelve `{ base, resultado }` en pesos, y pinta las dos cifras con `etiquetas.base` y `etiquetas.resultado`.
+- **`estimar`** del Módulo 0: las respuestas de interés compuesto e inflación ($19.986.386, $22.973) no caen sobre la grilla del deslizador, así que nadie "le pega exacto"; el texto de la app ("es $X más de lo que pensabas") ya lo cubre.
+- **`comparar`** de los domicilios usa `cuotaMensual` como gasto del mes: la app hoy dice "Cuota de $300.000", que ahí suena raro.
+- **La lección 6** empieza con tres `opcion_multiple` (situación y regla que aplica), porque un paso solo tiene una respuesta correcta. Termina con la única `accion` del módulo ("Ya sé dónde está"), que da la medalla `lo-basico`.
+- **Crecimiento de Luca**: la propuesta dice que el Módulo 0 no cuenta. `etapaDeCrecimiento` (`contexto.tsx`) recibe cuántos módulos van terminados: quien la llama debe dejar fuera `lo-basico`.
+- **Bienvenida**: columna `profiles.onboarded_at` (migración `20261209000000_bienvenida.sql`). `GET /bienvenida` y `POST /bienvenida` devuelven `Bienvenida = { terminadaEn: string ISO | null }`. El POST marca solo la primera vez y es idempotente. `DELETE /yo` la vuelve a null, para que quien borra todo empiece por la bienvenida. El backfill marca como terminada la de quien ya tiene salario. Desde la app, el dueño puede leer su fila y actualizar solo esa columna (RLS más permiso por columna), pero el camino previsto es la API.
+- **Eventos**: la app los inserta directo en `events` (`registrarEvento`); la tabla acepta cualquier `name`. El contrato está en core como `EventoDeUso`: `modulo0_terminado` `{}`, `modulo0_saltado` `{ leccion }` (id de la lección donde tocó "Saltar") y `transicion_camino` `{ camino: "subir" | "contar" | "despues" }`.
+- **`apps/mobile` no se tocó**: compila con los tipos nuevos porque el `switch` de `pasos.tsx` no pinta nada para `clasificar` ni `simular`, pero esos pasos tampoco llaman `alListo`. Hasta que la app los pinte, una lección del Módulo 0 se queda trabada en ellos.
+
+Cuentas nuevas en core, con prueba: `ahorroMensual(aporte, tasaEA, meses)` (aporte al final del mes, capitalización mensual con `tasaMensual`), `valorFuturo(monto, tasaAnual, años)` (precio con inflación o plata que rinde), `poderDeCompra(monto, inflacion, años)` y `simular`. Los supuestos del contenido (10 %, 28 %, 5 %, los gastos de Valentina) son constantes con nombre en `00-lo-basico.ts`, y el texto dice que son de ejemplo.
+
+Verificado: `pnpm typecheck` limpio (los 6 paquetes), `pnpm test` con 76 de 77 (la falla es la norma de usura vencida, que no se toca sin verificación humana), `pnpm eval` 7 de 7 y `expo lint` sin errores. **Migración aplicada en `makers-dev` el 9 de diciembre**, después de que Juan David aprobara reactivar el proyecto, que estaba en pausa. Se comprobó con SQL: la columna existe (`timestamptz`) y el backfill marcó 1 de los 2 perfiles, el único con salario. `authenticated` solo tiene `UPDATE(onboarded_at)` y las políticas de `profiles` son "leer mi perfil" y "marcar mi bienvenida". Los avisos de seguridad no reportan nada de la migración. Queda uno de Auth: la protección contra contraseñas filtradas está apagada (se activa en Authentication de Supabase). **Falta desplegar la API**, porque la publicada todavía no tiene `/bienvenida`.
+
+## Módulo 0: app (10 de diciembre de 2026)
+
+Rama `claude/m0-app-a4a6ef`, cortada de `v1` en `f2a039f` (incluye el backend). Solo toca `apps/mobile` menos `assets`.
+
+- **Pasos nuevos** (`components/pasos.tsx`). `clasificar`: una pila de tarjetas que se arrastran a una de dos cajas (RNGH 3 + Reanimated). Si cae en la caja equivocada, la tarjeta tiembla y vuelve. Cada tarjeta trae dos botones con el nombre de cada caja, para quien no arrastra (VoiceOver o motricidad). Un segundo toque mientras la tarjeta sale no la cuenta dos veces. `simular`: un deslizador en años y dos barras con las cifras de `simular()` de core; la app no calcula. Los dos están en `leccionDePrueba` (Aprender, interruptor de desarrollo, "ver los diez tipos de paso").
+- **Escena de fondo** en la lección (`Pantalla` con `fondo`; nombres en `lib/assets.ts`). El texto siempre va sobre un panel de papel. Mientras no existan las 6 escenas, la portada ni la medalla `00-lo-basico`, se ve el marco grabado vacío de `MarcoGrabado`.
+- **Primer uso**: login → autorización → `hola` → las 6 lecciones → `transicion` → `preguntas` → `listo`. `conocerte.tsx` se borró. "Saltar" queda visible en toda lección de la bienvenida y registra `modulo0_saltado { leccion }`. Terminar la lección 6 registra `modulo0_terminado` y lleva a la transición. Ahí hay tres caminos que registran `transicion_camino { camino }`: subir (hoja de subir → leyendo → confirmar), contar (`confirmar?contar=1`, el formulario de cuatro datos) y después. Los tres siguen a preguntas → listo. `listo` hace `POST /bienvenida`.
+- **Quién ve la bienvenida**: `_layout.tsx` decide con `GET /bienvenida` (`terminadaEn`). Mientras sea null, la persona solo puede estar en la bienvenida. Si sale a mitad del Módulo 0, vuelve a la primera lección sin terminar (según `lesson_progress`).
+- **Inicio**: a quien eligió "después" (no tiene salario) le aparece una vez la tarjeta "Cuando quieras, tus números", con subir, contar o "Ahora no". "Ahora no" la esconde y registra `inicio_numeros_descartado {}`. **Ese evento no está en `EventoDeUso` de core**: backend debe agregarlo al contrato o decidir quitarlo.
+- **Aprender**: "Lo básico" va primero, sin "Módulo X de 12". El conteo de 12 y el crecimiento de Luca dejan fuera `lo-basico`. Con `publicado: false`, el módulo sale bloqueado como los demás no publicados; el interruptor de desarrollo lo abre.
+
+Antes de que este build o una actualización OTA llegue a personas reales, **la API con `/bienvenida` tiene que estar desplegada**. La migración ya está en `makers-dev`. Si `GET /bienvenida` da 404, la carga inicial falla y la persona se queda en la pantalla de error, porque no hay un camino alterno. Si falla el POST, la persona entra igual y la próxima vez repite la bienvenida.
+
+Verificado el 10 de diciembre: `pnpm typecheck` limpio, `pnpm test` 76 de 77 (la norma de usura de siempre), `pnpm eval` 7 de 7 y `expo lint` sin errores. En el simulador de iOS (iPhone 17 Pro, Expo Go, "Probar sin cuenta"), en claro y en oscuro: autorización, hola, lecciones con escena, clasificar arrastrando y con los botones, simular, salir a mitad del módulo y volver, Saltar, los tres caminos hasta preguntas y listo, la tarjeta de Inicio con "Ahora no", el orden de Aprender y la pantalla del módulo. Capturas en la carpeta de notas de la sesión (`m0-app-capturas`).
+
+No verificado:
+- `/bienvenida` y la tabla `events` reales: la API nueva no estaba desplegada, así que todo se probó contra la fuente de muestra, que solo escribe los eventos en la consola.
+- Volver a mitad del módulo con datos guardados: en modo de prueba el estado se pierde al cerrar la app.
+- VoiceOver en un teléfono.
+- Las ilustraciones reales.
+- La web.
+
+Límites conocidos:
+- Al volver a una lección se empieza en su primer paso, porque el avance dentro de la lección no se guarda.
+- En Expo Go, el botón flotante del menú de desarrollo tapa la mitad de "Saltar". En un build no aparece.
+
+## Módulo 0: UX de las lecciones (11 de diciembre de 2026)
+
+En `v1`, sin commit. Toca `apps/mobile` (pasos, pantalla, lección), `packages/core/src/esquemas.ts` y `packages/contenido` (módulo 0 y su prueba).
+
+- **Contrato**: la tarjeta de `clasificar` tiene `monto?` opcional. Si alguna lo trae, cada caja muestra la suma de lo que tiene. Lo usa la lección 1 (gastos de Valentina).
+- **Escena**: grande en `idea` y `regla`, y se encoge (0,42 de su tamaño) en los ejercicios para que quepan en una pantalla. En `regla` sale una sola vez Luca (la escena), con un sello que se estampa.
+- **Pasos**: las cifras de plata y los porcentajes van en negrilla en las burbujas (`conCifras`, sin partir "10 %"). Cada paso nuevo empieza arriba y la pantalla baja sola hasta la respuesta de Luca (`useAlFinal`).
+  - `clasificar`: se toca la caja o se arrastra la tarjeta; la tarjeta vuela a su caja, con puntos de avance y el aviso arriba de la tarjeta. Las cajas son botones con etiqueta para VoiceOver (reemplazan los botones de la tarjeta).
+  - `estimar`: el deslizador arranca en la mitad; la respuesta muestra una pista con "Tú" y "Real" y dice por cuánto te pasaste o te faltó.
+  - `comparar`: primero apuestas cuál sale más caro (solo se ven cuota y plazo); al tocar se revelan las barras una tras otra, el total, lo que cuesta de más y "Tu apuesta".
+  - `simular`: gráfica de columnas año a año (lo que puso y lo que ganó o perdió), que se toca o se recorre con el dedo; el deslizador sigue para accesibilidad.
+- **Final de lección**: "Lección N de 6, lista" y, si no hay medalla nueva, el camino de las 6 lecciones con la medalla del módulo al final.
+- **Contenido**: las preguntas de `simular` ya no dicen el resultado (la prueba ahora exige que no lo digan); `AÑOS_QUIETA` es 5 y es el punto de partida de la lección 5.
+
+Verificado el 11 de diciembre: typecheck limpio en los 6 paquetes, `vitest` 77 de 78 (la norma de usura), evals 7 de 7 y `expo lint` sin errores en los tres archivos. En el simulador (iPhone 17 Pro, Expo Go, claro): lección 1 completa, estimar y simular de la lección 3, opción múltiple y comparar de la lección 4, y el final de lección; simular también en oscuro. Capturas en `docs/entregas/modulo-0/capturas/v2` (sin seguimiento en git).
+
+No verificado: simular de la lección 5 (mismo componente), movimiento reducido, VoiceOver en un teléfono y la web.
+
+### Stickers y fuente de acento (11 de diciembre)
+
+- **Stickers**: 9 en `apps/mobile/assets/stickers/<id>.webp` (256 px), uno por tarjeta de `clasificar` de las lecciones 1 y 2. Se generaron con `modulo0.py` (Codex, 9 generaciones, todas al primer intento) con `objetos/tarro` y `objetos/sobre-prima` como referencia de trazo. `sticker(id)` en `lib/assets.ts` los busca por id; una tarjeta sin archivo va sin dibujo. Van en la tarjeta (52 pt) y pegados en la caja al acertar (34 pt, un poco torcidos). En oscuro van sobre el sello de papel claro que usa Luca pequeño.
+- **Fraunces** (`@expo-google-fonts/fraunces`, 700 y 600 itálica) solo en el sello de la regla, "Lección N de 6, lista", "Ganaste la medalla…" y "Tu apuesta". `Fuente.acento` y `acento` en `constants/tema.ts`. Anotado en `DESIGN.md` y `decisiones.md`.
+- **Contenido**: el segundo camino del comparar de la lección 2 se llama "Uno a la semana, y el resto para un viaje"; antes decía la cifra del viaje y chocaba con el total de $1.200.000 que muestra la barra.
+
+Verificado: typecheck, `vitest` 77 de 78 (la usura), evals 7 de 7 y lint. En el simulador: las clasificaciones completas de las lecciones 1 y 2, la regla, el final de la lección y el comparar de la lección 2 en claro; los stickers en oscuro. Falta ver el comparar de la lección 2 con el título nuevo y "Ganaste la medalla" (sale solo al cumplir la acción de la lección 6).
+
+## Luca 1.0: en qué paso va
+
+Plan de siete pasos. La rama `v1` ya tiene la base técnica, el prototipo y el currículo.
+
+| Paso | Qué | Estado |
+|---|---|---|
+| 0 | Rama `v1`, contratos en `packages/core/src/esquemas.ts` | Hecho |
+| 1 | Dirección visual y personaje | Hecho: Semilla · Grabado, ver `DESIGN.md` |
+| 2 | Biblioteca de assets en `apps/mobile/assets` | Hecho: 12 poses, 5 etapas de crecimiento, 12 portadas, 12 medallas, 7 objetos, 4 escenas, 20 íconos SVG, ícono y arranque |
+| 3 | App con datos de muestra | Dos tandas hechas en `claude/app-v1-020a11`: bienvenida, inicio, Aprender con lecciones, prima, documentos, decisión y Sobre mí. Falta conectar la API (paso 5) |
+| 4 | Backend: cuentas, tablas, agentes y rutas | Hecho y fusionado en `v1`. Migración `20261115000000_luca.sql` aplicada en `makers-dev` el 15 de noviembre: avisos de seguridad en cero y prueba de aislamiento entre dos usuarios (revertida) |
+| 5 | Conectar app y API | Hecho en `claude/app-v1-020a11`: fuente real contra la API, subida al bucket, modo demostración y web lista para Vercel (sin desplegar) |
+| 6 | Contenido de los 12 módulos | 1 de 12 (prima y cesantías). Los otros 11 los escriben Ariel y Juan José |
+| 7 | Pulido y verificación | Hecho el 20 de noviembre en `v1`, salvo Android y VoiceOver real |
+
+## Qué funciona y cómo se comprobó
+
+| Pieza | Estado | Cómo se comprobó |
+|---|---|---|
+| Monorepo, tipos | Listo | `pnpm typecheck` limpio en los cinco paquetes |
+| `packages/core`, `conocimiento`, `ai` | Listo | `pnpm test`: 47 pruebas en todo el repo. Las cuentas cuadran con el prototipo (neto 3.312.000, prima y cesantías 900.000, intereses 27.000) |
+| API | Rutas de Luca 1.0 probadas contra `makers-dev` | Pruebas de cada ruta con dobles en memoria, y el 15 de noviembre un recorrido por HTTP con `index.ts` real y el proveedor simulado: perfil, eventos, subir y leer un PDF, explicarlo, progreso, decisión completa, aislamiento entre dos usuarios y `DELETE /yo`. Todo pasó sin cambios de código; los usuarios de prueba se borraron |
+| Evals | Arnés listo | `pnpm eval`: 7 casos contra el proveedor simulado, uno o más por agente |
+| App | Primera tanda de Luca 1.0 con datos de muestra | Recorrida en el simulador de iOS (iPhone 17 Pro, Expo Go) de login a inicio, en claro y oscuro y con letra grande; login también en web a 375 px. Capturas en `apps/mobile/capturas/`. Nunca con una sesión real ni en un celular físico |
+| Base de datos | Aplicada en `makers-dev` | Migración aplicada, avisos de seguridad de Supabase en cero, y prueba con dos usuarios: ninguno lee ni escribe filas del otro, y la app no puede insertar en `ai_runs` |
+| Login | Pantalla lista con Google, Apple y correo, **sin probar un ingreso real** | La pantalla se vio en web. El correo está activo en Supabase; Google y Apple responden "provider is not enabled" porque faltan sus credenciales |
+
+## App de Luca 1.0 (primera tanda)
+
+**Cimientos** (`apps/mobile/src`): tokens de `DESIGN.md` en `constants/tema.ts` (color claro y oscuro, tipo, forma, movimiento); Bricolage Grotesque con `@expo-google-fonts/bricolage-grotesque` y cifras tabulares; `lib/assets.ts` indexa la biblioteca por los nombres de `DESIGN.md` con `require.context`, así una imagen nueva entra sin tocar pantallas (mientras falta, pinta la pieza de `grabado/` que le toca); `lib/datos/` tiene la interfaz `FuenteDeDatos` y la de muestra (Valentina), con toda cifra calculada por `packages/core`. Para conectar la API (paso 5) se cambia la fuente en `lib/datos/contexto.tsx`.
+
+**Componentes:** botón impreso (principal, secundario, tinta, texto), chip, tarjeta, burbuja de Luca que habla palabra por palabra, renglón de documento, fila editable en línea, "Lo que viene", tajadas de progreso, hoja inferior con arrastre, campo, wordmark (SVG de diseño), cifra que rueda, celebración con confeti de grabado, grano de papel, barra de pestañas con ficha deslizante. Reanimated respeta "Reducir movimiento"; háptica en avanzar, elegir y celebrar.
+
+**Pantallas:** login (misma lógica de Supabase), autorización, conocerte, leyendo, confirmar con edición, tres preguntas, listo, inicio y pestañas Aprender, Documentos y Sobre mí con pantallas mínimas honestas. Se quitó la prueba interna de IA del flujo.
+
+**Modo de muestra:** solo en desarrollo, mantener presionado el nombre `luca` en el login entra sin cuenta con los datos de muestra. No existe en un build de producción (`__DEV__`).
+
+**Navegación:** `_layout.tsx` calcula la primera pantalla de cada estado (sin sesión, sin autorización, conociéndote, adentro) y reemplaza la pila al cambiar. `Stack.Protected` de Expo Router 58 lanzaba `ROUTE_NAMES_CHANGED` sin manejar al proteger un grupo con Stack propio o pantallas sueltas; revisar al subir de versión.
+
+**Contraste medido** (script WCAG sobre los tokens, también con el píxel más oscuro del grano): todo texto pasa 4,5:1 en ambos modos; el peor es `sobreVerde` sobre verde en claro, 5,17:1 (4,60:1 bajo el grano). El nombre en el login mide 13,56:1 en claro y 15,26:1 en oscuro.
+
+**Falta:** segunda tanda; selector de archivos real y subida al bucket; inicio no se vio a 375 px (solo el login); no se probó con VoiceOver; ícono de app sigue siendo el de Expo.
+
+## App de Luca 1.0 (segunda tanda)
+
+**Ajustes de la primera:** en oscuro, Luca de 160 pt o menos se apoya en un sello redondo de papel claro con borde maíz (el halo no alcanzaba para brazos y piernas); login reequilibrado, sin hueco abajo; el contenido termina con aire sobre el botón fijo; botones de Google (blanco en claro, #131314 en oscuro) y Apple (negro en claro, blanco en oscuro) con su logo; poses nuevas donde dicen algo (`lee`, `piensa`, `atento`, `sorprendido`, `pulgar`, `muestra`, `espera`).
+
+**Pantallas nuevas:** Aprender con los 12 módulos como camino (portada, medalla, candado si `publicado: false`, Luca creciendo con `crecimiento/`), ficha de módulo, reproductor de lección que pinta los ocho tipos de `Paso` con respuesta inmediata, háptica, celebración y medalla al cumplir la acción; lección de la prima (apuesta, cuenta, orden, reparto, plan) con los números de la persona; Documentos (lista, subir otro, documento explicado con renglones que se abren); decisión (chat, dos papeles, lectura, adivinar, comparador con plazos que recalculan con `costoTarjeta`, `costoPagoMinimo` y `costoPrestamo`, elegir y justificar, cierre); Sobre mí editable y "borrar todo" con confirmación.
+
+**Contenido:** el único punto de carga es `fuente.modulos()`, que hoy llama a `modulosPara(perfil, hoy)` de `@makers/contenido`. Todos los módulos vienen con `publicado: false`; **en desarrollo hay un interruptor en Aprender ("abrir los módulos sin publicar") que viene encendido** y deja recorrer el módulo 2. No existe en producción. También en desarrollo, "ver los ocho tipos de paso" abre una lección de prueba con todos los tipos, porque el contenido real aún no usa `comparar`.
+
+**Verificado en el simulador de iOS (iPhone 17 Pro):** recorrido completo en oscuro (login a decisión, lecciones, medalla, borrar todo) y las pantallas principales en claro; 51 capturas en `apps/mobile/capturas/tanda-2/`. Contraste: los colores nuevos salen de los mismos tokens ya medidos (peor texto 5,17:1).
+
+**No verificado:** VoiceOver; Android; pantallas de 375 pt; letra grande en las pantallas nuevas; un botón dentro de una hoja con el campo enfocado a veces pide dos toques en el simulador.
+
+## App de Luca 1.0: fase 4 (datos reales y web)
+
+**Fuente de datos.** `lib/datos/api.ts` implementa `FuenteDeDatos` con el cliente tipado `hc<AppType>`: perfil, eventos, progreso, decisiones (crear, conversar con NDJSON, cerrar), `DELETE /yo` y documentos. Subir un documento: selector (`expo-document-picker`) o cámara (`expo-image-picker`), archivo al bucket privado `documentos` en `<user_id>/...`, fila en `documents`, `POST /documentos/:id/leer`, y `/explicar` al abrirlo. La lista de documentos sale de `documents` y `GET /documentos/:id`. El contenido de Aprender sigue saliendo de `@makers/contenido` en la app. `lib/datos/contexto.tsx` elige la fuente por sesión y se monta de cero al cambiar de persona o de modo.
+
+**Modo demostración.** `EXPO_PUBLIC_MODO_DEMO=si` muestra "Probar sin cuenta" en el login (en desarrollo siempre está): sesión local con los datos ficticios de Valentina, sin tocar Supabase ni la API, y empieza de cero cada vez. Con cuenta real no hay datos ficticios: una cuenta nueva empieza vacía y pasa por conocerte; quien ya tiene salario guardado entra directo al inicio.
+
+**Errores.** `lib/datos/errores.ts` traduce cada falla a `sin-conexion`, `tope` (429, mensaje propio), `sesion`, `archivo` o `servidor`, con texto llano. `components/problema.tsx` los muestra con `escenas/sin-conexion` o Luca atento, y "Intentar de nuevo". Carga inicial, lectura, explicación, subida, decisión, cierre y borrar todo tienen su estado de error.
+
+**Confirmar lo leído** muestra los renglones tal como los leyó la API, con aviso cuando la confianza es media o baja, y se corrigen en el mismo lugar. Empresa, día de pago y fecha de ingreso se piden aparte (el desprendible real no los trae en renglones) porque sin ellos no hay fechas. En la decisión, si la lectura no trae saldo o tasas, la persona los escribe.
+
+**Navegación.** `_layout.tsx` es una guarda: cada estado tiene sus rutas y, si la actual no es del estado, reemplaza la pila. Usa `setTimeout` y espera a `useRootNavigationState().key`, porque en web con la pestaña en segundo plano `requestAnimationFrame` no corre y el router procesaba la URL inicial después del primer reemplazo.
+
+**Web.** `app.json` con `web.output: "single"` (SPA) y `apps/mobile/vercel.json` con install desde la raíz, `expo export -p web`, salida `dist` y reescritura de todas las rutas a `/`. En pantallas de 640 px o más, la app es una columna de teléfono centrada sobre el papel de la marca. `npx expo export -p web` sale sin errores (7 MB) y el paquete no lleva secretos.
+
+**Recorrido con datos reales** (API local con `AI_PROVIDER=mock`, Supabase `makers-dev`, usuario `.test` creado y borrado al final, web a 375 px y a 1440 px): autorización, subida del PDF de `evals/fixtures` al bucket, lectura, confirmación con aviso de confianza y corrección, preguntas, inicio con prima de $900.000 calculada por la API, una lección (progreso guardado), decisión con conversación en streaming, dos papeles, datos faltantes escritos a mano, cierre guardado en `decisions`, y borrar todo: tablas y bucket en cero. Sin conexión: pantalla de problema y recuperación al volver la API. Capturas en `apps/mobile/capturas/fase-4/`.
+
+**No verificado:** ingreso real con Google y con código al correo en el navegador (Google no está activo en Supabase; el código depende de la plantilla de correo), el tope 429 en vivo, la app nativa con la API (solo web), el modelo real (solo el simulado). Con la ventana de Claude sin mostrar, algunas transiciones de pantalla no terminaban en el navegador de pruebas; el contenido sí estaba y en pantalla visible funcionaron.
+
+**Para publicar la web** (quien tenga la cuenta de Vercel): proyecto nuevo con Root Directory `apps/mobile` (toma `vercel.json`), `ENABLE_EXPERIMENTAL_COREPACK=1`, y las variables de `.env.example`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_API_URL` (dominio de la API) y `EXPO_PUBLIC_MODO_DEMO`. En la API, `ORIGENES_PERMITIDOS` con el dominio de la web. En Supabase, Authentication > URL Configuration: el dominio de la web en Site URL y Redirect URLs (`https://<dominio>/**`), y activar Google si se va a usar.
+
+**Falta:** el plan de la prima vive solo en el teléfono (la API no tiene dónde guardarlo); un enlace directo a una ruta interna funciona, pero si los datos todavía cargan, la persona ve el problema o el inicio primero.
+
+## App de Luca 1.0: pasada final (20 de noviembre de 2026)
+
+**Ícono y arranque.** iOS usa `assets/images/icon.png` (antes el `expo.icon` de la plantilla), Android el ícono adaptable sobre maíz `#D99A2B`, la web su favicon, y el arranque las piezas de `assets/marca/splash-*`.
+
+**Accesibilidad.** En esta versión de RN-web `accessibilityState` no llega al DOM, así que la app usa props `aria-*` (`aria-selected`, `aria-checked`, `aria-expanded`, `aria-disabled`, `aria-busy`), que también sirven en iOS y Android. Además:
+- Las opciones dicen "Correcta", "No es esta" o "Elegido", y el ordenar dice el puesto.
+- El deslizador funciona con flechas, PageUp/PageDown e Inicio/Fin, y anuncia su valor.
+- El reparto dice cuánto tiene cada destino.
+- La hoja inferior tiene nombre, el velo no es un segundo "Cerrar" y el foco no sale de ella.
+- Las imágenes decorativas están ocultas al lector y el foco visible es de 3 px.
+- Las pantallas de fondo quedan fuera del orden del teclado.
+
+Revisado en web con el árbol de accesibilidad: no hay controles sin nombre ni objetivos de menos de 44 px.
+
+**Pantallas chicas.** De login al cierre de la decisión, incluidas las 4 lecciones de prima y los 8 tipos de paso, sin texto cortado ni scroll horizontal a 320 y 375 px. A menos de 360 px de ancho las etiquetas de las pestañas bajan a 12 pt. En web ancha la app va en una columna centrada.
+
+**Contraste**, medido en el DOM con el color real sobre el fondo real:
+- Mínimo en texto: 5,17:1 en claro y 6,42:1 en oscuro.
+- La opción descartada subió de opacidad 0,55 a 0,7, porque en claro quedaba en 3,7:1 y ahora queda en 5,9:1.
+- El maíz sobre fondo claro (2,1:1) solo se usa con contorno oscuro.
+- `lineaSuave` solo se usa en bordes que no llevan información.
+
+**Movimiento.** Revisado con los estándares de review-animations:
+- La medalla entra desde 0,6 y no desde 0.
+- La hoja sale con curva de cajón y no con ease-in.
+- Lo demás cumple (pulsación de 160 ms o resorte, sacudida de 50 a 70 ms, resortes interrumpibles) y respeta "Reducir movimiento". No se agregaron animaciones nuevas.
+
+**Anti plantilla.** Cero rayas largas, cero mayúsculas espaciadas, cero textos genéricos. Los errores hablan en la voz de Luca y dicen qué hacer, y el estado vacío de documentos tiene su escena. Se cambió "Irme a vivir sola" por "Vivir por mi cuenta". En el contenido del módulo de prima no hubo nada que reportar.
+
+**Producción.** https://luca-demo-delta.vercel.app recorrida con "Probar sin cuenta" a 375 px, de login al cierre de la decisión: todo responde 200/304, sin errores de consola y sin llamadas a la API ni al modelo. En escritorio la columna está centrada. Esta versión todavía no tiene los arreglos de esta pasada.
+
+**Letra del sistema al máximo** (iPhone 16e, accesibilidad XXXL, claro): recorrido completo en el simulador, del login al cierre de la decisión, pasando por una lección, documentos, Sobre mí y la prima. `useLetraGrande()` (`fontScale` de 1,6 o más) en `constants/tema.ts` reacomoda las filas que partían palabras ("desprendi/ble", "présta/mo", "$300.00/0"):
+- La burbuja de Luca, la tarjeta de crecimiento y los módulos de Aprender ponen la imagen encima.
+- En los renglones del documento, las filas editables, los caminos de la decisión y la comparación, el monto baja debajo de la etiqueta.
+- "Nuevo" en Documentos baja debajo del título.
+- La ilustración de "Subir mi desprendible" se oculta.
+- Las fichas de tamaño fijo (PDF, números de orden, fecha de "Lo que viene", fecha en Listo) topan su texto, porque el dato también va en la etiqueta accesible.
+- El encabezado "Lo que viene" envuelve y el estado de cada papel en la decisión usa dos líneas.
+
+**No verificado:**
+- Android: no hay SDK ni emulador en este Mac.
+- VoiceOver real. Se revisó el árbol de accesibilidad en web.
+
+## App: Configuración (para el build 3)
+
+**Dónde:** "Configuración" es la última fila de Sobre mí y abre su propia pantalla (`app/configuracion.tsx`). Sobre mí es "lo que Luca sabe de ti"; la apariencia y la cuenta son de la app, no de la persona, y así esa pestaña queda con un solo trabajo. Cerrar sesión, borrar todo y borrar mi cuenta se mudaron tal cual (misma lógica y mismas hojas de confirmación).
+
+**Apariencia** ("Cómo me ves"): Automático, Clara u Oscura.
+- `lib/apariencia.ts` guarda la elección en `expo-secure-store` y la aplica con `Appearance.setColorScheme`. En RN 0.88, `'auto'` quita la elección y vuelve a seguir al sistema (verificado en `Libraries/Utilities/Appearance.js`).
+- Se aplica al importar el módulo desde `_layout`, antes del primer render: al abrir no parpadea.
+- Para lectores de pantalla, el selector es un `radiogroup` con `radio` y `aria-checked`.
+- En web, RN-web no trae `setColorScheme`, así que la sección no se muestra y la web sigue al navegador.
+
+**Al pie:** versión (`expo-constants`), build nativo (`Constants.platform.ios.buildNumber` o `android.versionCode`) e id corto de la actualización (`expo-updates`). El id solo aparece fuera de desarrollo y si la app no está corriendo el paquete embebido. No hay dependencias nuevas.
+
+**Verificado** en iPhone 16e con Expo Go (capturas en `apps/mobile/capturas/configuracion/`, fuera de git):
+- La pantalla en claro y en oscuro.
+- Cambiar a Oscura en vivo.
+- Cerrar Expo Go y reabrir: queda oscura desde el primer cuadro con el sistema en claro.
+- Automático siguiendo al simulador: claro, oscuro y de nuevo claro.
+- En web, la sección se esconde, la cuenta y la versión salen, y no hay errores en la consola.
+
+**No verificado:**
+- El número de build y el id de actualización en un build real. Expo Go no los trae, así que se ven en el build 3.
+- VoiceOver real.
+- Android.
+
+**Falta un ícono de engranaje** en `assets/iconos` para la fila (hoy usa la flecha). Es trabajo de diseño.
+
+## Backend de Luca 1.0
+
+**Cuentas** (`packages/core/src/cuentas.ts`): neto del mes, prima, cesantías e intereses en año de 360 días, tarjeta diferida, pago mínimo (supuesto: 36 cuotas), préstamo de cuota fija con seguro, porcentaje del sueldo y `eventosDePlata(perfil, hoy)`. Leen las cifras legales de `conocimiento` en la fecha de la cuenta.
+
+**Normas** (`packages/conocimiento`): aportes del empleado a salud y pensión, Fondo de Solidaridad Pensional, fechas de pago de prima, cesantías e intereses, tasa de intereses de cesantías y tasa de usura de noviembre de 2026. Todas con fuente oficial y **pendientes de verificación de una persona**. La usura vence el 30 de noviembre: el 1 de diciembre el CI se pone en rojo hasta cargar la nueva.
+
+**Rutas** (`apps/api/src/app.ts`, todas con sesión):
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /perfil`, `PUT /perfil` | Lee y guarda el `PerfilFinanciero` (las deudas se reemplazan completas) |
+| `POST /documentos/:id/leer` | Lee con IA un documento ya subido al bucket y registrado en `documents`; devuelve `DocumentoLeido` |
+| `GET /documentos/:id` | La lectura guardada |
+| `POST /documentos/:id/explicar` | Llena `explicacion` en cada renglón |
+| `GET /eventos` | `EventoDePlata[]` de "Lo que viene" |
+| `GET /progreso`, `POST /progreso` | Lee y suma lecciones y medallas |
+| `POST /decisiones` | Crea una decisión con la pregunta |
+| `POST /decisiones/:id/conversar` | Conversación con `acompanar_decision` (NDJSON como `/ai/run`); la app manda el historial y los documentos sumados |
+| `POST /decisiones/:id/cerrar` | La persona registra su camino, motivos y nota |
+| `DELETE /yo` | Borra todo lo que Luca sabe de la persona (conserva la cuenta y las autorizaciones) |
+| `DELETE /cuenta` | Lo mismo y además borra el usuario de Supabase Auth. Es la que llama el botón "Borrar mi cuenta" que pide Apple (204; después, cerrar la sesión en la app) |
+
+Las rutas con IA respetan el tope diario.
+
+**Falta para el backend:**
+
+3. Correr los evals contra el modelo real cuando haya llave (`AI_PROVIDER=bedrock pnpm eval`, con las variables de Bedrock en el entorno).
+4. Auxilio de transporte: con salario hasta 2 SMMLV, `eventosDePlata` devuelve los montos en null porque la norma de 2026 no se confirmó. Es justo el rango de mucha gente de la persona foco.
+5. Que una persona verifique las normas y cambie `verificadoPor`.
+
+## Producción (16 de noviembre de 2026)
+
+Espacio de Vercel `juan-david-torres-casas-projects` (Hobby). Ningún dominio propio ni recurso de pago.
+
+| Proyecto | URL | Root Directory | Variables de producción (solo nombres) |
+|---|---|---|---|
+| `luca-api` | https://luca-api-flax.vercel.app | `apps/api` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secreta), `ANTHROPIC_API_KEY` (secreta), `AI_PROVIDER=anthropic`, `TOPE_DIARIO_USD`, `ORIGENES_PERMITIDOS` (la web y `http://localhost:8081`), `ENABLE_EXPERIMENTAL_COREPACK=1` |
+| `luca-demo` | https://luca-demo-delta.vercel.app | `apps/mobile` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_API_URL` (la API), `EXPO_PUBLIC_MODO_DEMO=si`, `ENABLE_EXPERIMENTAL_COREPACK=1` |
+
+Sin `AI_MODELO`: todos los agentes usan el predeterminado, Haiku 5.5. Node 24 en ambos. Las dos construyen en Vercel desde el código (no se sube una carpeta ya exportada).
+
+**Cómo volver a publicar** (no hay integración con GitHub, a propósito: ver `decisiones.md`). Desde una copia limpia del commit, para que no suba nada fuera de git:
+
+```bash
+D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && cd "$D"
+vercel link --yes --scope juan-david-torres-casas-projects --project luca-api && vercel deploy --prod --yes
+# para la web, en otra copia: --project luca-demo
+```
+
+`vercel link` crea un `.env.local` con un token temporal de Vercel en esa carpeta; se borra con la carpeta.
+
+**Verificado:**
+
+- API: `GET /health` da 200 con `{"ok":true,"proveedor":"anthropic"}`; `GET /perfil` sin token da 401; la consulta previa de CORS devuelve `access-control-allow-origin` para la web y para `http://localhost:8081`, y no lo devuelve para otro origen.
+- Web: el paquete trae la URL de la API y la de Supabase, y ninguna llave secreta (lo que coincide con `sb_secret` es código de supabase-js). En el navegador a 375 px: carga el login, "Probar sin cuenta" recorre autorización, conocerte, confirmar, preguntas y listo hasta inicio con "Lo que viene"; consola sin errores. Una ruta interna (`/inicio`) responde 200.
+- Primera llamada real (local, `pnpm --filter @makers/api humo` con `AI_PROVIDER=anthropic`): estado `ok`, `claude-haiku-5-5`, 3.491 tokens de entrada y 544 de salida, US$0,0006, 4,2 s. Los cuatro renglones coinciden con el PDF ficticio (salario 3.600.000, salud 144.000, pensión 144.000, neto 3.312.000), todos con confianza alta. `humo` ahora imprime la salida.
+- Punta a punta contra producción, con un usuario `@luca.test` creado por la API de administración: autorización, perfil, subida del PDF al bucket con el token de la persona, lectura real (200, mismos cuatro renglones), confirmación, `GET /eventos` con sueldo 30 nov, prima 20 dic $900.000, intereses 31 ene $27.000 y cesantías 14 feb, una fila en `ai_runs` (`leer_documento`, `claude-haiku-5-5`, `anthropic`, `ok`, 3.491/592 tokens, US$0,000645), `DELETE /yo` 204 con tablas y bucket en cero, y usuario borrado sin archivos restantes.
+
+**20 de noviembre de 2026:** web (`luca-demo`) publicada de nuevo desde `4e179c3` con la pasada final; la API no cambió. Verificado en https://luca-demo-delta.vercel.app a 375 px: favicon de Luca (no el de Expo), estilo de foco visible (`#luca-foco`) cargado, recorrido con "Probar sin cuenta" de login a inicio con "Lo que viene", consola sin errores y ninguna petición a la API ni a Supabase. Sin llamadas al modelo ni cuentas nuevas.
+
+**20 de noviembre de 2026, más tarde:** API (`luca-api`) publicada de nuevo desde `d11cf34`, que trae `DELETE /cuenta`. Juan David la autorizó en la sesión de despliegue, porque el clasificador de permisos la había bloqueado. El despliegue quedó en Ready, el alias `luca-api-flax.vercel.app` apunta a él y `/health` da 200. La ruta está en el `app.ts` de la copia que se subió. No se probó con un token real: sin sesión, cualquier ruta responde 401, así que esa prueba queda para el build 4. La web no se volvió a publicar y no tiene la pantalla de Configuración.
+
+**Gasto real en modelo:** dos llamadas, unos US$0,0013 en total.
+
+**Sin probar en producción:** ingreso real con Google o con código al correo (falta la URL en Supabase), la explicación de renglones y la decisión con el modelo real, el tope 429 en vivo, los evals contra el modelo real.
+
+**Para Juan David** (Supabase > Authentication > URL Configuration): agregar en Redirect URLs `https://luca-demo-delta.vercel.app/**`. Si se quiere que sea la dirección principal, poner `https://luca-demo-delta.vercel.app` en Site URL. Para probar: abrir la web, "Seguir con correo", escribir un correo de un miembro del proyecto y entrar con el código (la plantilla Magic Link debe incluir `{{ .Token }}`). Google necesita además activarse en Providers.
+
+## Builds para teléfonos (20 de noviembre de 2026)
+
+Todo vive en `apps/mobile` y los comandos de EAS se corren desde ahí. Identificador `co.makers.luca` en iOS y Android; `ios.config.usesNonExemptEncryption: false`. Si Apple rechaza el identificador por tomado, se cambia a `com.jdtorres59.luca` en `app.json`.
+
+| Perfil de `eas.json` | Para qué | Qué sale |
+|---|---|---|
+| `preview` | Android para el equipo y quienes dan feedback | APK de distribución interna, se instala desde el enlace de EAS |
+| `production` | iPhone por TestFlight | Build de tienda. El número de compilación lo lleva EAS (`appVersionSource: remote`) y sube solo (`autoIncrement`) |
+
+Los dos perfiles fijan Node 24.22.3 y pnpm 12.21.0, porque la imagen `sdk-58` de EAS trae Node 22 y pnpm 11 y el repo pide 24 y 12. Cada perfil lee las variables del entorno de EAS con su mismo nombre (`environment`).
+
+**Variables** (en EAS, entornos `preview` y `production`; nunca en el repo): `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (visibilidad sensible), `EXPO_PUBLIC_API_URL=https://luca-api-flax.vercel.app` y `EXPO_PUBLIC_MODO_DEMO=si`. Se cargan con `eas env:set` (`env:create` está obsoleto). Cargadas el 20 de noviembre en el proyecto de EAS `@jdtorres59/makers` (cuenta personal de Juan David; `projectId` y `owner` en `app.json`). El entorno `development` está vacío.
+
+**Cómo lanzar cada build:**
+
+```bash
+cd apps/mobile
+npx eas-cli@latest build -p android --profile preview
+npx eas-cli@latest build -p ios --profile production --auto-submit
+```
+
+- Android no pide credenciales: EAS genera y guarda la llave de firma.
+- iPhone: la primera vez lo corrió Juan David porque pidió su Apple ID y el código de dos pasos. Ya quedó todo guardado en EAS, así que los siguientes builds con `--auto-submit` no deberían pedir nada:
+  - Certificado de distribución y perfil de aprovisionamiento (equipo B5PBFJ579Z, individual), los dos vencen el 20 de noviembre de 2027.
+  - App en App Store Connect con ASC App ID `6837405983` (en `submit.production.ios.ascAppId` de `eas.json`). "Luca" estaba tomado y quedó como "Luca (eec821)"; el nombre se cambia en App Store Connect.
+  - Llave de la API de App Store Connect con rol `APP_MANAGER` (el de menos permisos), guardada en EAS.
+  - Grupo interno de TestFlight "Team (Expo)", con Juan David adentro.
+- Para mandar a TestFlight un build que ya existe: `npx eas-cli@latest submit -p ios --id <id del build>`. Apple tarda unos 10 a 15 minutos en procesarlo.
+- Si Apple publica un acuerdo nuevo del programa de desarrolladores, los builds fallan con "agreement updates that must be resolved" hasta que Juan David lo acepte en https://developer.apple.com/account. Pasó el 20 de noviembre.
+- Los comandos se corren desde una copia que tenga esta configuración. La primera vez se corrió desde la copia principal en `v1`, que todavía no la tenía, y EAS generó un `eas.json` por defecto; se descartó.
+- Plan gratis de EAS: 15 builds de iOS y 15 de Android al mes. Usados el 20 de noviembre: 2 de iOS y 2 de Android.
+
+**Límite de este Mac:** SDK 58 pide Xcode 26.4 o más nuevo y el Mac tiene 26.1.1. Por eso `npx expo run:ios --configuration Release` falla (un error de concurrencia de Swift en `expo-modules-jsi`), y el respaldo `eas build --local` también fallaría. Los builds van por la nube de EAS, que usa Xcode 27.1. Para compilar en local hay que actualizar Xcode a 26.4 o más. Tampoco hay SDK de Android en el Mac.
+
+**Primeros builds (20 de noviembre, desde `eabe8c1`):**
+
+- Android `preview`, versión 1.0.0 (versionCode 1): página de instalación https://expo.dev/accounts/jdtorres59/projects/makers/builds/83a3ae20-7e05-43b0-9ec7-c3cb72890e8b y APK directo https://expo.dev/artifacts/eas/LVOAUunvRWLh1nZIInVZQsRTwuGiS7JInyaffldSYeo.apk. Para instalarlo, el teléfono tiene que permitir apps de fuentes desconocidas. Tardó 30 minutos, casi todo en la cola del plan gratis.
+- iPhone `production`, versión 1.0.0 (build 2): compiló en EAS en 6 minutos y se subió a App Store Connect (https://appstoreconnect.apple.com/apps/6837405983/testflight/ios). Para que el equipo lo instale: en TestFlight, agregar testers internos (tienen que ser usuarios de la cuenta de App Store Connect) o un grupo externo con enlace público. El primer build externo pasa por una revisión corta de Apple.
+
+**Verificado el 20 de noviembre:**
+
+- `expo-doctor` 20/20, después de alinear `expo`, `expo-router`, `expo-web-browser` y `@expo/ui` con `npx expo install --fix`.
+- Los pods de iOS se instalan completos. Prebuild de iOS y de Android con `co.makers.luca`. `expo export` de Android compila.
+- En Expo Go en modo producción (`--no-dev --minify`, con las 4 variables): aparece "Probar sin cuenta" y el recorrido llega al inicio sin errores.
+- typecheck, test, eval y lint.
+
+**No verificado:**
+
+- La compilación nativa en local (ver el límite).
+- El ingreso real en el teléfono. Con Google, la app nativa regresa por el esquema `makers://` (`Linking.createURL`), que hay que permitir en Redirect URLs de Supabase. El código al correo no lo necesita.
+
+### Fase B (20 de noviembre; va en la tercera tanda)
+
+En la rama `claude/builds-9b928c`, encima de `v1` (`2cee698`). No se lanzó ningún build: primero Juan David prueba el build 2 en su iPhone y lo que salga entra en el build 3.
+
+**Ingreso con Apple nativo en iOS** (`src/app/login.tsx`): `expo-apple-authentication` con `signInAsync` y `supabase.auth.signInWithIdToken({ provider: 'apple', token })`, como dice la guía vigente de Supabase para Expo (sin nonce; el nombre se guarda en la cuenta solo la primera vez, que es cuando Apple lo manda). `ios.usesAppleSignIn: true` y el plugin en `app.json`. Cancelar la hoja de Apple no muestra nada; cualquier otro error de Apple sale en la voz de Luca. En Android y web, Apple sigue por OAuth.
+
+**Botones solo para proveedores activos:** `EXPO_PUBLIC_INGRESO_GOOGLE` y `EXPO_PUBLIC_INGRESO_APPLE`, en `.env.example` y en EAS. Con `si` el botón aparece en todas partes. Apple acepta además `ios`: solo el ingreso nativo del iPhone. En EAS cada una es una sola variable compartida entre `preview` y `production`: al cambiarla, cambia en los dos. Desde el 20 de noviembre Apple está en `ios`, lo que en Android no tiene efecto, y Google sigue en `no`, porque su app en Google Cloud está en modo de prueba y solo deja entrar a un usuario. La web en Vercel también lee estas variables: hay que agregarlas allá cuando se active un proveedor.
+
+**Apple en el iPhone, activado el 20 de noviembre** (detalle en "Tercera tanda"):
+
+1. Supabase > Authentication > Sign In / Providers > Apple: activo, con `co.makers.luca` en Client IDs y sin llave secreta. Para probar en Expo Go habría que agregar también `host.exp.Exponent`.
+2. EAS: `EXPO_PUBLIC_INGRESO_APPLE` en `ios`.
+3. Sign in with Apple quedó activo en el App ID con el build 4 de iPhone, y la actualización `01a1fb9b` prende el botón sin build nuevo.
+4. Apple en Android y web (valor `si`) necesita además la configuración OAuth web de Apple (Services ID y una llave secreta que se renueva cada 6 meses).
+
+**Google, revisado el 20 de noviembre:** en Supabase el proveedor está activo, con Client ID y secreto. En Google Cloud (proyecto `luca-514914`, Google Auth Platform) la app está en estado "Prueba": solo entran los usuarios de prueba, que hoy son 1. "Publicar app" está deshabilitado hasta completar la información de marca. Los campos vacíos son la página principal y el vínculo a la política de privacidad; nombre, correo de asistencia y contacto ya están. Con solo los alcances básicos (correo y perfil) no hace falta la verificación de Google, siempre que no se suba un logo. Mientras tanto, `EXPO_PUBLIC_INGRESO_GOOGLE` sigue en `no`. Para el equipo basta con agregarlos como usuarios de prueba (hasta 100).
+
+**Borrar mi cuenta** (desde `5e75007` está en Configuración > Tu cuenta, a la que se entra desde Sobre mí): confirmación, `DELETE /cuenta` y cierre de sesión. En la demostración solo sale. **Dependencia:** la API publicada tiene que tener `DELETE /cuenta`, o el botón falla. Según la sesión de infraestructura, ya está desplegada (ver "Tercera tanda").
+
+**Actualizaciones sin build nuevo:** `expo-updates` con `updates.url` de EAS, un canal por perfil (`preview` y `production` en `eas.json`) y `runtimeVersion` con la política `fingerprint`, que la doc recomienda para que una actualización no llegue a un binario con otro código nativo: cualquier cambio nativo (un módulo nuevo, un plugin, el SDK) cambia el fingerprint y exige build nuevo. Los builds 1 y 2 no tienen `expo-updates`, así que no reciben actualizaciones; empiezan a recibirlas desde el build 3. En la Fase B no se publicó ninguna; la primera es la de Apple, en la tercera tanda. Para publicar después de que alguien tenga el build 3:
+
+```bash
+cd apps/mobile
+npx eas-cli@latest update --channel preview --environment preview --message "qué cambió"
+```
+
+**Verificado el 20 de noviembre:** typecheck, 63 pruebas, 7 evals, lint y `expo-doctor` 20/20. `expo export` de iOS y Android compila. Prebuild: entitlement de Sign in with Apple en iOS y URL de actualizaciones con `runtimeVersion` fingerprint en iOS y Android. En Expo Go en modo producción: sin variables de ingreso solo aparecen el correo y "Probar sin cuenta"; con `EXPO_PUBLIC_INGRESO_APPLE=ios` aparece Apple (y Google no), abre la hoja nativa de Apple y, al cerrarla sin cuenta en el simulador, muestra el aviso en español; "Borrar mi cuenta" en la demostración muestra su confirmación y vuelve al login.
+
+**No verificado:** un ingreso real con Apple (el simulador no tiene cuenta de Apple y Supabase no tiene Apple activo), `DELETE /cuenta` contra una API con la ruta, y que una actualización llegue a un build (no hay build con `expo-updates`). Apple pide que el botón diga "Continuar con Apple" o "Iniciar sesión con Apple"; hoy dice "Seguir con Apple", lo que puede importar en la revisión de la App Store, no en TestFlight.
+
+### Tercera tanda (20 de noviembre, desde `v1` en `5e75007`)
+
+Trae la Fase B y la pantalla de Configuración. Los builds salieron con las dos variables de ingreso en `no`. Después, una actualización prendió Apple en el iPhone (ver abajo).
+
+- **Android `preview`**, versión 1.0.0 (versionCode 1), canal `preview`, fingerprint `966f739`. Build `722be335-055f-4e3c-84d7-7d6f7f08d19d`, terminado en 24 minutos. Página de instalación: https://expo.dev/accounts/jdtorres59/projects/makers/builds/722be335-055f-4e3c-84d7-7d6f7f08d19d. APK directo: https://expo.dev/artifacts/eas/DEf9Ajbk7g5nsOqzniPkEdqNzPZm7LIDqZeDoV-LULM.apk. Tiene el mismo versionCode que el primer APK; si el teléfono no deja instalarlo encima, hay que desinstalar el anterior.
+- **iPhone `production`**, versión 1.0.0 (build 4), canal `production`, fingerprint `fc875ff`. Build `72866502-ec7c-4821-ad8c-14be0b869be6`, terminado en 6 minutos. Envío `d61527f3-40f5-41fc-bafe-252e2b414df5` en estado Succeeded: subido a App Store Connect y metadatos de TestFlight actualizados. Sale como build 4 y no 3 porque un primer intento subió el número y se canceló en la pregunta de la cuenta de Apple, sin crear build. Juan David lo lanzó desde su terminal: entró a Apple y EAS activó Sign in with Apple en el App ID y regeneró el perfil.
+
+**Verificado antes de lanzar:** typecheck, 63 pruebas, 7 evals, lint, `expo-doctor` 20/20 y `expo export` de iOS y Android. Para que pase typecheck hay que regenerar los tipos de rutas, que no están en git: basta con correr `expo start` una vez. Después de lanzar: los dos builds en FINISHED (`eas build:view`) y el envío en Succeeded (página del envío en expo.dev).
+
+**Actualización "Ingreso con Apple en iPhone" (20 de noviembre):** cambia solo `EXPO_PUBLIC_INGRESO_APPLE` a `ios`; el código es el del build 4 (commit `1f0215e`, que frente a `5e75007` solo toca este archivo). Juan David la publicó desde su terminal, porque el clasificador de permisos bloqueó a la sesión de builds:
+
+```bash
+cd apps/mobile
+npx eas-cli@latest update --channel production --platform ios --environment production --message "Ingreso con Apple en iPhone"
+```
+
+- Grupo `8fb5b290-ea30-49fc-acab-18f899ba140f`, id de iOS `01a1fb9b-6df8-7bae-9837-db219a6845f5`, rama y canal `production`.
+- Runtime `fc875ff0bc73899b6f38a8528b7a77a860ed39cf`, la misma del build 4. Antes de publicar coincidió con `npx expo-updates runtimeversion:resolve --platform ios`; después, `eas channel:view production` mostró el canal apuntando a ese grupo.
+- Un export de iOS con las variables de `production` (`eas env:exec production`) trae `{google:"no",apple:"ios"}` en el bundle.
+- Llega así: la app la baja en la primera apertura y la aplica en la segunda.
+
+**Por verificar en el teléfono:**
+
+- Que Apple termine de procesar el build 4 y aparezca en TestFlight.
+- Abrir la app, cerrarla y abrirla de nuevo: al pie de Configuración debería decir "Versión 1.0.0 · build 4 · actualización 01a1fb9b". En Android, "build 1" y sin actualización.
+- Que aparezca "Seguir con Apple" y que un ingreso real con Apple funcione.
+- Cambiar la apariencia (Automático, Clara, Oscura) y que se mantenga al cerrar y abrir la app.
+- "Borrar mi cuenta" con una cuenta de prueba. Según la sesión de infraestructura, la API publicada ya tiene `DELETE /cuenta`. No lo comprobé: la API pide sesión antes de buscar la ruta, así que sin sesión cualquier ruta responde 401.
+
+## Despliegue de la API en Vercel (instrucciones originales)
+
+La API sale como una sola función de Vercel. `pnpm build` en `apps/api` empaqueta `src/index.ts` con esbuild en `dist/server.js`: los paquetes `@makers/*` son TypeScript sin compilar y Vercel no los ejecutaría tal cual. `hono` queda por fuera del paquete porque Vercel busca el archivo de entrada por la línea `from "hono"`. `apps/api/vercel.json` fija el preset Hono, el build y la carpeta `dist`. `pnpm dev:api` no cambia.
+
+Comprobado en local: el `dist/server.js` empaquetado, servido con Node 24, pasó el recorrido completo contra `makers-dev` con el proveedor simulado. Incluye NDJSON de `/ai/run` y de `conversar`, la consulta previa de CORS y la limpieza en cero. No se ha desplegado.
+
+**Pasos para desplegar** (quien tenga la cuenta de Vercel):
+
+1. En Vercel: Add New > Project > importar el repo de GitHub.
+2. **Root Directory: `apps/api`**. Framework: Hono (lo toma de `vercel.json`). Build, Output e Install: dejar lo que trae `vercel.json` y lo que detecta Vercel (pnpm, por el `pnpm-lock.yaml` de la raíz).
+3. Rama de producción: la que se vaya a publicar (hoy `v1`).
+4. Variables de entorno (Settings > Environment Variables), solo en el panel y nunca en el repo:
+   - `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (marcar como Sensitive)
+   - `AI_PROVIDER=bedrock`, `BEDROCK_REGION`
+   - `BEDROCK_AWS_ACCESS_KEY_ID` y `BEDROCK_AWS_SECRET_ACCESS_KEY` (Sensitive), o `AWS_BEARER_TOKEN_BEDROCK`
+   - Opcionales: `BEDROCK_MODELO_PRINCIPAL` y `BEDROCK_MODELO_ECONOMICO` (si la cuenta usa otro ID), y `AI_MODELO=economico` mientras se prueba barato
+   - `TOPE_DIARIO_USD` (por ejemplo `0.5`)
+   - `ORIGENES_PERMITIDOS`: la URL pública de la app web, separadas por comas si son varias
+   - `ENABLE_EXPERIMENTAL_COREPACK=1`, para que Vercel use la versión de pnpm de `packageManager`
+5. Deploy. Revisar `https://<dominio>/health`: debe responder `{"ok":true,"proveedor":"bedrock"}`.
+6. En la app web, `EXPO_PUBLIC_API_URL` apunta a ese dominio.
+
+**Límites de Vercel que importan:**
+- Una función dura máximo 300 s en Hobby (Pro: 300 s por defecto, configurable hasta 800 s). El streaming cuenta dentro de ese tiempo. Una conversación larga con varias rondas de herramientas en Opus podría acercarse; si pasa, se sube `maxDuration` en Pro o se baja el esfuerzo.
+- El cuerpo de una petición no puede pasar de 4,5 MB. No afecta a los documentos, porque la app los sube directo a Supabase y la API los descarga.
+- La función corre en `iad1` (us-east-1) por defecto, la misma región de Supabase.
+
+**Prueba de humo del modelo real** (una sola llamada, cuesta unos centavos):
+
+```bash
+pnpm --filter @makers/api humo
+```
+
+Lee `apps/api/.env`. Llama una vez a `leer_documento` con `evals/fixtures/desprendible-ficticio.pdf` e imprime proveedor, modelo, estado, tokens y costo; si falla, también el error. No escribe en la base.
+
+## Proyecto de Supabase
+
+`makers-dev`, referencia `wktftxvnflgelkgrdkfy`, región us-east-1, en la organización personal de Juan David. La URL y la llave publicable van en `apps/mobile/.env`; la llave secreta, en `apps/api/.env`.
+
+## Qué falta para que corra de punta a punta
+
+1. **Activar Google y Apple en Supabase** (Authentication > Sign In / Providers). Google pide un cliente OAuth creado en Google Cloud; Apple pide un Services ID y una llave de la cuenta de Apple Developer. En ambos, la URL de retorno es `https://wktftxvnflgelkgrdkfy.supabase.co/auth/v1/callback`.
+2. **Agregar las URL de regreso** en Authentication > URL Configuration: `makers://**`, `http://localhost:8081/**` y, mientras se use Expo Go, `exp://**`.
+3. **Correo de login.** La plantilla "Magic Link" de Supabase (Authentication > Emails) debe incluir el código `{{ .Token }}`; por defecto solo manda un enlace. Además, el correo por defecto de Supabase solo entrega a miembros del proyecto y tiene límite por hora: para personas externas hay que configurar un proveedor de correo (SMTP).
+4. **Llave secreta de Supabase** en `apps/api/.env` (Project Settings > API Keys). Ya está puesta en la copia principal y la API arrancó con ella.
+5. **Probar el flujo completo en un celular.** Login, autorización, streaming en el teléfono y valoración nunca se han ejecutado con una sesión real.
+6. **Llave del modelo.** Será Amazon Bedrock (endpoint `bedrock-mantle`, IDs `anthropic.claude-*`). La rama de Bedrock en `proveedor.ts` está revisada contra la documentación vigente y probada solo en la construcción del cliente: ninguna llamada real se ha hecho. Primer paso con credenciales: `pnpm --filter @makers/api humo`. Los evals solo han corrido contra el proveedor simulado.
+7. **Despliegue.** API lista para Vercel (ver "Despliegue de la API en Vercel"), sin desplegar. Builds de la app con EAS, sin hacer.
+8. **Texto de autorización de datos.** Es un borrador de trabajo, no un texto legal.
+9. **CI.** El flujo de GitHub Actions está escrito y no ha corrido todavía.
+
+## Preguntas abiertas para el equipo
+
+La base las deja abiertas a propósito. Cada una indica qué toca cuando se responda.
+
+1. ¿Qué tiene que saber el producto de una persona para servirle, y de dónde lo saca? (tablas nuevas, `packages/core`)
+2. ¿Qué hace el producto cuando la persona no lo está mirando? (ejecución durable, notificaciones, canal)
+3. ¿Qué respuesta de la IA sería inaceptable? Cada una se vuelve un caso en `evals/casos.json`.
+4. ¿Quién responde por que una norma esté al día? (`packages/conocimiento`)
+5. ¿Qué evento de uso les diría que la persona aprendió o decidió algo? (tabla `events`)
+6. ¿Cuánto están dispuestos a gastar por usuario al mes en modelo? (`TOPE_DIARIO_USD`, `modelos.ts`)
+7. ¿Cuánto tiempo se conserva lo que la gente escribe y sube? (`ai_runs`, bucket `documentos`)
