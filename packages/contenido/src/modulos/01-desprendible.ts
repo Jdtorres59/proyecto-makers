@@ -10,7 +10,7 @@ import {
   type Paso,
   type PreguntaDeReto,
   topeAuxilioDeTransporte,
-  UMBRAL_RETENCION_UVT,
+  umbralRetencionUVT,
   umbralRetencion,
   umbralSolidaridad,
 } from "@makers/core";
@@ -100,6 +100,7 @@ function cifras(hoy: string) {
     solidaridad,
     smmlvSolidaridad: solidaridad / smmlv,
     retencion: umbralRetencion(hoy),
+    retencionUVT: umbralRetencionUVT(hoy),
   };
 }
 
@@ -127,7 +128,7 @@ function cuantoLlega(c: Cifras): Leccion {
       },
       {
         tipo: "estimar",
-        pregunta: "¿Cuánto crees que te llega de verdad a Nequi cada mes? No hay respuesta mala, solo curiosidad.",
+        pregunta: "¿Cuánto crees que te llega de verdad a tu cuenta cada mes? No hay respuesta mala, solo curiosidad.",
         min: PREDICCION_DESDE,
         max: BRUTO_EJEMPLO,
         paso: PREDICCION_PASO,
@@ -376,7 +377,7 @@ function excepciones(c: Cifras, hoy: string): Leccion {
             frente: "Retención en la fuente",
             reverso:
               "Es un adelanto de tu impuesto de renta que tu empresa le gira a la DIAN. No es una multa. " +
-              `Empieza cuando tu base gravable mensual supera ${UMBRAL_RETENCION_UVT} UVT (${$(c.retencion)} en ${c.año}). ` +
+              `Empieza cuando tu base gravable mensual supera ${c.retencionUVT} UVT (${$(c.retencion)} en ${c.año}). ` +
               'Ojo: esa base ya viene "depurada" (se le restan aportes y otros descuentos permitidos), así que la ves con salarios bastante más altos. ' +
               "Si te retuvieron de más, se corrige en tu declaración de renta.",
           },
@@ -815,7 +816,7 @@ export function desprendible(hoy: string): Modulo {
     promesa: "Al terminar lees tu desprendible línea por línea y sabes cuánto te queda de verdad cada mes.",
     portada: "01-desprendible",
     medalla: "01-desprendible",
-    publicado: false,
+    publicado: true,
     lecciones: [cuantoLlega(c), aDondeVan(c), excepciones(c, hoy), lineaPorLinea(c, hoy), tuNeto(c, hoy)],
     reto: retoFinal(c, hoy),
     cierre: CIERRE,

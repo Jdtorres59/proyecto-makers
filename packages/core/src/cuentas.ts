@@ -60,16 +60,14 @@ export function umbralSolidaridad(fecha: string): Pesos {
 }
 
 /**
- * Cotización total a pensión, en porcentaje del salario: 16 % (Decreto 4982 de 2007, art. 1). El trabajador pone el
- * 25 % (Ley 797 de 2003, art. 7), que es la norma `aporte_pension_empleado` (4 %); la empresa pone el resto (12 %).
- * Falta verificación humana: no es una norma de conocimiento porque un agente no las agrega. Se verifica en #13.
+ * Cotización total a pensión, en porcentaje del salario: la norma `cotizacion_pension_total` (16 %). El trabajador pone
+ * `aporte_pension_empleado` (4 %); la empresa pone el resto (12 %).
  */
-export const COTIZACION_PENSION_TOTAL = 16;
 
 /** La pensión de un mes: lo que pone el trabajador (se descuenta), lo que pone la empresa (aparte) y el total. */
 export function aportesDePension(salario: Pesos, fecha: string): { trabajador: Pesos; empresa: Pesos; total: Pesos; porcentajeTrabajador: number; porcentajeEmpresa: number } {
   const porcentajeTrabajador = norma("aporte_pension_empleado", fecha);
-  const porcentajeEmpresa = COTIZACION_PENSION_TOTAL - porcentajeTrabajador;
+  const porcentajeEmpresa = norma("cotizacion_pension_total", fecha) - porcentajeTrabajador;
   const trabajador = aplicarPorcentaje(salario, porcentajeTrabajador);
   const empresa = aplicarPorcentaje(salario, porcentajeEmpresa);
   return { trabajador, empresa, total: trabajador + empresa, porcentajeTrabajador, porcentajeEmpresa };
@@ -147,23 +145,22 @@ export function umbralAvisoRetencion(fecha: string): Pesos {
 
 /**
  * Primer rango con retención de la tabla del art. 383 del Estatuto Tributario: base gravable mensual (depurada) de
- * más de 95 UVT. Falta verificación humana: sale del texto del Módulo 1 (docs/ideas/12), no de una norma de
- * conocimiento, porque un agente no las agrega. Se verifica en #13. La UVT sí es una norma verificada.
+ * más de N UVT. Es la norma `retencion_umbral_uvt` (95), verificada en #13.
  */
-export const UMBRAL_RETENCION_UVT = 95;
+export function umbralRetencionUVT(fecha: string): number {
+  return norma("retencion_umbral_uvt", fecha);
+}
 
 /**
  * Cifras que core usa sin ser normas verificadas de conocimiento (regla de IA 4). Un módulo que las muestre no se
- * publica hasta que una persona las cargue como norma con su clave (`norma`): lo revisa contenido.test.ts. Issue #13.
+ * publica hasta que una persona las cargue como norma con su clave (`norma`): lo revisa contenido.test.ts. Hoy no
+ * queda ninguna: el 16 % de pensión y las 95 UVT se verificaron en #13.
  */
-export const CIFRAS_SIN_VERIFICAR = [
-  { nombre: "COTIZACION_PENSION_TOTAL", valor: COTIZACION_PENSION_TOTAL, norma: "cotizacion_pension_total", modulos: ["desprendible"], issue: "#13" },
-  { nombre: "UMBRAL_RETENCION_UVT", valor: UMBRAL_RETENCION_UVT, norma: "retencion_umbral_uvt", modulos: ["desprendible"], issue: "#13" },
-] as const;
+export const CIFRAS_SIN_VERIFICAR: readonly { nombre: string; valor: number; norma: string; modulos: readonly string[]; issue: string }[] = [];
 
 /** 95 UVT en pesos para la fecha: donde empieza la retención sobre la base depurada (no sobre el bruto). */
 export function umbralRetencion(fecha: string): Pesos {
-  return Math.round(UMBRAL_RETENCION_UVT * norma("uvt", fecha));
+  return Math.round(umbralRetencionUVT(fecha) * norma("uvt", fecha));
 }
 
 /** true si con ese bruto conviene avisar "aquí puede aparecer retención". Aproximado: el desprendible manda. */
