@@ -1,13 +1,19 @@
 import { type Adjunto, AGENTES, type Agente, ejecutarAgente, Explicaciones, LecturaDocumento, type Proveedor, type RegistroIA, type Turno } from "@makers/ai";
 import {
   type Bienvenida,
+  calcularRacha,
   type Decision,
   type DocumentoLeido,
   type EventoIA,
   eventosDePlata,
+  type Gamificacion,
+  gotasDeLeccion,
+  LeccionTerminada,
+  type Modulo,
   netoDelMes,
   PerfilFinanciero,
   Progreso,
+  type ResultadoDeLeccion,
   SolicitudIA,
 } from "@makers/core";
 import { type Context, Hono } from "hono";
@@ -35,11 +41,25 @@ export type Datos = {
   leerBienvenida(usuarioId: string): Promise<string | null>;
   /** Marca la bienvenida como terminada si no lo estaba y devuelve cuándo terminó. La primera vez cuenta. */
   terminarBienvenida(usuarioId: string): Promise<string>;
-  /** Borra todo lo que Luca sabe de la persona: perfil, deudas, documentos y archivos, lecturas, progreso, decisiones, ejecuciones de IA y eventos, y desmarca la bienvenida. */
+  /** Saldo de gotas y de agua (0 si la persona todavía no tiene movimientos). */
+  leerSaldos(usuarioId: string): Promise<{ gotas: number; agua: number }>;
+  /** Días con actividad, "AAAA-MM-DD" en hora de Colombia. */
+  leerDiasActivos(usuarioId: string): Promise<string[]>;
+  /** Marca un día con actividad. Repetirlo no hace nada. */
+  marcarDiaActivo(usuarioId: string, dia: string): Promise<void>;
+  /**
+   * Suma un movimiento de gotas si no existía uno con el mismo tipo y referencia (la clave única de drop_movements).
+   * Devuelve true si se sumó, false si ya estaba: así repetir o reintentar no suma dos veces.
+   */
+  sumarGotas(usuarioId: string, movimiento: MovimientoDeGotas): Promise<boolean>;
+  /** Borra todo lo que Luca sabe de la persona: perfil, deudas, documentos y archivos, lecturas, progreso, gotas, días, decisiones, ejecuciones de IA y eventos, y desmarca la bienvenida. */
   borrarTodo(usuarioId: string): Promise<void>;
   /** Borra el usuario de Supabase Auth; arrastra lo que quedaba (autorizaciones). Va después de borrarTodo, que limpia los archivos. */
   borrarUsuario(usuarioId: string): Promise<void>;
 };
+
+/** Una fila de drop_movements. `ref` es el id de la lección ("leccion") o del módulo ("reto", "reto_perfecto"). */
+export type MovimientoDeGotas = { tipo: "leccion" | "reto" | "reto_perfecto"; ref: string; gotas: number; detalle: Record<string, number> };
 
 /** Todo lo que la API necesita de afuera. En producción lo arma index.ts; en pruebas son dobles. */
 export type Dependencias = {
@@ -52,6 +72,8 @@ export type Dependencias = {
   datos: Datos;
   /** Fecha de hoy en Colombia, AAAA-MM-DD. */
   hoy(): string;
+  /** Los módulos de @makers/contenido, para saber qué pasos de una lección se califican. */
+  modulos(): Promise<Modulo[]>;
   /** Orígenes web que pueden llamar a la API (la app web vive en otro dominio). Por defecto, Expo web en desarrollo. */
   origenesPermitidos?: string[];
 };
@@ -82,6 +104,12 @@ const json = <T extends z.ZodType>(esquema: T) =>
   });
 const conId = validator("param", (valor, c) => {
   const r = Id.safeParse(valor);
+  return r.success ? r.data : c.json({ error: "Id inválido" }, 400);
+});
+/** Ids de lección y de módulo del contenido ("m0-flujo", "desprendible"). */
+const IdDeContenido = z.object({ id: z.string().regex(/^[a-z0-9-]{1,100}$/) });
+const conIdDeContenido = validator("param", (valor, c) => {
+  const r = IdDeContenido.safeParse(valor);
   return r.success ? r.data : c.json({ error: "Id inválido" }, 400);
 });
 
@@ -116,6 +144,12 @@ export function crearApp(d: Dependencias) {
   };
 
   const perfilDe = async (usuarioId: string) => (await d.datos.leerPerfil(usuarioId)) ?? PERFIL_VACIO;
+
+  /** Gotas, agua y racha de la persona. La racha la calcula core con los días guardados y la fecha de hoy en Colombia. */
+  const gamificacionDe = async (usuarioId: string, hoy = d.hoy()): Promise<Gamificacion> => {
+    const [saldos, dias] = await Promise.all([d.datos.leerSaldos(usuarioId), d.datos.leerDiasActivos(usuarioId)]);
+    return { ...saldos, racha: calcularRacha(dias, hoy) };
+  };
 
   return (
     new Hono<Entorno>()
@@ -214,6 +248,31 @@ export function crearApp(d: Dependencias) {
         await d.datos.sumarProgreso(usuarioId, c.req.valid("json"));
         return c.json(await d.datos.leerProgreso(usuarioId));
       })
+
+      // ---------- Gotas y racha (issue #7) ----------
+      .get("/gotas", async (c) => c.json(await gamificacionDe(c.get("usuarioId"))))
+      // Terminar una lección: queda en el progreso, cuenta para la racha de hoy y da sus gotas la primera vez.
+      // Devuelve el progreso completo para que la app no dependa del orden en que lleguen sus otras llamadas.
+      // Repetirla (o reintentar la llamada) cuenta para la racha pero no vuelve a dar gotas: la clave es la lección.
+      .post("/lecciones/:id/terminar", conIdDeContenido, json(LeccionTerminada), async (c) => {
+        const usuarioId = c.get("usuarioId");
+        const { id } = c.req.valid("param");
+        const leccion = (await d.modulos()).flatMap((m) => m.lecciones).find((l) => l.id === id);
+        if (!leccion) return c.json({ error: "No encontré esa lección" }, 404);
+        const ganadas = gotasDeLeccion(leccion, c.req.valid("json").respuestas);
+        // El día es el de hoy en Colombia según el servidor al recibir la llamada, nunca la fecha del teléfono: una
+        // lección terminada a las 11:59 p. m. cuya llamada llega después de medianoche cuenta para el día siguiente.
+        const hoy = d.hoy();
+        // Primero la lección y el día, después las gotas: si sumar gotas falla, la lección ya quedó terminada y
+        // reintentar es seguro (todo es idempotente).
+        await Promise.all([d.datos.marcarDiaActivo(usuarioId, hoy), d.datos.sumarProgreso(usuarioId, { leccionesTerminadas: [id], medallas: [] })]);
+        const primeraVez = await d.datos.sumarGotas(usuarioId, { tipo: "leccion", ref: id, gotas: ganadas.total, detalle: { pasos: ganadas.pasos, leccion: ganadas.leccion } });
+        const [estado, progreso] = await Promise.all([gamificacionDe(usuarioId, hoy), d.datos.leerProgreso(usuarioId)]);
+        const resultado: ResultadoDeLeccion = { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado, progreso };
+        return c.json(resultado);
+      })
+      // El reto final de un módulo (+50 y +20 si sale perfecto, gotasDelReto en core) tiene ruta cuando exista el reto
+      // (issue #9), que valida en el servidor el reto, sus preguntas, las lecciones terminadas y el umbral.
 
       // ---------- Decisiones ----------
       .post("/decisiones", json(NuevaDecision), async (c) => c.json(await d.datos.crearDecision(c.get("usuarioId"), c.req.valid("json")), 201))

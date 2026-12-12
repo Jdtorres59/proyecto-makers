@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 12 de diciembre de 2026 (base del Módulo 1: fusión de los ejercicios del Módulo 1, #20, sobre la UX del Módulo 0, #21, y de la calculadora de neto, #19).
+Última actualización: 12 de diciembre de 2026 (gotas, racha y primera hoja, issue #7, en `claude/m1-gamificacion-7` sobre la base del Módulo 1).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -20,6 +20,67 @@ Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (
 Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: gotas, racha y primera hoja (12 de diciembre de 2026, issue #7)
+
+Rama `claude/m1-gamificacion-7`, cortada de `claude/m1-base`. Toca `packages/core`, `apps/api`, `supabase/migrations` (una nueva), `apps/mobile` (menos `assets`) y estos documentos. No toca `packages/contenido` ni `apps/mobile/assets`.
+
+**Cuentas** (`packages/core/src/gamificacion.ts`, con `gamificacion.test.ts`). Todo determinista; la app y la API llaman las mismas funciones.
+- `GOTAS`: `primerIntento` 10, `segundoIntento` 5, `leccion` 20, `reto` 50, `retoPerfecto` 20. Se ajustan solo ahí. `AGUA_INICIAL` = 0.
+- `pasoSeCalifica(paso)`: opción múltiple, ordenar, clasificar, emparejar, tocar zona y estimar (menos el de predicción). No dan gotas: idea, regla, acción, repartir, simular, voltear y la apuesta de comparar.
+- `gotasDelPaso(respuestas)`: el paso se resuelve en el intento `fallos + 1`, así que da 10 sin fallos, 5 con uno y 0 con más. En un paso de varias piezas (clasificar, emparejar, ubicar) cuentan los fallos de todas. Sin ningún acierto (un estimar lejos) da 0. Nunca resta.
+- `gotasDeLeccion(leccion, respuestas)` → `{ pasos, leccion, total }`. Ignora respuestas a pasos que no existen o no se califican, así que el techo es 10 por paso calificado más 20 (`gotasMaximasDeLeccion`).
+- `gotasDelReto({ aciertos, de })` → `{ reto: 50, perfecto: 20 si aciertos === de, total }`.
+- `calcularRacha(dias, hoy)` → `{ actual, mejor, hoy }`. Varias lecciones el mismo día cuentan una vez; si hoy no hay pero ayer sí, la racha sigue viva; un día entero sin lección la deja en 0. Ignora días después de hoy.
+- `INSIGNIAS`: `desprendible` → "Desprendible desbloqueado". Es también la lista explícita de módulos que dan su medalla al terminar las lecciones: `medallaAlTerminarLecciones(moduloId)`. Un módulo que no está ahí solo la da con su paso `accion`.
+
+**Contrato** (`esquemas.ts`): `RespuestaDePaso { paso, bien, intento }`, `LeccionTerminada { respuestas }`, `Racha`, `Gamificacion { gotas, agua, racha }`, `GotasDeLeccion`, `ResultadoDeLeccion { ganadas, primeraVez, estado, progreso }` (el progreso ya con la lección: la app lo une al suyo), `RetoAprobado { aciertos, de }`, `GotasDeReto`, `ResultadoDeReto { ganadas, estado }`. Los tres del reto quedan sin ruta hasta #9. No se tocó `EventoDeUso`.
+
+**Base** (`supabase/migrations/20261212000000_gamificacion.sql`, sin aplicar en `makers-dev`):
+- `drop_movements` (id, user_id, kind `leccion` | `reto` | `reto_perfecto`, ref, amount > 0, detail jsonb, created_at) con `unique (user_id, kind, ref)`: la clave hace idempotente la suma. `ref` es la lección o el módulo.
+- `activity_days` (user_id, day, created_at), llave (user_id, day): un día por persona.
+- `wallets` (user_id, drops_balance, water_balance en 0, updated_at). El saldo de gotas lo sube el trigger `drop_movements_sumar` (función `sumar_gotas`, `security definer`, `search_path` vacío, sin `execute` para nadie) en la misma transacción del movimiento.
+- RLS en las tres, con una sola política de lectura "solo el dueño". Insertar, cambiar y borrar está revocado para `anon` y `authenticated`: solo la API escribe (con la llave secreta). Si la app pudiera insertar, cualquiera se inventaría gotas.
+
+**API** (`apps/api/src/app.ts`, pruebas en `app.test.ts`):
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /gotas` | `Gamificacion`: saldo de gotas y agua, y la racha calculada con los días guardados y la fecha de hoy en Colombia |
+| `POST /lecciones/:id/terminar` | Cuerpo `LeccionTerminada`. Busca la lección en `@makers/contenido` (404 si no existe), calcula con `gotasDeLeccion`, guarda primero el día y la lección terminada y después suma el movimiento si no existía: si la suma falla, la lección no se pierde y reintentar es seguro. Devuelve `ResultadoDeLeccion` con el progreso; repetida o reintentada, `ganadas` en 0 y `primeraVez: false`. El día es el de Colombia en el servidor: una lección terminada a las 11:59 p. m. que llega después de medianoche cuenta para el día siguiente; la fecha del teléfono no se usa |
+
+**Sin ruta del reto hasta #9.** `POST /retos/:id/aprobar` se quitó: confiaba en `aciertos` y `de` del teléfono. Quedan `gotasDelReto`, su prueba y el contrato. Cuando #9 la cree, el servidor debe validar que el módulo tiene reto en `@makers/contenido`, que `de` es el número de preguntas de ese reto, que la persona terminó todas las lecciones del módulo y que `aciertos` pasa el umbral (4 de 5); si no, 400 o 409 sin gotas.
+
+`Dependencias.modulos()` da el contenido; en `index.ts` es un `import()` perezoso, para que una norma vencida tumbe solo estas rutas y no toda la API. `DELETE /yo` y `DELETE /cuenta` borran también `drop_movements`, `activity_days` y `wallets`. `leerDiasActivos` trae los 730 días más recientes (orden descendente): la racha actual siempre es exacta, la mejor racha puede quedarse corta para quien lleve más de dos años.
+
+**App**:
+- `components/respuesta.ts`: `Respuesta { bien, intento }` y `useResponder`. `PasoVista` recibe `alResponder` y cada paso calificado avisa cada respuesta (clasificar cada tarjeta, emparejar cada pareja completa, ubicar cada toque, Caza el error cada renglón nuevo, ordenar cada orden completo, estimar al revelar). La lección las guarda con su `paso`; el issue #10 puede sacar de ahí `aciertos` e `intentos`.
+- `components/gotas.tsx`: `ContadorGotas` (la gota SVG y el saldo; al subir rebota y suelta "+N"), `ContadorRacha` (🌱 y los días), `GotasGanadas` (la gota cae y salpica con `gota-cae-1..3`, "+N 💧", de dónde salió y la racha) y `HojaNueva` (brota con `hoja-brote-1..4` y queda `hoja`, girando desde el nacimiento). Con "Reducir movimiento" se ve el cuadro final, sin "+N".
+- **Inicio**: gotas y racha junto al avatar. **Lección**: el contador en la cabecera (en la bienvenida, junto a "Saltar"). Suma en vivo los pasos ya resueltos (el actual cuando deja seguir, así nunca baja) con `gotasDeLeccion`; el saldo de verdad llega de la API al terminar.
+- **Cierre de lección**: "+N 💧" con el desglose y la racha; si ya había dado sus gotas, "Esta lección ya te dio sus gotas. Repasarla igual cuenta para tu racha." Al terminar un módulo del núcleo, la hoja ("Tu primera hoja" si es el primero) y, si la medalla es nueva, el nombre de `INSIGNIAS` ("Desprendible desbloqueado") o el de siempre.
+- **Cierre mientras llega la respuesta**: "Contando tus gotas…" con un indicador. Si `POST /lecciones/:id/terminar` falla: "No pude sumar tus gotas de esta lección. Revisa tu conexión y vuelve a intentarlo: no se suman dos veces." con "Reintentar" (la suma es idempotente). El contador de la cabecera no baja sin explicación.
+- **Medalla al terminar las lecciones**: solo los módulos de `INSIGNIAS` (hoy el Módulo 1); la pantalla del módulo lo dice. La medalla se pide después de que `terminarLeccion` responde, para que su progreso no pise el de la lección.
+- `contexto.tsx`: `gamificacion`, `terminarLeccion(id, respuestas)` (async, devuelve el resultado o null) y `ganarMedalla` (async). El progreso que llega se une al que hay (nunca se reemplaza). Si `GET /gotas` falla, se entra en 0; si `POST /lecciones/:id/terminar` falla, la lección se guarda por `POST /progreso` como antes, sin gotas, y el cierre ofrece reintentar.
+- `ContadorGotas` y `GotasGanadas` dicen "1 gota" y "1 día" en singular, también al lector de pantalla. En la bienvenida, la cabecera (tajadas, contador y "Saltar") cabe a 320 px.
+- Demostración (`muestra.ts`): las mismas cuentas de core, en memoria, con la misma regla de una vez por lección.
+- Arreglo en la web: la medalla del cierre entraba con un `Keyframe` y quedaba con `position: absolute`, encima de su título. En la web entra sin animación.
+
+Verificado (primera entrega): `pnpm typecheck` limpio, `pnpm test` 131 de 131 (19 nuevas de core y 8 de la API), `pnpm eval` 7 de 7 y `expo lint` sin errores. La migración, en un Postgres 16 local con un esquema `auth` y `storage` mínimo y las cuatro migraciones en orden: saldo por trigger, idempotencia, `amount` negativo rechazado, aislamiento entre dos usuarios con `set role authenticated`, escritura denegada desde la app y `anon` sin filas. Recorrido en la web (Chromium a 390 × 844, "Probar sin cuenta"), claro, oscuro y oscuro con movimiento reducido: lección 1 del Módulo 0 con un fallo en clasificar (el contador sigue en 0 con "Uy, casi."; al terminar el paso, 5) y cierre con "+25 💧" y "Racha de 1 día"; Inicio con 25 y 1 día; las dos lecciones del Módulo 1 (+40 y +30), la primera hoja con la medalla "Desprendible desbloqueado"; repetir la lección 1 sin gotas; Inicio con 95. Consola sin errores. Capturas en `docs/arquitectura/capturas/issue-7/`. Como el Módulo 1 todavía no tiene lecciones en `packages/contenido`, el recorrido usó un parche local de dos lecciones que no se subió.
+
+Verificado (ajustes de la revisión): `pnpm typecheck` limpio, `pnpm test` 133 de 133 (nuevas: el orden de escritura con la suma que falla y el reintento, la ruta del reto en 404 y `medallaAlTerminarLecciones`; se quitó la del reto), `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web, el recorrido de arriba en claro (mismas cifras: 25, +40, +30, 95, consola sin errores) y el cierre con una fuente que falla una vez a propósito: "Contando tus gotas…", el error con "Reintentar" y, al reintentar, "+30 💧" con la racha. La cabecera de la bienvenida a 320 px. Captura nueva: `11-cierre-error-reintentar-claro.webp`.
+
+Límites conocidos:
+- Las lecciones terminadas antes de la migración no tienen movimiento: la próxima vez que se terminen dan sus gotas una vez.
+- La ruta no exige `publicado`: el Módulo 1 sigue en `publicado: false` hasta #13 y sus lecciones dan gotas igual.
+- Las respuestas por paso vienen del teléfono (ver `decisiones.md`); el techo es 10 por paso calificado más 20.
+
+No verificado:
+- La migración en `makers-dev` (sin acceso a Supabase desde la sesión) ni los avisos de seguridad de Supabase después de aplicarla. **Antes de desplegar la API nueva hay que aplicarla**: sin las tablas, `GET /gotas` falla (la app entra en 0) y `POST /lecciones/:id/terminar` falla (la app guarda la lección sin gotas).
+- Las rutas contra Supabase real (`index.ts`): el `upsert` con `ignoreDuplicates` y `.select()` que dice si se insertó se probó solo con el doble en memoria.
+- Simulador de iOS y Android, VoiceOver y TalkBack, letra grande del sistema en la cabecera de la lección (el contador le quita ancho a las tajadas).
+- El Módulo 1 de verdad: cuando el currículo escriba sus lecciones, revisar que ninguna tenga paso `accion` (o la medalla dejará de llegar al terminar) y que el cierre con hoja y medalla quepa en una pantalla.
+
+Para #9 (reto): crear la ruta con las validaciones de arriba y su llamada en la app; la propuesta es que la medalla del módulo llegue al aprobar el reto (ver `decisiones.md`). Para #10 (eventos): las respuestas por paso ya están en la pantalla de lección (`respuestas`); faltan los segundos.
 
 ## Módulo 1: arte (11 de diciembre de 2026, issue #4)
 
@@ -357,6 +418,7 @@ Revisado en web con el árbol de accesibilidad: no hay controles sin nombre ni o
 | `POST /documentos/:id/explicar` | Llena `explicacion` en cada renglón |
 | `GET /eventos` | `EventoDePlata[]` de "Lo que viene" |
 | `GET /progreso`, `POST /progreso` | Lee y suma lecciones y medallas |
+| `GET /gotas`, `POST /lecciones/:id/terminar` | Gotas, agua y racha (issue #7, ver su sección) |
 | `POST /decisiones` | Crea una decisión con la pregunta |
 | `POST /decisiones/:id/conversar` | Conversación con `acompanar_decision` (NDJSON como `/ai/run`); la app manda el historial y los documentos sumados |
 | `POST /decisiones/:id/cerrar` | La persona registra su camino, motivos y nota |

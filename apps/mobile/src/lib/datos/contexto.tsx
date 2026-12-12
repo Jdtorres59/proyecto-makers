@@ -1,4 +1,16 @@
-import type { Decision, DocumentoLeido, EventoDePlata, EventoDeUso, EventoIA, Modulo, PerfilFinanciero, Progreso } from '@makers/core';
+import type {
+  Decision,
+  DocumentoLeido,
+  EventoDePlata,
+  EventoDeUso,
+  EventoIA,
+  Gamificacion,
+  Modulo,
+  PerfilFinanciero,
+  Progreso,
+  RespuestaDePaso,
+  ResultadoDeLeccion,
+} from '@makers/core';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 
 import { fuenteDeApi } from './api';
@@ -28,6 +40,8 @@ type Estado = {
   eventos: EventoDePlata[];
   modulos: Modulo[];
   progreso: Progreso;
+  /** Gotas, agua y racha. Si la API no las pudo dar, en 0: no impide entrar. */
+  gamificacion: Gamificacion;
   planPrima: Destino[] | null;
   decision: (Decision & { resumen: ResumenDecision }) | null;
   /** La decisión abierta (creada y sin cerrar) y los dos papeles que la persona subió para ella. */
@@ -52,8 +66,13 @@ type Estado = {
   actualizarPerfil(cambios: Partial<PerfilFinanciero>): Promise<void>;
   /** POST /bienvenida y entra a la app. */
   terminarBienvenida(): Promise<void>;
-  terminarLeccion(id: string): void;
-  ganarMedalla(modulo: string): void;
+  /**
+   * Termina una lección con las respuestas de sus pasos calificados. Devuelve las gotas ganadas y el estado nuevo,
+   * o null si la API falló (la lección igual se intenta guardar). Reintentar es seguro: la API suma una sola vez.
+   */
+  terminarLeccion(id: string, respuestas: RespuestaDePaso[]): Promise<ResultadoDeLeccion | null>;
+  /** Suma la medalla. Va después de que `terminarLeccion` resuelva, para no competir con ella. */
+  ganarMedalla(modulo: string): Promise<void>;
   guardarPlanPrima(plan: Destino[]): void;
   iniciarDecision(pregunta: string): Promise<Decision>;
   /** `decisionId` explícito: justo después de crearla, el estado todavía no se actualizó. */
@@ -77,7 +96,13 @@ export function useLuca() {
 }
 
 const PROGRESO_VACIO: Progreso = { leccionesTerminadas: [], medallas: [] };
+export const GAMIFICACION_VACIA: Gamificacion = { gotas: 0, agua: 0, racha: { actual: 0, mejor: 0, hoy: false } };
 const sinRepetir = (lista: string[], id: string) => (lista.includes(id) ? lista : [...lista, id]);
+/** Une dos progresos sin perder nada: una respuesta vieja que llega tarde no borra una lección ni una medalla. */
+const unirProgreso = (a: Progreso, b: Progreso): Progreso => ({
+  leccionesTerminadas: [...new Set([...a.leccionesTerminadas, ...b.leccionesTerminadas])],
+  medallas: [...new Set([...a.medallas, ...b.medallas])],
+});
 const CLAVES_SALARIO = ['salario_basico', 'salario'];
 /** Evento que guarda el "Ahora no" de la oferta de Inicio: así no se repite en otra sesión ni en otro teléfono. */
 const NUMEROS_DESCARTADOS = 'inicio_numeros_descartado';
@@ -103,6 +128,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
   const [eventosBase, setEventos] = useState<EventoDePlata[]>([]);
   const [modulos, setModulos] = useState<Modulo[]>([]);
   const [progreso, setProgreso] = useState<Progreso>(PROGRESO_VACIO);
+  const [gamificacion, setGamificacion] = useState<Gamificacion>(GAMIFICACION_VACIA);
   const [planPrima, setPlanPrima] = useState<Destino[] | null>(null);
   const [decision, setDecision] = useState<Estado['decision']>(null);
   const [decisionEnCurso, setDecisionEnCurso] = useState<Decision | null>(null);
@@ -127,19 +153,22 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     if (demo) reiniciarMuestra();
     (async () => {
       try {
-        const [p, docs, prog, bienvenida, descartados] = await Promise.all([
+        const [p, docs, prog, bienvenida, descartados, gotas] = await Promise.all([
           fuente.perfil(),
           fuente.documentos(),
           fuente.progreso(),
           fuente.bienvenida(),
           // Si esto falla, a lo sumo se ofrece una vez más: no vale la pena bloquear la entrada.
           fuente.yaRegistrado(NUMEROS_DESCARTADOS).catch(() => false),
+          // Tampoco las gotas: con una API sin /gotas se entra igual, en 0.
+          fuente.gotas().catch(() => GAMIFICACION_VACIA),
         ]);
         const [ev, mods] = await Promise.all([fuente.eventos(p), fuente.modulos(p)]);
         if (!vigente) return;
         setPerfil(p);
         setDocumentos(docs);
         setProgreso(prog);
+        setGamificacion(gotas);
         setEventos(ev);
         setModulos(mods);
         setBienvenidaLista(bienvenida.terminadaEn !== null);
@@ -185,6 +214,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     eventos,
     modulos,
     progreso,
+    gamificacion,
     planPrima,
     decision,
     decisionEnCurso,
@@ -233,13 +263,23 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       await fuente.terminarBienvenida().catch((e) => console.warn('No se marcó la bienvenida', e));
       setBienvenidaLista(true);
     },
-    terminarLeccion(id) {
+    async terminarLeccion(id, respuestas) {
       setProgreso((p) => ({ ...p, leccionesTerminadas: sinRepetir(p.leccionesTerminadas, id) }));
-      fuente.sumarProgreso({ leccionesTerminadas: [id], medallas: [] }).then(setProgreso, () => {});
+      try {
+        const resultado = await fuente.terminarLeccion(id, respuestas);
+        setProgreso((p) => unirProgreso(p, resultado.progreso));
+        setGamificacion(resultado.estado);
+        return resultado;
+      } catch (e) {
+        // Sin gotas esta vez, pero que la lección no se pierda (por ejemplo, con una API sin la ruta nueva).
+        console.warn('No se sumaron las gotas de la lección', e);
+        await fuente.sumarProgreso({ leccionesTerminadas: [id], medallas: [] }).then((p) => setProgreso((q) => unirProgreso(q, p)), () => {});
+        return null;
+      }
     },
-    ganarMedalla(modulo) {
+    async ganarMedalla(modulo) {
       setProgreso((p) => ({ ...p, medallas: sinRepetir(p.medallas, modulo) }));
-      fuente.sumarProgreso({ leccionesTerminadas: [], medallas: [modulo] }).then(setProgreso, () => {});
+      await fuente.sumarProgreso({ leccionesTerminadas: [], medallas: [modulo] }).then((p) => setProgreso((q) => unirProgreso(q, p)), () => {});
     },
     // shortcut: el plan de la prima vive solo en el teléfono; la API no tiene dónde guardarlo todavía.
     guardarPlanPrima: setPlanPrima,
@@ -263,6 +303,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       await fuente.borrarTodo();
       setDocumentos([]);
       setProgreso(PROGRESO_VACIO);
+      setGamificacion(GAMIFICACION_VACIA);
       setPlanPrima(null);
       setDecision(null);
       setDecisionEnCurso(null);

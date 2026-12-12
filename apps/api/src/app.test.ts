@@ -1,7 +1,8 @@
 import { proveedorSimulado, type RegistroIA } from "@makers/ai";
-import { Bienvenida, type Decision, type DocumentoLeido, type PerfilFinanciero, type Progreso } from "@makers/core";
+import { loBasico } from "@makers/contenido";
+import { Bienvenida, type Decision, type DocumentoLeido, Gamificacion, type PerfilFinanciero, type Progreso, ResultadoDeLeccion } from "@makers/core";
 import { expect, test } from "vitest";
-import { crearApp, type Datos } from "./app";
+import { crearApp, type Datos, type MovimientoDeGotas } from "./app";
 
 const DOC = "11111111-1111-4111-8111-111111111111";
 const AJENO = "22222222-2222-4222-8222-222222222222";
@@ -14,6 +15,9 @@ function memoria() {
   const progreso = new Map<string, Progreso>();
   const decisiones = new Map<string, Decision & { usuario: string }>();
   const bienvenidas = new Map<string, string>();
+  // Como drop_movements: clave única (usuario, tipo, ref). Y activity_days: un día por usuario una vez.
+  const movimientos = new Map<string, MovimientoDeGotas & { usuario: string }>();
+  const dias = new Map<string, Set<string>>();
   const archivos = new Map([
     [DOC, { usuario: "u1", adjunto: { mediaType: "application/pdf" as const, datos: Buffer.from("%PDF ficticio").toString("base64") }, subidoEn: "2026-11-15T15:00:00.000Z" }],
     [AJENO, { usuario: "u2", adjunto: { mediaType: "application/pdf" as const, datos: "" }, subidoEn: "2026-11-15T15:00:00.000Z" }],
@@ -64,6 +68,15 @@ function memoria() {
       if (!bienvenidas.has(u)) bienvenidas.set(u, new Date().toISOString());
       return bienvenidas.get(u)!;
     },
+    leerSaldos: async (u) => ({ gotas: [...movimientos.values()].filter((m) => m.usuario === u).reduce((t, m) => t + m.gotas, 0), agua: 0 }),
+    leerDiasActivos: async (u) => [...(dias.get(u) ?? [])],
+    marcarDiaActivo: async (u, dia) => void dias.set(u, new Set([...(dias.get(u) ?? []), dia])),
+    sumarGotas: async (u, m) => {
+      const clave = `${u}|${m.tipo}|${m.ref}`;
+      if (movimientos.has(clave)) return false;
+      movimientos.set(clave, { ...m, usuario: u });
+      return true;
+    },
     borrarUsuario: async (u) => {
       usuarios.delete(u);
     },
@@ -73,14 +86,20 @@ function memoria() {
       bienvenidas.delete(u);
       for (const [id, l] of lecturas) if (l.usuario === u) lecturas.delete(id);
       for (const [id, x] of decisiones) if (x.usuario === u) decisiones.delete(id);
+      for (const [id, m] of movimientos) if (m.usuario === u) movimientos.delete(id);
+      dias.delete(u);
     },
   };
-  return { datos, perfiles, lecturas, usuarios };
+  return { datos, perfiles, lecturas, usuarios, movimientos };
 }
+
+const MODULOS = async () => [loBasico("2026-11-15")];
 
 function preparar(gastado = 0) {
   const registros: RegistroIA[] = [];
   const mem = memoria();
+  /** La fecha de hoy en Colombia; las pruebas de racha la mueven. */
+  const reloj = { hoy: "2026-11-15" };
   const app = crearApp({
     proveedor: proveedorSimulado(),
     topeDiarioUsd: 0.5,
@@ -91,7 +110,8 @@ function preparar(gastado = 0) {
     gastoDeHoyUsd: async () => gastado,
     registrar: async (r) => `run_${registros.push(r)}`,
     datos: mem.datos,
-    hoy: () => "2026-11-15",
+    hoy: () => reloj.hoy,
+    modulos: MODULOS,
   });
   const pedir = (ruta: string, metodo = "GET", cuerpo?: unknown, token = "bueno") =>
     app.request(ruta, {
@@ -99,7 +119,7 @@ function preparar(gastado = 0) {
       headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
       ...(cuerpo !== undefined && { body: JSON.stringify(cuerpo) }),
     });
-  return { app, pedir, registros, ...mem };
+  return { app, pedir, registros, reloj, ...mem };
 }
 
 const ndjson = async (r: Response) => (await r.text()).trim().split("\n").map((linea) => JSON.parse(linea));
@@ -113,7 +133,7 @@ const valentina: PerfilFinanciero = {
 test("health es público; lo demás exige sesión", async () => {
   const { app, pedir } = preparar();
   expect((await app.request("/health")).status).toBe(200);
-  for (const [ruta, metodo] of [["/me", "GET"], ["/perfil", "GET"], ["/eventos", "GET"], ["/yo", "DELETE"], ["/bienvenida", "POST"], [`/documentos/${DOC}/leer`, "POST"]] as const) {
+  for (const [ruta, metodo] of [["/me", "GET"], ["/perfil", "GET"], ["/eventos", "GET"], ["/yo", "DELETE"], ["/bienvenida", "POST"], [`/documentos/${DOC}/leer`, "POST"], ["/gotas", "GET"], ["/lecciones/m0-flujo/terminar", "POST"]] as const) {
     expect((await pedir(ruta, metodo, undefined, "")).status, ruta).toBe(401);
   }
   expect((await pedir("/ai/run", "POST", { agente: "base", mensaje: "hola" }, "malo")).status).toBe(401);
@@ -183,7 +203,7 @@ test("si la lectura falla, responde 502 y no guarda nada", async () => {
   const roto = crearApp({
     proveedor: { ...proveedorSimulado(), turno: () => Promise.reject(new Error("sin red")) },
     topeDiarioUsd: 0.5, verificarToken: async () => "u1", gastoDeHoyUsd: async () => 0, registrar: async () => null, hoy: () => "2026-11-15",
-    datos,
+    datos, modulos: MODULOS,
   });
   expect((await roto.request(`/documentos/${DOC}/leer`, { method: "POST", headers: { Authorization: "Bearer x" } })).status).toBe(502);
   expect(lecturas.size).toBe(0);
@@ -271,7 +291,7 @@ test("CORS: solo los orígenes permitidos, y la consulta previa no exige sesión
 
   const web = crearApp({
     proveedor: proveedorSimulado(), topeDiarioUsd: 0.5, verificarToken: async () => "u1", gastoDeHoyUsd: async () => 0, registrar: async () => null,
-    hoy: () => "2026-11-15", datos: memoria().datos, origenesPermitidos: ["https://luca.example"],
+    hoy: () => "2026-11-15", datos: memoria().datos, modulos: MODULOS, origenesPermitidos: ["https://luca.example"],
   });
   expect((await previa("https://luca.example", web)).headers.get("Access-Control-Allow-Origin")).toBe("https://luca.example");
   expect((await previa("http://localhost:8081", web)).headers.get("Access-Control-Allow-Origin")).toBeNull();
@@ -279,4 +299,123 @@ test("CORS: solo los orígenes permitidos, y la consulta previa no exige sesión
   const r = await web.request("/me", { headers: { Origin: "https://luca.example" } });
   expect(r.status).toBe(401);
   expect(r.headers.get("Access-Control-Allow-Origin")).toBe("https://luca.example");
+});
+
+// m0-flujo: 0 idea, 1 clasificar (2 o más tarjetas), 2 estimar, 3 idea, 4 regla. Se califican el 1 y el 2.
+const terminar = (pedir: ReturnType<typeof preparar>["pedir"], leccion: string, respuestas: unknown[], token = "bueno") =>
+  pedir(`/lecciones/${leccion}/terminar`, "POST", { respuestas }, token);
+
+test("gotas: en 0 al empezar, con el agua en 0", async () => {
+  const { pedir } = preparar();
+  expect(Gamificacion.parse(await (await pedir("/gotas")).json())).toEqual({ gotas: 0, agua: 0, racha: { actual: 0, mejor: 0, hoy: false } });
+});
+
+test("terminar una lección: suma las gotas de core, la marca terminada y cuenta para la racha de hoy", async () => {
+  const { pedir } = preparar();
+  const respuestas = [
+    { paso: 1, bien: true, intento: 1 },
+    { paso: 1, bien: false, intento: 2 }, // un fallo en clasificar: ese paso da 5
+    { paso: 1, bien: true, intento: 3 },
+    { paso: 2, bien: true, intento: 1 }, // estimar a la primera: 10
+    { paso: 3, bien: true, intento: 1 }, // una idea no se califica: no cuenta
+  ];
+  const r = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", respuestas)).json());
+  expect(r).toEqual({
+    ganadas: { pasos: 15, leccion: 20, total: 35 },
+    primeraVez: true,
+    estado: { gotas: 35, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } },
+    progreso: { leccionesTerminadas: ["m0-flujo"], medallas: [] },
+  });
+  expect(await (await pedir("/progreso")).json()).toEqual({ leccionesTerminadas: ["m0-flujo"], medallas: [] });
+});
+
+test("repetir una lección o reintentar la llamada no suma dos veces; la racha del día cuenta una vez", async () => {
+  const { pedir } = preparar();
+  const todoBien = [{ paso: 1, bien: true, intento: 1 }, { paso: 2, bien: true, intento: 1 }];
+  expect((await (await terminar(pedir, "m0-flujo", todoBien)).json()).ganadas.total).toBe(40);
+  const otra = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", todoBien)).json());
+  expect(otra).toMatchObject({ ganadas: { pasos: 0, leccion: 0, total: 0 }, primeraVez: false, estado: { gotas: 40, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } } });
+  // Otra lección el mismo día: más gotas, la misma racha.
+  const segunda = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-cobra", [{ paso: 1, bien: true, intento: 1 }])).json());
+  expect(segunda.estado).toEqual({ gotas: 70, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } });
+});
+
+test("equivocarse no cuesta gotas: con todo fallado la lección igual da las suyas", async () => {
+  const { pedir } = preparar();
+  const r = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", [{ paso: 2, bien: false, intento: 1 }, { paso: 1, bien: false, intento: 1 }, { paso: 1, bien: false, intento: 2 }, { paso: 1, bien: true, intento: 3 }])).json());
+  expect(r.ganadas).toEqual({ pasos: 0, leccion: 20, total: 20 });
+});
+
+test("no se pueden inventar gotas: lo más es 10 por paso calificado y la lección debe existir", async () => {
+  const { pedir } = preparar();
+  const inventadas = Array.from({ length: 50 }, (_, i) => ({ paso: i % 5, bien: true, intento: 1 }));
+  expect((await (await terminar(pedir, "m0-flujo", inventadas)).json()).ganadas.total).toBe(40);
+  expect((await terminar(pedir, "no-existe", [])).status).toBe(404);
+  expect((await terminar(pedir, "M0 FLUJO", [])).status).toBe(400);
+  expect((await terminar(pedir, "m0-cobra", [{ paso: 1, bien: "si", intento: 1 }])).status).toBe(400);
+  expect((await pedir("/lecciones/m0-cobra/terminar", "POST", {})).status).toBe(400);
+});
+
+test("racha en días de Colombia: sigue con días seguidos y un día sin lección la reinicia", async () => {
+  const { pedir, reloj } = preparar();
+  const racha = async () => Gamificacion.parse(await (await pedir("/gotas")).json()).racha;
+  await terminar(pedir, "m0-flujo", []);
+  reloj.hoy = "2026-11-16";
+  // Al otro día, antes de la lección, la racha sigue viva.
+  expect(await racha()).toEqual({ actual: 1, mejor: 1, hoy: false });
+  await terminar(pedir, "m0-flujo", []); // repetir también cuenta para la racha
+  expect(await racha()).toEqual({ actual: 2, mejor: 2, hoy: true });
+  reloj.hoy = "2026-11-18";
+  expect(await racha()).toEqual({ actual: 0, mejor: 2, hoy: false });
+  await terminar(pedir, "m0-cobra", []);
+  expect(await racha()).toEqual({ actual: 1, mejor: 2, hoy: true });
+});
+
+test("gotas y racha son de cada usuario, y borrar todo las borra", async () => {
+  const { pedir } = preparar();
+  await terminar(pedir, "m0-flujo", [{ paso: 1, bien: true, intento: 1 }]);
+  expect(await (await pedir("/gotas", "GET", undefined, "otro")).json()).toEqual({ gotas: 0, agua: 0, racha: { actual: 0, mejor: 0, hoy: false } });
+  // El otro usuario sí gana las suyas con la misma lección.
+  expect((await (await terminar(pedir, "m0-flujo", [], "otro")).json()).primeraVez).toBe(true);
+  await pedir("/yo", "DELETE");
+  expect(await (await pedir("/gotas")).json()).toEqual({ gotas: 0, agua: 0, racha: { actual: 0, mejor: 0, hoy: false } });
+  expect((await (await pedir("/gotas", "GET", undefined, "otro")).json()).gotas).toBe(20);
+});
+
+test("terminar: la lección queda guardada antes de sumar gotas y la respuesta trae el progreso completo", async () => {
+  const mem = memoria();
+  const orden: string[] = [];
+  let fallarGotas = true;
+  const datos: Datos = {
+    ...mem.datos,
+    sumarProgreso: async (u, p) => (orden.push("progreso"), mem.datos.sumarProgreso(u, p)),
+    marcarDiaActivo: async (u, dia) => (orden.push("dia"), mem.datos.marcarDiaActivo(u, dia)),
+    sumarGotas: async (u, m) => {
+      orden.push("gotas");
+      if (fallarGotas) throw new Error("sin red");
+      return mem.datos.sumarGotas(u, m);
+    },
+  };
+  const app = crearApp({
+    proveedor: proveedorSimulado(), topeDiarioUsd: 0.5, verificarToken: async () => "u1", gastoDeHoyUsd: async () => 0, registrar: async () => null,
+    hoy: () => "2026-11-15", datos, modulos: MODULOS,
+  });
+  const terminarYa = () =>
+    app.request("/lecciones/m0-cobra/terminar", { method: "POST", headers: { Authorization: "Bearer x", "Content-Type": "application/json" }, body: JSON.stringify({ respuestas: [{ paso: 1, bien: true, intento: 1 }] }) });
+  // Si sumar gotas falla, la lección y el día ya quedaron: la medalla o el progreso que la app pida después no la pierden.
+  expect((await terminarYa()).status).toBe(500);
+  expect(orden.indexOf("gotas")).toBeGreaterThan(Math.max(orden.indexOf("progreso"), orden.indexOf("dia")));
+  expect(await mem.datos.leerProgreso("u1")).toEqual({ leccionesTerminadas: ["m0-cobra"], medallas: [] });
+  // Reintentar es seguro: suma una vez y devuelve el progreso con la lección.
+  fallarGotas = false;
+  await mem.datos.sumarProgreso("u1", { leccionesTerminadas: [], medallas: ["lo-basico"] });
+  const r = ResultadoDeLeccion.parse(await (await terminarYa()).json());
+  expect(r.progreso).toEqual({ leccionesTerminadas: ["m0-cobra"], medallas: ["lo-basico"] });
+  expect(r.ganadas.total).toBe(30);
+  expect((await (await terminarYa()).json()).ganadas.total).toBe(0);
+});
+
+test("todavía no hay ruta para el reto: llega con el issue #9", async () => {
+  const { pedir } = preparar();
+  expect((await pedir("/retos/lo-basico/aprobar", "POST", { aciertos: 5, de: 5 })).status).toBe(404);
 });

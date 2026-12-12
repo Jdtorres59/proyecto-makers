@@ -16,6 +16,7 @@
     "@hono/node-server": "^2.1.8",
     "@makers/ai": "workspace:*",
     "@makers/conocimiento": "workspace:*",
+    "@makers/contenido": "workspace:*",
     "@makers/core": "workspace:*",
     "@supabase/supabase-js": "catalog:",
     "hono": "catalog:",

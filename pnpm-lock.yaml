@@ -217,6 +217,9 @@ importers:
       '@makers/conocimiento':
         specifier: workspace:*
         version: link:../../packages/conocimiento
+      '@makers/contenido':
+        specifier: workspace:*
+        version: link:../../packages/contenido
       '@makers/core':
         specifier: workspace:*
         version: link:../../packages/core
