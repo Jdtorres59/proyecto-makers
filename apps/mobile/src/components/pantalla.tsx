@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { type ReactNode, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -21,14 +21,26 @@ type Props = {
   conPestanas?: boolean;
   /** Ilustración fija detrás del contenido (la escena de una lección). El contenido se desliza por encima. */
   fondo?: ReactNode;
+  /** Al cambiar, el scroll vuelve arriba (un paso nuevo de una lección empieza desde arriba). */
+  claveScroll?: string | number;
 };
 
+/** Lleva el scroll de la pantalla hasta abajo: para que una respuesta que aparece no quede escondida bajo el botón. */
+const Desplazar = createContext<() => void>(() => {});
+export const useAlFinal = () => useContext(Desplazar);
+
 /** Andamio de toda pantalla: fondo, área segura, scroll para pantallas chicas y letra grande, ancho máximo. */
-export function Pantalla({ children, pie, cabecera, conPestanas, fondo }: Props) {
+export function Pantalla({ children, pie, cabecera, conPestanas, fondo, claveScroll }: Props) {
   const tema = useTema();
   // Con el contenido desplazado, la cabecera gana un borde: el texto se corta en una línea, no contra el botón.
   const [desplazada, setDesplazada] = useState(false);
   const enfocada = useIsFocused();
+  const scroll = useRef<ScrollViewInstance>(null);
+  // Espera un cuadro: la respuesta recién montada todavía no tiene alto.
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [claveScroll]);
+  const [alFinal] = useState(() => () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 120));
   return (
     <SafeAreaView style={[estilos.fondo, { backgroundColor: tema.fondo }, ocultaEnWeb(enfocada)]} edges={conPestanas ? ['top'] : ['top', 'bottom']}>
       <KeyboardAvoidingView style={estilos.fondo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -44,11 +56,12 @@ export function Pantalla({ children, pie, cabecera, conPestanas, fondo }: Props)
             </View>
           ) : null}
           <ScrollView
+            ref={scroll}
             scrollEventThrottle={32}
             onScroll={cabecera ? (e) => setDesplazada(e.nativeEvent.contentOffset.y > 4) : undefined}
             contentContainerStyle={[estilos.contenido, pie ? { paddingBottom: Espacio.xxxl + Espacio.l } : null]}
             keyboardShouldPersistTaps="handled">
-            {children}
+            <Desplazar.Provider value={alFinal}>{children}</Desplazar.Provider>
           </ScrollView>
         </View>
         {pie ? <View style={[estilos.pie, { backgroundColor: tema.fondo, borderTopColor: tema.lineaSuave }]}>{pie}</View> : null}

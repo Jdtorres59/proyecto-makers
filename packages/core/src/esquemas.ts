@@ -138,7 +138,8 @@ const PasoClasificar = z
     tipo: z.literal("clasificar"),
     pregunta: z.string(),
     grupos: z.array(Opcion).min(2).max(3),
-    tarjetas: z.array(z.object({ id: z.string(), texto: z.string(), grupo: z.string() })).min(2),
+    // monto: si la tarjeta es un gasto, la caja muestra cuánto suma lo que va entrando.
+    tarjetas: z.array(z.object({ id: z.string(), texto: z.string(), grupo: z.string(), monto: z.number().int().positive().optional() })).min(2),
   })
   .refine((p) => unicos(p.grupos.map((g) => g.id)) && unicos(p.tarjetas.map((t) => t.id)), "los ids de grupos y de tarjetas no se repiten")
   .refine((p) => p.tarjetas.every((t) => p.grupos.some((g) => g.id === t.grupo)), "cada tarjeta va a uno de los grupos")
