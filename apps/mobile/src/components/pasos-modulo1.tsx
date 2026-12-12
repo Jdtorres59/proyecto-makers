@@ -16,7 +16,7 @@ import { Nota, textoCasi, useAnunciar } from './nota';
 import { Texto } from './texto';
 
 /** Pasos nuevos del Módulo 1 (issue #5). Los pinta `PasoVista` de pasos.tsx. */
-type De<T extends Paso['tipo']> = { paso: Extract<Paso, { tipo: T }>; alListo(): void };
+type De<T extends Paso['tipo']> = { paso: Extract<Paso, { tipo: T }>; alListo(): void; responder?: (bien: boolean) => void };
 
 /** Llama alListo una sola vez cuando `listo` pasa a true. */
 function useListoCuando(listo: boolean, alListo: () => void) {
@@ -108,7 +108,7 @@ function TarjetaVolteable({ frente, reverso, alVoltear }: { frente: string; reve
  * Un elemento de la primera columna a la vez; la persona elige su pareja en cada columna siguiente con botones (no
  * hay que arrastrar). Si falla, Luca dice "Uy, casi." con la pareja correcta y el elemento vuelve al final de la ronda.
  */
-export function Emparejar({ paso, alListo }: De<'emparejar'>) {
+export function Emparejar({ paso, alListo, responder }: De<'emparejar'>) {
   const tema = useTema();
   const [cola, setCola] = useState(() => paso.columnas[0].elementos.map((e) => e.id));
   const [unidas, setUnidas] = useState<string[][]>([]);
@@ -134,6 +134,7 @@ export function Emparejar({ paso, alListo }: De<'emparejar'>) {
     procesando.current = true;
     const n = (nota?.n ?? 0) + 1;
     if (pareja[columna] !== id) {
+      responder?.(false);
       haptica.firme();
       const correcta = pareja.map((p, i) => textoDe(i, p)).join(' → ');
       setNota({
@@ -151,6 +152,8 @@ export function Emparejar({ paso, alListo }: De<'emparejar'>) {
       setEleccion(nueva);
       return;
     }
+    // La pareja completa es una respuesta; los pasos intermedios en una de tres columnas no.
+    responder?.(true);
     haptica.eleccion();
     setNota({ texto: `Eso es: ${pareja.map((p, i) => textoDe(i, p)).join(' → ')}.`, bien: true, n });
     setUnidas((u) => [...u, pareja]);
@@ -223,14 +226,14 @@ export function Emparejar({ paso, alListo }: De<'emparejar'>) {
 // ---------------------------------------------------------------------------------------------------------------
 // Tocar zona y Caza el error
 
-export function TocarZona({ paso, alListo }: De<'tocar_zona'>) {
-  return paso.modo === 'ubicar' ? <Ubicar paso={paso} alListo={alListo} /> : <CazaElError paso={paso} alListo={alListo} />;
+export function TocarZona({ paso, alListo, responder }: De<'tocar_zona'>) {
+  return paso.modo === 'ubicar' ? <Ubicar paso={paso} alListo={alListo} responder={responder} /> : <CazaElError paso={paso} alListo={alListo} responder={responder} />;
 }
 
 type PasoZona = Extract<Paso, { tipo: 'tocar_zona' }>;
 
 /** "Toca dónde está…": una pregunta a la vez. La que falla vuelve al final de la ronda. */
-function Ubicar({ paso, alListo }: { paso: Extract<PasoZona, { modo: 'ubicar' }>; alListo(): void }) {
+function Ubicar({ paso, alListo, responder }: { paso: Extract<PasoZona, { modo: 'ubicar' }>; alListo(): void; responder?: (bien: boolean) => void }) {
   const [cola, setCola] = useState(() => paso.preguntas.map((q) => q.id));
   const [encontradas, setEncontradas] = useState<string[]>([]);
   const [respuesta, setRespuesta] = useState<{ zona: string; bien: boolean } | null>(null);
@@ -245,6 +248,7 @@ function Ubicar({ paso, alListo }: { paso: Extract<PasoZona, { modo: 'ubicar' }>
   const tocar = (id: string) => {
     if (!pregunta || respuesta) return;
     const bien = id === pregunta.zona;
+    responder?.(bien);
     if (bien) {
       haptica.eleccion();
       setEncontradas((e) => (e.includes(id) ? e : [...e, id]));
@@ -295,7 +299,7 @@ function Ubicar({ paso, alListo }: { paso: Extract<PasoZona, { modo: 'ubicar' }>
 }
 
 /** "Caza el error": cada renglón es un botón. Uno trae el error. */
-function CazaElError({ paso, alListo }: { paso: Extract<PasoZona, { modo: 'error' }>; alListo(): void }) {
+function CazaElError({ paso, alListo, responder }: { paso: Extract<PasoZona, { modo: 'error' }>; alListo(): void; responder?: (bien: boolean) => void }) {
   const [revisados, setRevisados] = useState<string[]>([]);
   const [encontrado, setEncontrado] = useState(false);
   const [ultimo, setUltimo] = useState<string | null>(null);
@@ -305,6 +309,8 @@ function CazaElError({ paso, alListo }: { paso: Extract<PasoZona, { modo: 'error
   const tocar = (id: string) => {
     if (encontrado) return;
     setUltimo(id);
+    // Volver a tocar un renglón ya revisado no cuenta como otro intento.
+    if (!revisados.includes(id)) responder?.(id === paso.error.renglon);
     if (id === paso.error.renglon) return setEncontrado(true);
     haptica.firme();
     setRevisados((r) => (r.includes(id) ? r : [...r, id]));

@@ -34,6 +34,7 @@ import { Icono } from './icono';
 import { BurbujaLuca, Luca } from './luca';
 import { conCifras, Nota, textoCasi, useAnunciar } from './nota';
 import { Emparejar, TocarZona, Voltear } from './pasos-modulo1';
+import { type Respuesta, useResponder } from './respuesta';
 import { Tarjeta } from './tarjeta';
 import { Texto } from './texto';
 
@@ -45,19 +46,23 @@ type Props = {
   alCumplirAccion?(): void;
   /** La lección tiene escena con Luca: la regla no lo repite. */
   conEscena?: boolean;
+  /** Cada respuesta en un paso calificado, con su intento. Los pasos sin calificar no lo llaman. */
+  alResponder?(r: Respuesta): void;
 };
 
 /** Pinta cualquier paso del contrato `Paso` de packages/core. Un tipo nuevo exige un caso nuevo aquí. */
-export function PasoVista({ paso, alListo, alCumplirAccion, conEscena }: Props) {
+export function PasoVista({ paso, alListo, alCumplirAccion, conEscena, alResponder }: Props) {
+  // PasoVista se monta de nuevo en cada paso (key), así los intentos empiezan en 1.
+  const responder = useResponder(alResponder);
   switch (paso.tipo) {
     case 'idea':
       return <Idea paso={paso} alListo={alListo} />;
     case 'opcion_multiple':
-      return <OpcionMultiple paso={paso} alListo={alListo} />;
+      return <OpcionMultiple paso={paso} alListo={alListo} responder={responder} />;
     case 'estimar':
-      return <Estimar paso={paso} alListo={alListo} />;
+      return <Estimar paso={paso} alListo={alListo} responder={responder} />;
     case 'ordenar':
-      return <Ordenar paso={paso} alListo={alListo} />;
+      return <Ordenar paso={paso} alListo={alListo} responder={responder} />;
     case 'repartir':
       return <Repartir paso={paso} alListo={alListo} />;
     case 'comparar':
@@ -67,15 +72,15 @@ export function PasoVista({ paso, alListo, alCumplirAccion, conEscena }: Props) 
     case 'accion':
       return <Accion paso={paso} alListo={alListo} alCumplir={alCumplirAccion} />;
     case 'clasificar':
-      return <Clasificar paso={paso} alListo={alListo} />;
+      return <Clasificar paso={paso} alListo={alListo} responder={responder} />;
     case 'simular':
       return <Simular paso={paso} alListo={alListo} />;
     case 'voltear':
       return <Voltear paso={paso} alListo={alListo} />;
     case 'emparejar':
-      return <Emparejar paso={paso} alListo={alListo} />;
+      return <Emparejar paso={paso} alListo={alListo} responder={responder} />;
     case 'tocar_zona':
-      return <TocarZona paso={paso} alListo={alListo} />;
+      return <TocarZona paso={paso} alListo={alListo} responder={responder} />;
     default: {
       // Un tipo nuevo en core sin caso aquí no compila.
       const sinPintar: never = paso;
@@ -84,7 +89,7 @@ export function PasoVista({ paso, alListo, alCumplirAccion, conEscena }: Props) 
   }
 }
 
-type De<T extends Paso['tipo']> = { paso: Extract<Paso, { tipo: T }>; alListo(): void };
+type De<T extends Paso['tipo']> = { paso: Extract<Paso, { tipo: T }>; alListo(): void; responder?: (bien: boolean) => void };
 
 export { conCifras };
 
@@ -150,10 +155,12 @@ function Opcion({ texto, estado, alTocar, deshabilitada }: { texto: string; esta
   );
 }
 
-function OpcionMultiple({ paso, alListo }: De<'opcion_multiple'>) {
+function OpcionMultiple({ paso, alListo, responder }: De<'opcion_multiple'>) {
   const [malas, setMalas] = useState<string[]>([]);
   const [acerto, setAcerto] = useState(false);
   const elegir = (id: string) => {
+    if (acerto || malas.includes(id)) return;
+    responder?.(id === paso.correcta);
     if (id === paso.correcta) {
       haptica.logro();
       setAcerto(true);
@@ -206,7 +213,7 @@ function comparacion(apuesta: number, respuesta: number) {
   return `Predijiste ${formatearCOP(apuesta)}: es ${formatearCOP(Math.abs(diferencia))} ${diferencia > 0 ? 'más' : 'menos'} de lo que pensabas.`;
 }
 
-function Estimar({ paso, alListo }: De<'estimar'>) {
+function Estimar({ paso, alListo, responder }: De<'estimar'>) {
   const tema = useTema();
   // Arranca en la mitad: no le sugiere a nadie una respuesta.
   const medio = paso.min + Math.round((paso.max - paso.min) / 2 / paso.paso) * paso.paso;
@@ -248,8 +255,11 @@ function Estimar({ paso, alListo }: De<'estimar'>) {
             titulo={prediccion ? 'Guardar mi predicción' : 'Ver la respuesta'}
             variante="secundario"
             onPress={() => {
+              if (revelado) return;
               haptica.firme();
               setRevelado(true);
+              // Una predicción no se califica: no responde.
+              if (!prediccion) responder?.(juicio.bien);
               alListo();
             }}
           />
@@ -319,7 +329,7 @@ function ReglaRevelada({ min, max, apuesta, respuesta }: { min: number; max: num
   );
 }
 
-function Ordenar({ paso, alListo }: De<'ordenar'>) {
+function Ordenar({ paso, alListo, responder }: De<'ordenar'>) {
   const tema = useTema();
   const [orden, setOrden] = useState<string[]>([]);
   const [resultado, setResultado] = useState<'bien' | 'mal' | null>(null);
@@ -332,6 +342,7 @@ function Ordenar({ paso, alListo }: De<'ordenar'>) {
     setResultado(null);
     if (nuevo.length === paso.tarjetas.length) {
       const bien = nuevo.join() === paso.ordenCorrecto.join();
+      responder?.(bien);
       setResultado(bien ? 'bien' : 'mal');
       if (bien) {
         haptica.logro();
@@ -731,7 +742,7 @@ type TarjetaDeClasificar = Extract<Paso, { tipo: 'clasificar' }>['tarjetas'][num
  * del mazo para intentarla otra vez. Las cajas son botones, así que VoiceOver y quien no arrastra hacen lo mismo
  * con un toque (también cuando son tres y van apiladas).
  */
-function Clasificar({ paso, alListo }: De<'clasificar'>) {
+function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
   // Tres cajas no caben a lo ancho de un teléfono (las fichas se cortan): van una debajo de otra, a todo el ancho.
   const apiladas = paso.grupos.length > 2;
   // Siempre tres refs (los hooks no cambian de número); se usan tantas como cajas.
@@ -760,6 +771,7 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
   /** true si la tarjeta de arriba va en esa caja. */
   const elegir = (grupo: string) => {
     const bien = grupo === actual.grupo;
+    responder?.(bien);
     const caja = paso.grupos.find((g) => g.id === grupo)!.texto;
     if (bien) haptica.eleccion();
     else haptica.firme();

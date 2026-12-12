@@ -1,8 +1,13 @@
 import {
+  AGUA_INICIAL,
   aportesDelEmpleado,
+  calcularRacha,
   type DocumentoLeido,
   eventosDePlata,
   formatearCOP,
+  type Gamificacion,
+  gotasDeLeccion,
+  gotasDelReto,
   netoDelMes,
   type PerfilFinanciero,
   type Progreso,
@@ -125,6 +130,21 @@ let documentosGuardados: DocumentoLeido[] = [];
 let progresoGuardado: Progreso = { leccionesTerminadas: [], medallas: [] };
 let bienvenidaTerminada: string | null = null;
 let eventosRegistrados: string[] = [];
+/** Como drop_movements y activity_days: gotas por clave "tipo|ref" (una vez cada una) y días con lección. */
+let movimientosDeGotas = new Map<string, number>();
+let diasActivos: string[] = [];
+
+/** Suma un movimiento si su clave no estaba, como la clave única de la tabla. Devuelve si se sumó. */
+function sumarGotas(clave: string, gotas: number) {
+  if (movimientosDeGotas.has(clave)) return false;
+  movimientosDeGotas.set(clave, gotas);
+  return true;
+}
+const estadoDeGotas = (): Gamificacion => ({
+  gotas: [...movimientosDeGotas.values()].reduce((a, b) => a + b, 0),
+  agua: AGUA_INICIAL,
+  racha: calcularRacha(diasActivos, HOY),
+});
 
 /** Respuesta escrita de Luca en la conversación de la decisión (sin modelo). */
 const RESPUESTA_DEMO = 'Entiendo. Es una decisión que vale la pena mirar con calma y con tus números, no a ojo.';
@@ -153,6 +173,23 @@ export const fuenteDeMuestra: FuenteDeDatos = {
     const unir = (a: string[], b: string[]) => [...new Set([...a, ...b])];
     progresoGuardado = { leccionesTerminadas: unir(progresoGuardado.leccionesTerminadas, p.leccionesTerminadas), medallas: unir(progresoGuardado.medallas, p.medallas) };
     return progresoGuardado;
+  },
+  // Las mismas cuentas de core que usa la API; la demostración solo guarda en memoria.
+  gotas: async () => estadoDeGotas(),
+  terminarLeccion: async (id, respuestas) => {
+    const leccion = modulosPara(guardado, HOY).flatMap((m) => m.lecciones).find((l) => l.id === id);
+    if (!leccion) throw new Error(`No existe la lección ${id}`);
+    const ganadas = gotasDeLeccion(leccion, respuestas);
+    const primeraVez = sumarGotas(`leccion|${id}`, ganadas.total);
+    if (!diasActivos.includes(HOY)) diasActivos = [...diasActivos, HOY];
+    await fuenteDeMuestra.sumarProgreso({ leccionesTerminadas: [id], medallas: [] });
+    return { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado: estadoDeGotas() };
+  },
+  aprobarReto: async (modulo, r) => {
+    const todas = gotasDelReto(r);
+    const reto = sumarGotas(`reto|${modulo}`, todas.reto) ? todas.reto : 0;
+    const perfecto = todas.perfecto > 0 && sumarGotas(`reto_perfecto|${modulo}`, todas.perfecto) ? todas.perfecto : 0;
+    return { ganadas: { reto, perfecto, total: reto + perfecto }, estado: estadoDeGotas() };
   },
   crearDecision: async (pregunta) => ({ id: `demo-${Date.now()}`, pregunta, documentos: [], caminoElegido: null, motivos: [], nota: null, creadaEn: new Date().toISOString() }),
   conversar: async (_id, _mensaje, _historial, _docs, alEvento) => {
@@ -183,6 +220,8 @@ export function reiniciarMuestra() {
   progresoGuardado = { leccionesTerminadas: [], medallas: [] };
   bienvenidaTerminada = null;
   eventosRegistrados = [];
+  movimientosDeGotas = new Map();
+  diasActivos = [];
 }
 
 /** Lo que el desprendible le enseña a Luca del perfil. */

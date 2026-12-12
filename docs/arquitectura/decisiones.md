@@ -2,6 +2,20 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-12 · Gotas y racha (issue #7)
+
+**Hay racha diaria.** Cambia la decisión del 15 de noviembre ("Sin racha diaria"): la pidió el issue #7 del Módulo 1. Cuenta un día con al menos una lección terminada, en hora de Colombia, y no castiga: un día sin lección la deja en 0, sin mensajes ni vidas. Lo haría cambiar que la medición muestre que presiona en vez de traer de vuelta.
+
+**Repetir una lección no da gotas, ni por aciertos; sí cuenta para la racha.** Cada lección da sus gotas una vez, la primera vez que se termina. Así nadie junta gotas repitiendo y la suma es idempotente con una clave por lección (`drop_movements`, única por persona, tipo y referencia). Repasar sirve para aprender y para la racha.
+
+**Las gotas de un paso dependen de sus fallos, no de sus piezas.** Un paso da 10 sin fallos, 5 con uno y 0 con más, también si tiene varias tarjetas o parejas. Así una lección de clasificar no vale seis veces más que una de opción múltiple. La apuesta de comparar y el estimar de predicción no se califican.
+
+**Solo la API escribe las gotas, y calcula con el contenido.** La app manda las respuestas por paso; la API busca la lección en `@makers/contenido` y suma con `gotasDeLeccion` de core, que ignora pasos inexistentes o sin calificar. Las respuestas siguen viniendo del teléfono, así que alguien podría marcarlas todas bien, pero no pasar de 10 por paso calificado más 20 por lección. Las tablas no tienen permisos de escritura desde la app. La API importa el contenido de forma perezosa para que una norma vencida no la tumbe entera.
+
+**El saldo es una columna mantenida por trigger, la historia son los movimientos.** `wallets.drops_balance` sube en la misma transacción que el movimiento. `wallets.water_balance` queda en 0 para el freemium futuro.
+
+**Un módulo sin paso de acción da su medalla al terminar sus lecciones.** El Módulo 1 da "Desprendible desbloqueado" al terminarlo, sin una acción fuera de la app. El nombre de la insignia vive en `INSIGNIAS` de core mientras `Modulo` no tenga un campo para eso. Al terminar un módulo del núcleo, Luca gana una hoja; la primera se celebra aparte.
+
 ## 2026-12-11 · Fuente de acento y stickers del Módulo 0
 
 **Fraunces como fuente de acento, solo en momentos de "estampa".** La pidió Juan David el 11 de diciembre para que las lecciones se sientan más vivas. Va en el sello de la regla, el título de cierre de la lección, el de la medalla y el sello "Tu apuesta" (700 y 600 itálica). Todo lo demás, cifras incluidas, sigue en Bricolage Grotesque. Se descartaron Alfa Slab One (un solo peso) y Caveat (manuscrita).
@@ -75,7 +89,7 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **Luca lleva un personaje propio y una biblioteca de ilustraciones.** La moneda con tajada no puede ser el único recurso gráfico. Se toma de EZ (app anterior de Juan David) la mascota con poses, la portada ilustrada por tema y las medallas; estas últimas se ganan con la acción de cada módulo, no con un quiz.
 
-**Sin racha diaria ni registro de gastos.** Luca gira alrededor de las fechas de la plata de la persona ("Lo que viene"), no de entrar todos los días, y no es una central bancaria. Cambiaría si el equipo ve que hace falta un motivo de regreso diario.
+**Sin racha diaria ni registro de gastos.** (La racha cambió el 12 de diciembre de 2026: ver "Gotas y racha".) Luca gira alrededor de las fechas de la plata de la persona ("Lo que viene"), no de entrar todos los días, y no es una central bancaria. Cambiaría si el equipo ve que hace falta un motivo de regreso diario.
 
 **"Aprender" muestra el núcleo de 12 módulos**, no los 28 del prototipo. Un módulo con cifras sin verificar por una persona va con `publicado: false` y la app lo muestra bloqueado.
 
