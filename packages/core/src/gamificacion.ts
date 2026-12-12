@@ -22,8 +22,16 @@ export const GOTAS = {
 /** Saldo de agua con que empieza toda persona. El agua (freemium) está apagada: es 0 y nada lo cambia. */
 export const AGUA_INICIAL = 0;
 
-/** Nombre de la insignia que se gana al terminar un módulo, cuando tiene uno propio. */
+/**
+ * Módulos cuya medalla (insignia) se gana al terminar todas sus lecciones, con su nombre. Los demás la ganan con su paso
+ * de acción, como siempre. Es una lista explícita para que los borradores sin acción no regalen medalla ni hoja.
+ */
 export const INSIGNIAS: Readonly<Record<string, string>> = { desprendible: "Desprendible desbloqueado" };
+
+/** true si el módulo da su medalla al terminar sus lecciones (tiene entrada en INSIGNIAS). */
+export function medallaAlTerminarLecciones(moduloId: string): boolean {
+  return Object.prototype.hasOwnProperty.call(INSIGNIAS, moduloId);
+}
 
 /**
  * Si un paso se califica (tiene respuesta correcta y da gotas por acierto). No se califican los que solo cuentan

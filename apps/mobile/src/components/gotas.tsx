@@ -1,12 +1,13 @@
 import type { GotasDeLeccion, Racha } from '@makers/core';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeOutUp, Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { acento, Espacio, Forma, Fuente, Movimiento, useTema } from '@/constants/tema';
 import { grabado, type PiezaGrabado } from '@/lib/assets';
 
+import { Boton } from './boton';
 import { Texto } from './texto';
 
 /*
@@ -15,6 +16,7 @@ import { Texto } from './texto';
  */
 
 const dias = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
+const gotasEn = (n: number) => `${n} ${n === 1 ? 'gota' : 'gotas'}`;
 
 /** "+10" que sube desde el contador y se desvanece. */
 const SUBE = new Keyframe({
@@ -41,7 +43,7 @@ export function ContadorGotas({ gotas }: { gotas: number }) {
   }, [gotas, reducido, escala]);
   const animado = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
   return (
-    <View accessible accessibilityRole="text" accessibilityLabel={`${gotas} gotas`}>
+    <View accessible accessibilityRole="text" accessibilityLabel={gotasEn(gotas)}>
       <Animated.View style={[estilos.pastilla, { borderColor: tema.linea, backgroundColor: tema.papel }, animado]}>
         <Image source={grabado('gota', tema.oscuro)} style={estilos.gota} alt="" aria-hidden />
         <Texto tipo="cuerpoFuerte" esCifra maxFontSizeMultiplier={1.4}>
@@ -105,7 +107,7 @@ export function GotasGanadas({ ganadas, primeraVez, racha }: { ganadas: GotasDeL
   return (
     <View style={[estilos.ganadas, { borderColor: tema.linea, backgroundColor: tema.papel }]}>
       {gano ? (
-        <View style={estilos.filaGanadas} accessible accessibilityLabel={`Ganaste ${ganadas.total} gotas. ${desglose}`}>
+        <View style={estilos.filaGanadas} accessible accessibilityLabel={`Ganaste ${gotasEn(ganadas.total)}. ${desglose}`}>
           <View style={estilos.caida} aria-hidden>
             <Image source={grabado(CAE[cuadro], tema.oscuro)} style={estilos.gotaGrande} contentFit="contain" alt="" />
           </View>
@@ -125,6 +127,31 @@ export function GotasGanadas({ ganadas, primeraVez, racha }: { ganadas: GotasDeL
       <Texto tipo="cuerpoFuerte" accessibilityLabel={racha.actual === 1 ? 'Racha de 1 día' : `Llevas ${racha.actual} días seguidos`}>
         🌱 {racha.actual === 1 ? 'Racha de 1 día.' : `Llevas ${racha.actual} días seguidos.`}
       </Texto>
+    </View>
+  );
+}
+
+/** Mientras la API responde: el mismo marco, para que el cierre no salte al llegar las cifras. */
+export function GotasCargando() {
+  const tema = useTema();
+  return (
+    <View style={[estilos.ganadas, estilos.filaGanadas, { borderColor: tema.linea, backgroundColor: tema.papel }]} accessible accessibilityLabel="Contando tus gotas" accessibilityLiveRegion="polite">
+      <Image source={grabado('gota', tema.oscuro)} style={estilos.gota} alt="" aria-hidden />
+      <Texto suave style={{ flex: 1 }}>
+        Contando tus gotas…
+      </Texto>
+      <ActivityIndicator color={tema.textoSuave} />
+    </View>
+  );
+}
+
+/** Si la API falló: sin culpas y con reintento. La suma es idempotente, así que reintentar no suma dos veces. */
+export function GotasConError({ alReintentar }: { alReintentar(): void }) {
+  const tema = useTema();
+  return (
+    <View style={[estilos.ganadas, { borderColor: tema.linea, backgroundColor: tema.papel }]} accessibilityLiveRegion="polite">
+      <Texto>No pude sumar tus gotas de esta lección. Revisa tu conexión y vuelve a intentarlo: no se suman dos veces.</Texto>
+      <Boton titulo="Reintentar" variante="secundario" onPress={alReintentar} />
     </View>
   );
 }

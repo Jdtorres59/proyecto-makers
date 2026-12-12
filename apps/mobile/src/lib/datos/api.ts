@@ -1,6 +1,6 @@
 import { hoyEnColombia } from '@makers/conocimiento';
 import { modulosPara } from '@makers/contenido';
-import type { Bienvenida, Decision, DocumentoLeido, EventoDePlata, EventoIA, Gamificacion, PerfilFinanciero, Progreso, ResultadoDeLeccion, ResultadoDeReto } from '@makers/core';
+import type { Bienvenida, Decision, DocumentoLeido, EventoDePlata, EventoIA, Gamificacion, PerfilFinanciero, Progreso, ResultadoDeLeccion } from '@makers/core';
 
 import { api } from '../api';
 import { registrarEvento, supabase } from '../supabase';
@@ -99,7 +99,6 @@ export const fuenteDeApi: FuenteDeDatos = {
   sumarProgreso: (p) => llamar(() => api.progreso.$post({ json: p }), comoJson<Progreso>),
   gotas: () => llamar(() => api.gotas.$get(), comoJson<Gamificacion>),
   terminarLeccion: (id, respuestas) => llamar(() => api.lecciones[':id'].terminar.$post({ param: { id }, json: { respuestas } }), comoJson<ResultadoDeLeccion>),
-  aprobarReto: (modulo, reto) => llamar(() => api.retos[':id'].aprobar.$post({ param: { id: modulo }, json: reto }), comoJson<ResultadoDeReto>),
 
   crearDecision: (pregunta) => llamar(() => api.decisiones.$post({ json: { pregunta, documentos: [] } }), comoJson<Decision>),
   conversar: (decisionId, mensaje, historial, documentos, alEvento) =>

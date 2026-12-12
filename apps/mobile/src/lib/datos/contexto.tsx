@@ -10,8 +10,6 @@ import type {
   Progreso,
   RespuestaDePaso,
   ResultadoDeLeccion,
-  ResultadoDeReto,
-  RetoAprobado,
 } from '@makers/core';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 
@@ -70,12 +68,11 @@ type Estado = {
   terminarBienvenida(): Promise<void>;
   /**
    * Termina una lección con las respuestas de sus pasos calificados. Devuelve las gotas ganadas y el estado nuevo,
-   * o null si la API falló (el progreso igual queda guardado si se puede).
+   * o null si la API falló (la lección igual se intenta guardar). Reintentar es seguro: la API suma una sola vez.
    */
   terminarLeccion(id: string, respuestas: RespuestaDePaso[]): Promise<ResultadoDeLeccion | null>;
-  /** Para el reto final de un módulo (issue #9), cuando la persona lo aprueba. */
-  aprobarReto(modulo: string, reto: RetoAprobado): Promise<ResultadoDeReto | null>;
-  ganarMedalla(modulo: string): void;
+  /** Suma la medalla. Va después de que `terminarLeccion` resuelva, para no competir con ella. */
+  ganarMedalla(modulo: string): Promise<void>;
   guardarPlanPrima(plan: Destino[]): void;
   iniciarDecision(pregunta: string): Promise<Decision>;
   /** `decisionId` explícito: justo después de crearla, el estado todavía no se actualizó. */
@@ -101,6 +98,11 @@ export function useLuca() {
 const PROGRESO_VACIO: Progreso = { leccionesTerminadas: [], medallas: [] };
 export const GAMIFICACION_VACIA: Gamificacion = { gotas: 0, agua: 0, racha: { actual: 0, mejor: 0, hoy: false } };
 const sinRepetir = (lista: string[], id: string) => (lista.includes(id) ? lista : [...lista, id]);
+/** Une dos progresos sin perder nada: una respuesta vieja que llega tarde no borra una lección ni una medalla. */
+const unirProgreso = (a: Progreso, b: Progreso): Progreso => ({
+  leccionesTerminadas: [...new Set([...a.leccionesTerminadas, ...b.leccionesTerminadas])],
+  medallas: [...new Set([...a.medallas, ...b.medallas])],
+});
 const CLAVES_SALARIO = ['salario_basico', 'salario'];
 /** Evento que guarda el "Ahora no" de la oferta de Inicio: así no se repite en otra sesión ni en otro teléfono. */
 const NUMEROS_DESCARTADOS = 'inicio_numeros_descartado';
@@ -265,28 +267,19 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       setProgreso((p) => ({ ...p, leccionesTerminadas: sinRepetir(p.leccionesTerminadas, id) }));
       try {
         const resultado = await fuente.terminarLeccion(id, respuestas);
+        setProgreso((p) => unirProgreso(p, resultado.progreso));
         setGamificacion(resultado.estado);
         return resultado;
       } catch (e) {
         // Sin gotas esta vez, pero que la lección no se pierda (por ejemplo, con una API sin la ruta nueva).
         console.warn('No se sumaron las gotas de la lección', e);
-        fuente.sumarProgreso({ leccionesTerminadas: [id], medallas: [] }).then(setProgreso, () => {});
+        await fuente.sumarProgreso({ leccionesTerminadas: [id], medallas: [] }).then((p) => setProgreso((q) => unirProgreso(q, p)), () => {});
         return null;
       }
     },
-    async aprobarReto(modulo, reto) {
-      try {
-        const resultado = await fuente.aprobarReto(modulo, reto);
-        setGamificacion(resultado.estado);
-        return resultado;
-      } catch (e) {
-        console.warn('No se sumaron las gotas del reto', e);
-        return null;
-      }
-    },
-    ganarMedalla(modulo) {
+    async ganarMedalla(modulo) {
       setProgreso((p) => ({ ...p, medallas: sinRepetir(p.medallas, modulo) }));
-      fuente.sumarProgreso({ leccionesTerminadas: [], medallas: [modulo] }).then(setProgreso, () => {});
+      await fuente.sumarProgreso({ leccionesTerminadas: [], medallas: [modulo] }).then((p) => setProgreso((q) => unirProgreso(q, p)), () => {});
     },
     // shortcut: el plan de la prima vive solo en el teléfono; la API no tiene dónde guardarlo todavía.
     guardarPlanPrima: setPlanPrima,

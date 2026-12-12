@@ -1,3 +1,4 @@
+import { medallaAlTerminarLecciones } from '@makers/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -24,8 +25,8 @@ export default function ModuloPantalla() {
   const ancho = Math.min(width, 560) - Espacio.xl * 2;
   const ganada = progreso.medallas.includes(m.id);
   const terminado = moduloTerminado(m, progreso);
-  // Un módulo sin paso de acción (el Módulo 1) da la medalla al terminar todas sus lecciones.
-  const conAccion = m.lecciones.some((l) => l.pasos.some((p) => p.tipo === 'accion'));
+  // Los módulos de INSIGNIAS (hoy solo el Módulo 1) dan la medalla al terminar todas sus lecciones.
+  const alTerminar = medallaAlTerminarLecciones(m.id);
   const siguiente = m.lecciones.find((l) => !progreso.leccionesTerminadas.includes(l.id));
 
   return (
@@ -96,7 +97,7 @@ export default function ModuloPantalla() {
           <View style={{ flex: 1, gap: 2 }}>
             <Texto tipo="cuerpoFuerte">{ganada ? 'Tu medalla' : 'La medalla de este módulo'}</Texto>
             <Texto tipo="pequeno" suave>
-              {terminado ? 'Terminaste el módulo y Luca creció.' : ganada ? 'Ya cumpliste la acción. Termina las lecciones para completarlo.' : conAccion ? 'Se gana cumpliendo la acción de la última lección.' : 'Se gana al terminar todas las lecciones.'}
+              {terminado ? 'Terminaste el módulo y Luca creció.' : ganada ? 'Ya cumpliste la acción. Termina las lecciones para completarlo.' : alTerminar ? 'Se gana al terminar todas las lecciones.' : 'Se gana cumpliendo la acción de la última lección.'}
             </Texto>
           </View>
         </Tarjeta>

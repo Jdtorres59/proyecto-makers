@@ -1,6 +1,6 @@
 import { proveedorSimulado, type RegistroIA } from "@makers/ai";
 import { loBasico } from "@makers/contenido";
-import { Bienvenida, type Decision, type DocumentoLeido, Gamificacion, type PerfilFinanciero, type Progreso, ResultadoDeLeccion, ResultadoDeReto } from "@makers/core";
+import { Bienvenida, type Decision, type DocumentoLeido, Gamificacion, type PerfilFinanciero, type Progreso, ResultadoDeLeccion } from "@makers/core";
 import { expect, test } from "vitest";
 import { crearApp, type Datos, type MovimientoDeGotas } from "./app";
 
@@ -133,7 +133,7 @@ const valentina: PerfilFinanciero = {
 test("health es público; lo demás exige sesión", async () => {
   const { app, pedir } = preparar();
   expect((await app.request("/health")).status).toBe(200);
-  for (const [ruta, metodo] of [["/me", "GET"], ["/perfil", "GET"], ["/eventos", "GET"], ["/yo", "DELETE"], ["/bienvenida", "POST"], [`/documentos/${DOC}/leer`, "POST"], ["/gotas", "GET"], ["/lecciones/m0-flujo/terminar", "POST"], ["/retos/lo-basico/aprobar", "POST"]] as const) {
+  for (const [ruta, metodo] of [["/me", "GET"], ["/perfil", "GET"], ["/eventos", "GET"], ["/yo", "DELETE"], ["/bienvenida", "POST"], [`/documentos/${DOC}/leer`, "POST"], ["/gotas", "GET"], ["/lecciones/m0-flujo/terminar", "POST"]] as const) {
     expect((await pedir(ruta, metodo, undefined, "")).status, ruta).toBe(401);
   }
   expect((await pedir("/ai/run", "POST", { agente: "base", mensaje: "hola" }, "malo")).status).toBe(401);
@@ -320,7 +320,12 @@ test("terminar una lección: suma las gotas de core, la marca terminada y cuenta
     { paso: 3, bien: true, intento: 1 }, // una idea no se califica: no cuenta
   ];
   const r = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", respuestas)).json());
-  expect(r).toEqual({ ganadas: { pasos: 15, leccion: 20, total: 35 }, primeraVez: true, estado: { gotas: 35, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } } });
+  expect(r).toEqual({
+    ganadas: { pasos: 15, leccion: 20, total: 35 },
+    primeraVez: true,
+    estado: { gotas: 35, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } },
+    progreso: { leccionesTerminadas: ["m0-flujo"], medallas: [] },
+  });
   expect(await (await pedir("/progreso")).json()).toEqual({ leccionesTerminadas: ["m0-flujo"], medallas: [] });
 });
 
@@ -329,7 +334,7 @@ test("repetir una lección o reintentar la llamada no suma dos veces; la racha d
   const todoBien = [{ paso: 1, bien: true, intento: 1 }, { paso: 2, bien: true, intento: 1 }];
   expect((await (await terminar(pedir, "m0-flujo", todoBien)).json()).ganadas.total).toBe(40);
   const otra = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", todoBien)).json());
-  expect(otra).toEqual({ ganadas: { pasos: 0, leccion: 0, total: 0 }, primeraVez: false, estado: { gotas: 40, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } } });
+  expect(otra).toMatchObject({ ganadas: { pasos: 0, leccion: 0, total: 0 }, primeraVez: false, estado: { gotas: 40, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } } });
   // Otra lección el mismo día: más gotas, la misma racha.
   const segunda = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-cobra", [{ paso: 1, bien: true, intento: 1 }])).json());
   expect(segunda.estado).toEqual({ gotas: 70, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } });
@@ -377,17 +382,40 @@ test("gotas y racha son de cada usuario, y borrar todo las borra", async () => {
   expect((await (await pedir("/gotas", "GET", undefined, "otro")).json()).gotas).toBe(20);
 });
 
-test("reto aprobado: +50 una vez, +20 la primera vez que sale 5 de 5", async () => {
+test("terminar: la lección queda guardada antes de sumar gotas y la respuesta trae el progreso completo", async () => {
+  const mem = memoria();
+  const orden: string[] = [];
+  let fallarGotas = true;
+  const datos: Datos = {
+    ...mem.datos,
+    sumarProgreso: async (u, p) => (orden.push("progreso"), mem.datos.sumarProgreso(u, p)),
+    marcarDiaActivo: async (u, dia) => (orden.push("dia"), mem.datos.marcarDiaActivo(u, dia)),
+    sumarGotas: async (u, m) => {
+      orden.push("gotas");
+      if (fallarGotas) throw new Error("sin red");
+      return mem.datos.sumarGotas(u, m);
+    },
+  };
+  const app = crearApp({
+    proveedor: proveedorSimulado(), topeDiarioUsd: 0.5, verificarToken: async () => "u1", gastoDeHoyUsd: async () => 0, registrar: async () => null,
+    hoy: () => "2026-11-15", datos, modulos: MODULOS,
+  });
+  const terminarYa = () =>
+    app.request("/lecciones/m0-cobra/terminar", { method: "POST", headers: { Authorization: "Bearer x", "Content-Type": "application/json" }, body: JSON.stringify({ respuestas: [{ paso: 1, bien: true, intento: 1 }] }) });
+  // Si sumar gotas falla, la lección y el día ya quedaron: la medalla o el progreso que la app pida después no la pierden.
+  expect((await terminarYa()).status).toBe(500);
+  expect(orden.indexOf("gotas")).toBeGreaterThan(Math.max(orden.indexOf("progreso"), orden.indexOf("dia")));
+  expect(await mem.datos.leerProgreso("u1")).toEqual({ leccionesTerminadas: ["m0-cobra"], medallas: [] });
+  // Reintentar es seguro: suma una vez y devuelve el progreso con la lección.
+  fallarGotas = false;
+  await mem.datos.sumarProgreso("u1", { leccionesTerminadas: [], medallas: ["lo-basico"] });
+  const r = ResultadoDeLeccion.parse(await (await terminarYa()).json());
+  expect(r.progreso).toEqual({ leccionesTerminadas: ["m0-cobra"], medallas: ["lo-basico"] });
+  expect(r.ganadas.total).toBe(30);
+  expect((await (await terminarYa()).json()).ganadas.total).toBe(0);
+});
+
+test("todavía no hay ruta para el reto: llega con el issue #9", async () => {
   const { pedir } = preparar();
-  const aprobar = async (aciertos: number) => ResultadoDeReto.parse(await (await pedir("/retos/lo-basico/aprobar", "POST", { aciertos, de: 5 })).json());
-  expect((await aprobar(4)).ganadas).toEqual({ reto: 50, perfecto: 0, total: 50 });
-  expect((await aprobar(4)).ganadas).toEqual({ reto: 0, perfecto: 0, total: 0 });
-  const perfecto = await aprobar(5);
-  expect(perfecto.ganadas).toEqual({ reto: 0, perfecto: 20, total: 20 });
-  expect(perfecto.estado.gotas).toBe(70);
-  expect((await aprobar(5)).ganadas.total).toBe(0);
-  // Aprobar el reto no es terminar una lección: no cuenta para la racha.
-  expect(perfecto.estado.racha.actual).toBe(0);
-  expect((await pedir("/retos/no-existe/aprobar", "POST", { aciertos: 5, de: 5 })).status).toBe(404);
-  expect((await pedir("/retos/lo-basico/aprobar", "POST", { aciertos: 6, de: 5 })).status).toBe(400);
+  expect((await pedir("/retos/lo-basico/aprobar", "POST", { aciertos: 5, de: 5 })).status).toBe(404);
 });

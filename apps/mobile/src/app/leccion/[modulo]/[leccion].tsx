@@ -1,13 +1,13 @@
-import { gotasDeLeccion, INSIGNIAS, type Progreso, type RespuestaDePaso, type ResultadoDeLeccion } from '@makers/core';
+import { gotasDeLeccion, INSIGNIAS, medallaAlTerminarLecciones, type Progreso, type RespuestaDePaso, type ResultadoDeLeccion } from '@makers/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Boton } from '@/components/boton';
 import { Celebracion } from '@/components/celebracion';
 import { Entrada } from '@/components/entrada';
-import { ContadorGotas, GotasGanadas, HojaNueva } from '@/components/gotas';
+import { ContadorGotas, GotasCargando, GotasConError, GotasGanadas, HojaNueva } from '@/components/gotas';
 import { Icono } from '@/components/icono';
 import { Ilustracion } from '@/components/luca';
 import { Pantalla } from '@/components/pantalla';
@@ -62,12 +62,13 @@ export default function LeccionPantalla() {
   const [progresoAntes] = useState<Progreso>(() => progreso);
   /** Las respuestas de los pasos calificados, con su paso: de aquí salen las gotas (core) y la medición (#10). */
   const [respuestas, setRespuestas] = useState<RespuestaDePaso[]>([]);
-  const [resultado, setResultado] = useState<ResultadoDeLeccion | null>(null);
+  /** El cierre: esperando a la API, con el resultado, o con un error que se puede reintentar. */
+  const [cierre, setCierre] = useState<'cargando' | 'error' | ResultadoDeLeccion>('cargando');
+  const medallaPedida = useRef(false);
 
-  // Un módulo sin paso de acción (el Módulo 1) da su medalla al terminar todas sus lecciones.
-  const sinAccion = !!modulo && !modulo.lecciones.some((l) => l.pasos.some((p) => p.tipo === 'accion'));
+  // Los módulos de INSIGNIAS (hoy solo el Módulo 1) dan su medalla al terminar todas sus lecciones; los demás, con su acción.
   const completaLecciones = !!modulo && !!leccion && modulo.lecciones.every((l) => l.id === leccion.id || progresoAntes.leccionesTerminadas.includes(l.id));
-  const ganaMedalla = !!modulo && !yaTeniaMedalla && (accionCumplida || (sinAccion && completaLecciones));
+  const ganaMedalla = !!modulo && !yaTeniaMedalla && (accionCumplida || (medallaAlTerminarLecciones(modulo.id) && completaLecciones));
   const progresoDespues: Progreso = {
     leccionesTerminadas: leccion ? [...progresoAntes.leccionesTerminadas, leccion.id] : progresoAntes.leccionesTerminadas,
     medallas: ganaMedalla && modulo ? [...progresoAntes.medallas, modulo.id] : progresoAntes.medallas,
@@ -76,11 +77,20 @@ export default function LeccionPantalla() {
   const hojaNueva = !!modulo && modulo.orden > 0 && moduloTerminado(modulo, progresoDespues) && !moduloTerminado(modulo, progresoAntes);
   const primeraHoja = hojaNueva && nucleo(modulos).every((m) => !moduloTerminado(m, progresoAntes));
 
+  /** Termina la lección en la API y después, si toca, pide la medalla: así las dos llamadas no compiten. Reintentar es seguro. */
+  const enviarCierre = async () => {
+    if (!modulo || !leccion) return;
+    const resultado = await terminarLeccion(leccion.id, respuestas);
+    if (ganaMedalla && !medallaPedida.current) {
+      medallaPedida.current = true;
+      await ganarMedalla(modulo.id);
+    }
+    setCierre(resultado ?? 'error');
+  };
+
   useEffect(() => {
     if (!terminada || !leccion) return;
     if (modulo) {
-      terminarLeccion(leccion.id, respuestas).then(setResultado);
-      if (ganaMedalla) ganarMedalla(modulo.id);
       if (modulo.orden === 0 && !proxima && !yaTerminada) registrarEvento({ name: 'modulo0_terminado', properties: {} });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +127,11 @@ export default function LeccionPantalla() {
 
   const seguir = () => {
     haptica.firme();
-    if (ultimo) return setTerminada(true);
+    if (ultimo) {
+      setTerminada(true);
+      enviarCierre();
+      return;
+    }
     setIndice(indice + 1);
     setListo(false);
   };
@@ -166,9 +180,15 @@ export default function LeccionPantalla() {
             {leccion.titulo}
           </Texto>
         </Entrada>
-        {resultado ? (
+        {modulo ? (
           <Entrada indice={2}>
-            <GotasGanadas ganadas={resultado.ganadas} primeraVez={resultado.primeraVez} racha={resultado.estado.racha} />
+            {cierre === 'cargando' ? (
+              <GotasCargando />
+            ) : cierre === 'error' ? (
+              <GotasConError alReintentar={() => (setCierre('cargando'), enviarCierre())} />
+            ) : (
+              <GotasGanadas ganadas={cierre.ganadas} primeraVez={cierre.primeraVez} racha={cierre.estado.racha} />
+            )}
           </Entrada>
         ) : null}
         {hojaNueva ? (

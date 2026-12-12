@@ -8,15 +8,12 @@ import {
   eventosDePlata,
   type Gamificacion,
   gotasDeLeccion,
-  gotasDelReto,
   LeccionTerminada,
   type Modulo,
   netoDelMes,
   PerfilFinanciero,
   Progreso,
   type ResultadoDeLeccion,
-  type ResultadoDeReto,
-  RetoAprobado,
   SolicitudIA,
 } from "@makers/core";
 import { type Context, Hono } from "hono";
@@ -255,6 +252,7 @@ export function crearApp(d: Dependencias) {
       // ---------- Gotas y racha (issue #7) ----------
       .get("/gotas", async (c) => c.json(await gamificacionDe(c.get("usuarioId"))))
       // Terminar una lección: queda en el progreso, cuenta para la racha de hoy y da sus gotas la primera vez.
+      // Devuelve el progreso completo para que la app no dependa del orden en que lleguen sus otras llamadas.
       // Repetirla (o reintentar la llamada) cuenta para la racha pero no vuelve a dar gotas: la clave es la lección.
       .post("/lecciones/:id/terminar", conIdDeContenido, json(LeccionTerminada), async (c) => {
         const usuarioId = c.get("usuarioId");
@@ -262,29 +260,19 @@ export function crearApp(d: Dependencias) {
         const leccion = (await d.modulos()).flatMap((m) => m.lecciones).find((l) => l.id === id);
         if (!leccion) return c.json({ error: "No encontré esa lección" }, 404);
         const ganadas = gotasDeLeccion(leccion, c.req.valid("json").respuestas);
-        const primeraVez = await d.datos.sumarGotas(usuarioId, { tipo: "leccion", ref: id, gotas: ganadas.total, detalle: { pasos: ganadas.pasos, leccion: ganadas.leccion } });
-        // El día se fija una vez: una lección terminada a las 11:59 p. m. cuenta para ese día, no para el siguiente.
+        // El día es el de hoy en Colombia según el servidor al recibir la llamada, nunca la fecha del teléfono: una
+        // lección terminada a las 11:59 p. m. cuya llamada llega después de medianoche cuenta para el día siguiente.
         const hoy = d.hoy();
+        // Primero la lección y el día, después las gotas: si sumar gotas falla, la lección ya quedó terminada y
+        // reintentar es seguro (todo es idempotente).
         await Promise.all([d.datos.marcarDiaActivo(usuarioId, hoy), d.datos.sumarProgreso(usuarioId, { leccionesTerminadas: [id], medallas: [] })]);
-        const resultado: ResultadoDeLeccion = {
-          ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 },
-          primeraVez,
-          estado: await gamificacionDe(usuarioId, hoy),
-        };
+        const primeraVez = await d.datos.sumarGotas(usuarioId, { tipo: "leccion", ref: id, gotas: ganadas.total, detalle: { pasos: ganadas.pasos, leccion: ganadas.leccion } });
+        const [estado, progreso] = await Promise.all([gamificacionDe(usuarioId, hoy), d.datos.leerProgreso(usuarioId)]);
+        const resultado: ResultadoDeLeccion = { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado, progreso };
         return c.json(resultado);
       })
-      // Reto final de un módulo (issue #9): se llama solo al aprobarlo. +50 la primera vez que se aprueba y +20 la
-      // primera vez que sale perfecto (aunque sea en otro intento).
-      .post("/retos/:id/aprobar", conIdDeContenido, json(RetoAprobado), async (c) => {
-        const usuarioId = c.get("usuarioId");
-        const { id } = c.req.valid("param");
-        if (!(await d.modulos()).some((m) => m.id === id)) return c.json({ error: "No encontré ese módulo" }, 404);
-        const todas = gotasDelReto(c.req.valid("json"));
-        const reto = (await d.datos.sumarGotas(usuarioId, { tipo: "reto", ref: id, gotas: todas.reto, detalle: {} })) ? todas.reto : 0;
-        const perfecto = todas.perfecto > 0 && (await d.datos.sumarGotas(usuarioId, { tipo: "reto_perfecto", ref: id, gotas: todas.perfecto, detalle: {} })) ? todas.perfecto : 0;
-        const resultado: ResultadoDeReto = { ganadas: { reto, perfecto, total: reto + perfecto }, estado: await gamificacionDe(usuarioId) };
-        return c.json(resultado);
-      })
+      // El reto final de un módulo (+50 y +20 si sale perfecto, gotasDelReto en core) tiene ruta cuando exista el reto
+      // (issue #9), que valida en el servidor el reto, sus preguntas, las lecciones terminadas y el umbral.
 
       // ---------- Decisiones ----------
       .post("/decisiones", json(NuevaDecision), async (c) => c.json(await d.datos.crearDecision(c.get("usuarioId"), c.req.valid("json")), 201))
