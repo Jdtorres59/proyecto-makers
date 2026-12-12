@@ -81,7 +81,7 @@ export function ContadorRacha({ racha }: { racha: Racha }) {
 }
 
 /** Pasa por los cuadros uno tras otro y se queda en el último. Con movimiento reducido, solo el último. */
-function useCuadros(total: number, ms: number, demora = 0) {
+export function useCuadros(total: number, ms: number, demora = 0) {
   const reducido = useReducedMotion();
   const [cuadro, setCuadro] = useState(reducido ? total - 1 : 0);
   useEffect(() => {
@@ -93,7 +93,7 @@ function useCuadros(total: number, ms: number, demora = 0) {
   return cuadro;
 }
 
-const CAE: PiezaGrabado[] = ['gota', 'gota-cae-1', 'gota-cae-2', 'gota-cae-3', 'gota'];
+export const CAE: PiezaGrabado[] = ['gota', 'gota-cae-1', 'gota-cae-2', 'gota-cae-3', 'gota'];
 
 /**
  * Lo que ganó la lección, en el cierre: la gota se desprende, cae y salpica; después "+N 💧" y de dónde salió.
