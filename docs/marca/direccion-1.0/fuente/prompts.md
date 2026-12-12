@@ -46,6 +46,18 @@ La ronda 1 (colibrí, grano de maíz, oso de anteojos) está en el historial de 
 | `stickers/zapatos.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: un par de zapatos de cuero de trabajo, uno adelante del otro, en tres cuartos. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
 | `stickers/suscripcion.webp` | objetos/tarro, objetos/sobre-prima | Objeto solo, sin personaje: una pantalla pequeña de televisor con un triángulo de reproducir, cubierta de polvo y una telaraña en una esquina. Mismo grosor de contorno, tintas y textura que las referencias, que son otros objetos de la misma serie (no copies su dibujo). Sin texto, letras, números ni logos. |
 
+## Módulo 1, Tu desprendible
+
+5 escenas, con `modulo1.py`. Hoy en la app van las provisionales de `modulo1.py componer` (piezas aprobadas más vectores); estos prompts son para regenerarlas con Codex con el mismo proceso del Módulo 0 (`ESTILO` y `GRUPO`).
+
+| Archivo | Ref. | Prompt (parte propia) |
+|---|---|---|
+| `escenas/m1-cuanto-llega.webp` | luca/luca-saluda | Un sobre de pago crema abierto con billetes estilizados asomando, del que caen dos gotas de agua verde salvia; Luca al lado lo mira sorprendido, con los ojos muy abiertos. |
+| `escenas/m1-a-donde-van.webp` | luca/luca-saluda | Un tarro de vidrio con monedas, como alcancía de ahorro para el futuro, y al lado una pequeña cajita de primeros auxilios con una cruz simple; dos gotas de agua caen hacia el tarro. Luca señala el tarro y explica con calma. |
+| `escenas/m1-excepciones.webp` | luca/luca-saluda | Un gráfico de barras grande hecho de bloques de madera maíz, que suben como escalera y en un punto bajan un escalón antes de volver a subir, con una flecha curva verde marcando la caída; Luca al lado, con la mano en el mentón, piensa. |
+| `escenas/m1-linea-por-linea.webp` | luca/luca-saluda | Un desprendible de nómina genérico de papel, apoyado de pie, con cuatro bloques de renglones abstractos lisos sin datos ni letras; Luca lo lee con atención sosteniendo una hoja y una lupa grande reposa al lado. |
+| `escenas/m1-tu-neto.webp` | luca/luca-saluda | Una hoja de calendario con un día marcado y un sobre de pago abierto con billetes estilizados, ordenados como punto de partida; Luca al lado levanta el pulgar, satisfecho. |
+
 ## Biblioteca del paso 2 (lista cerrada)
 
 49 piezas. Ruta final relativa a `apps/mobile/assets/`. Referencia: `saluda` = pose base, `objeto` = desprendible, `medallas/01-desprendible` = primera medalla. El estilo común (`ESTILO`, `TRAZO`, `FONDO`, `ESCENA`) se define en `biblioteca.py`; aquí va lo que cambia en cada pieza.
