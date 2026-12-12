@@ -2,11 +2,15 @@ import {
   AGUA_INICIAL,
   aportesDelEmpleado,
   calcularRacha,
+  calificarReto,
+  type ChecklistGuardada,
   type DocumentoLeido,
   eventosDePlata,
   formatearCOP,
   type Gamificacion,
   gotasDeLeccion,
+  gotasDelReto,
+  medallaConReto,
   netoDelMes,
   type PerfilFinanciero,
   type Progreso,
@@ -14,6 +18,7 @@ import {
   type TipoDocumento,
 } from '@makers/core';
 
+import { ProblemaLuca } from './errores';
 import type { FuenteDeDatos } from './fuente';
 import { modulosPara } from '@makers/contenido';
 
@@ -132,6 +137,25 @@ let eventosRegistrados: string[] = [];
 /** Como drop_movements y activity_days: gotas por clave "tipo|ref" (una vez cada una) y días con lección. */
 let movimientosDeGotas = new Map<string, number>();
 let diasActivos: string[] = [];
+/** Como challenge_rounds (por módulo, en orden; `aciertos` y `aprobado` en null mientras está abierta) y saved_checklists. */
+type RondaDeMuestra = { ronda: number; aciertos: number | null; de: number; aprobado: boolean | null };
+let rondasDeReto: Record<string, RondaDeMuestra[]> = {};
+let checklistsGuardadas: ChecklistGuardada[] = [];
+
+function sumarAlProgreso(p: Progreso) {
+  const unir = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+  progresoGuardado = { leccionesTerminadas: unir(progresoGuardado.leccionesTerminadas, p.leccionesTerminadas), medallas: unir(progresoGuardado.medallas, p.medallas) };
+  return progresoGuardado;
+}
+
+/** El módulo con su reto y todas sus lecciones con gotas, o el mismo error que la API (404 o 409 con `faltan`). */
+function moduloConReto(moduloId: string) {
+  const modulo = modulosPara(guardado, HOY).find((m) => m.id === moduloId);
+  if (!modulo?.reto) throw new ProblemaLuca('servidor', 'Ese módulo no tiene reto', 404);
+  const faltan = modulo.lecciones.map((l) => l.id).filter((id) => !movimientosDeGotas.has(`leccion|${id}`));
+  if (faltan.length) throw new ProblemaLuca('servidor', 'Termina las lecciones del módulo antes del reto', 409, { error: 'Termina las lecciones del módulo antes del reto', faltan });
+  return modulo;
+}
 
 /** Suma un movimiento si su clave no estaba, como la clave única de la tabla. Devuelve si se sumó. */
 function sumarGotas(clave: string, gotas: number) {
@@ -169,8 +193,9 @@ export const fuenteDeMuestra: FuenteDeDatos = {
   modulos: async (perfil) => modulosPara(perfil, HOY),
   progreso: async () => progresoGuardado,
   sumarProgreso: async (p) => {
-    const unir = (a: string[], b: string[]) => [...new Set([...a, ...b])];
-    progresoGuardado = { leccionesTerminadas: unir(progresoGuardado.leccionesTerminadas, p.leccionesTerminadas), medallas: unir(progresoGuardado.medallas, p.medallas) };
+    // Como POST /progreso: las medallas de módulos con reto solo llegan aprobándolo.
+    const conReto = new Set(modulosPara(guardado, HOY).filter(medallaConReto).map((m) => m.id));
+    sumarAlProgreso({ leccionesTerminadas: p.leccionesTerminadas, medallas: p.medallas.filter((m) => !conReto.has(m)) });
     return progresoGuardado;
   },
   // Las mismas cuentas de core que usa la API; la demostración solo guarda en memoria.
@@ -181,8 +206,46 @@ export const fuenteDeMuestra: FuenteDeDatos = {
     const ganadas = gotasDeLeccion(leccion, respuestas);
     const primeraVez = sumarGotas(`leccion|${id}`, ganadas.total);
     if (!diasActivos.includes(HOY)) diasActivos = [...diasActivos, HOY];
-    const progreso = await fuenteDeMuestra.sumarProgreso({ leccionesTerminadas: [id], medallas: [] });
+    const progreso = sumarAlProgreso({ leccionesTerminadas: [id], medallas: [] });
     return { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado: estadoDeGotas(), progreso };
+  },
+  // Las mismas validaciones y cuentas que POST /retos/:id/empezar y /aprobar, con los mismos códigos de error.
+  empezarReto: async (moduloId) => {
+    const modulo = moduloConReto(moduloId);
+    const rondas = rondasDeReto[moduloId] ?? [];
+    const ronda = rondas.length + 1;
+    rondasDeReto = { ...rondasDeReto, [moduloId]: [...rondas, { ronda, aciertos: null, de: modulo.reto!.preguntas.length, aprobado: null }] };
+    return { ronda };
+  },
+  aprobarReto: async (moduloId, respuestas) => {
+    const modulo = moduloConReto(moduloId);
+    const nota = calificarReto(modulo.reto!, respuestas);
+    if (!nota) throw new ProblemaLuca('archivo', 'Responde cada pregunta del reto una vez', 400);
+    const ultima = (rondasDeReto[moduloId] ?? []).at(-1);
+    if (!ultima) throw new ProblemaLuca('servidor', 'Empieza el reto antes de mandar tus respuestas', 409, {});
+    let calificada = { ...nota, ronda: ultima.ronda };
+    if (ultima.aprobado === null) Object.assign(ultima, { aciertos: nota.aciertos, aprobado: nota.aprobado });
+    else if (ultima.aprobado && ultima.aciertos !== null) calificada = { aciertos: ultima.aciertos, de: ultima.de, aprobado: true, falladas: [], ronda: ultima.ronda };
+    else throw new ProblemaLuca('servidor', 'Esa ronda ya terminó. Empieza otra.', 409, {});
+    let ganadas = { reto: 0, perfecto: 0, total: 0 };
+    if (calificada.aprobado) {
+      sumarAlProgreso({ leccionesTerminadas: [], medallas: [moduloId] });
+      const posibles = gotasDelReto(calificada, calificada.ronda);
+      const reto = sumarGotas(`reto|${moduloId}`, posibles.reto) ? posibles.reto : 0;
+      const perfecto = posibles.perfecto > 0 && sumarGotas(`reto_perfecto|${moduloId}`, posibles.perfecto) ? posibles.perfecto : 0;
+      ganadas = { reto, perfecto, total: reto + perfecto };
+    }
+    const refs = [moduloId, ...modulo.lecciones.map((l) => l.id)];
+    const gotasDelModulo = [...movimientosDeGotas.entries()].filter(([clave]) => refs.includes(clave.split('|')[1]!)).reduce((t, [, g]) => t + g, 0);
+    return { ...calificada, ganadas, gotasDelModulo, estado: estadoDeGotas(), progreso: progresoGuardado };
+  },
+  checklists: async () => checklistsGuardadas,
+  guardarChecklist: async (id) => {
+    // Como la API: solo listas que existen en el contenido.
+    const existe = modulosPara(guardado, HOY).some((m) => m.lecciones.some((l) => l.pasos.some((p) => p.tipo === 'checklist' && p.id === id)));
+    if (!existe) throw new ProblemaLuca('servidor', 'No encontré esa lista', 404);
+    if (!checklistsGuardadas.some((c) => c.id === id)) checklistsGuardadas = [...checklistsGuardadas, { id, guardadaEn: new Date().toISOString() }];
+    return checklistsGuardadas;
   },
   crearDecision: async (pregunta) => ({ id: `demo-${Date.now()}`, pregunta, documentos: [], caminoElegido: null, motivos: [], nota: null, creadaEn: new Date().toISOString() }),
   conversar: async (_id, _mensaje, _historial, _docs, alEvento) => {
@@ -215,6 +278,8 @@ export function reiniciarMuestra() {
   eventosRegistrados = [];
   movimientosDeGotas = new Map();
   diasActivos = [];
+  rondasDeReto = {};
+  checklistsGuardadas = [];
 }
 
 /** Lo que el desprendible le enseña a Luca del perfil. */

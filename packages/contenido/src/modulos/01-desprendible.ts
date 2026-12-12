@@ -1,11 +1,14 @@
 import { consultarNorma } from "@makers/conocimiento";
 import {
+  aplicarPorcentaje,
   aportesDePension,
   formatearCOP,
   type Leccion,
   type Modulo,
   netoConAuxilio,
   netoDelMes,
+  type Paso,
+  type PreguntaDeReto,
   topeAuxilioDeTransporte,
   UMBRAL_RETENCION_UVT,
   umbralRetencion,
@@ -14,9 +17,9 @@ import {
 
 /*
  * Módulo 1: Tu desprendible (docs/ideas/12, documento de Juan José). Lecciones 1 a 3 (issue #8); la 4, la 5,
- * el reto y el cierre son del issue #9. Ningún monto va escrito en el texto: salen de las constantes de abajo
+ * el reto y el cierre (issue #9). Ningún monto va escrito en el texto: salen de las constantes de abajo
  * y de las cuentas de @makers/core con la fecha del módulo. La prueba del módulo revisa este archivo.
- * Sin paso de acción: la medalla llega al terminar las lecciones (medallaAlTerminarLecciones, issue #7).
+ * Sin paso de acción: la medalla ("Desprendible desbloqueado") llega al aprobar el reto, validado en la API (medallaConReto).
  */
 
 // ---------- Ejemplos ----------
@@ -44,6 +47,26 @@ export const SALARIO_CON_AUXILIO = 2_600_000;
 export const SALARIO_CON_SOLIDARIDAD = 8_000_000;
 /** Las dos ofertas del último escenario: la primera tiene auxilio y la segunda no. */
 export const OFERTAS_COMPARADAS = [3_500_000, 3_600_000] as const;
+
+/** Desprendible ilustrado de la lección 4: período del 1 al 30 del mes, con los 30 días trabajados. */
+const PERIODO = { desde: 1, hasta: 30 };
+/** Salario del segundo "Caza el error" de la lección 4: por debajo del tope, así que le falta el auxilio. */
+export const SALARIO_SIN_AUXILIO = 2_800_000;
+/**
+ * Cifras equivocadas a propósito de los "Caza el error". Regla: un punto porcentual de más en la salud del primero
+ * (5 % en vez de 4 %) y uno de menos en la pensión de la pregunta 4 del reto (3 % en vez de 4 %). Los montos salen
+ * de aplicar ese porcentaje al bruto; el resto del desprendible cuadra con ese error y no tiene otro.
+ */
+const PUNTO_DE_ERROR = 1;
+
+/** La tercera oferta de la lección 5 (las otras dos son OFERTAS_COMPARADAS). */
+export const OFERTA_C = 3_900_000;
+
+/** Reto final: el salario de la pregunta del auxilio y las dos ofertas de la última pregunta (A con auxilio, B sin). */
+export const SALARIO_RETO_AUXILIO = 3_000_000;
+export const OFERTAS_RETO = [3_450_000, 3_550_000] as const;
+/** Se aprueba con 4 de 5 (sección 6 del documento). */
+const APROBAR_RETO_CON = 4;
 
 // ---------- Cifras ----------
 
@@ -417,6 +440,370 @@ function excepciones(c: Cifras, hoy: string): Leccion {
   };
 }
 
+// ---------- Lección 4: el desprendible ----------
+
+type Renglon = { id: string; etiqueta: string; valor: string };
+type Zona = { id: string; nombre: string; explicacion: string; renglones: Renglon[] };
+
+/** Explicaciones de Luca al tocar cada zona del desprendible (lección 4 y los Caza el error). */
+const EXPLICA = {
+  encabezado: "Aquí está quién te paga, tu cargo, el período y cuántos días te están pagando.",
+  devengados: "Devengado es todo lo que ganas en el mes: el salario y, si te toca, el auxilio de transporte.",
+  deducciones: "Aquí está lo que se descuenta. Si ves algo que no reconoces, pregunta.",
+  totales: "El neto a pagar: lo que de verdad cae a tu cuenta.",
+};
+
+/**
+ * Zonas B, C y D de un desprendible de un mes completo. `deducciones` son los renglones de la zona C: los totales se
+ * suman con ellos, así un desprendible con un error a propósito cuadra con ese error y no tiene otro.
+ */
+function zonasDeDinero(bruto: number, auxilio: number, deducciones: { id: string; etiqueta: string; monto: number }[]): Zona[] {
+  const devengado = bruto + auxilio;
+  const descuentos = deducciones.reduce((t, d) => t + d.monto, 0);
+  return [
+    {
+      id: "devengados",
+      nombre: "Devengados (lo que ganas)",
+      explicacion: EXPLICA.devengados,
+      renglones: [
+        { id: "salario", etiqueta: "Salario básico", valor: $(bruto) },
+        { id: "auxilio", etiqueta: "Auxilio de transporte", valor: auxilio > 0 ? $(auxilio) : `${$(0)} (no aplica)` },
+        { id: "total-devengado", etiqueta: "Total devengado", valor: $(devengado) },
+      ],
+    },
+    {
+      id: "deducciones",
+      nombre: "Deducciones (lo que se descuenta)",
+      explicacion: EXPLICA.deducciones,
+      renglones: [
+        ...deducciones.map((d) => ({ id: d.id, etiqueta: d.etiqueta, valor: $(d.monto) })),
+        { id: "total-deducciones", etiqueta: "Total deducciones", valor: $(descuentos) },
+      ],
+    },
+    { id: "totales", nombre: "Totales", explicacion: EXPLICA.totales, renglones: [{ id: "neto", etiqueta: "Neto a pagar", valor: $(devengado - descuentos) }] },
+  ];
+}
+
+/** Salud y pensión de ley de un bruto, como renglones de deducciones. */
+function deDeLey(c: Cifras, bruto: number, hoy: string) {
+  const { salud, pension } = netoConAuxilio(bruto, hoy);
+  return [
+    { id: "salud", etiqueta: `Salud ${c.pctSalud} %`, monto: salud },
+    { id: "pension", etiqueta: `Pensión ${c.pctPension} %`, monto: pension },
+  ];
+}
+
+function lineaPorLinea(c: Cifras, hoy: string): Leccion {
+  const { ejemplo } = c;
+  const desprendibleEjemplo = {
+    titulo: "Desprendible de nómina · Empresa Ejemplo S.A.S.",
+    zonas: [
+      {
+        id: "encabezado",
+        nombre: "Encabezado",
+        explicacion: EXPLICA.encabezado,
+        renglones: [
+          { id: "empresa", etiqueta: "Empresa", valor: "Empresa Ejemplo S.A.S." },
+          { id: "cargo", etiqueta: "Cargo", valor: "Analista" },
+          { id: "periodo", etiqueta: "Período", valor: `${PERIODO.desde} al ${PERIODO.hasta} del mes` },
+          { id: "dias", etiqueta: "Días trabajados", valor: String(PERIODO.hasta - PERIODO.desde + 1) },
+        ],
+      },
+      ...zonasDeDinero(BRUTO_EJEMPLO, ejemplo.auxilio, deDeLey(c, BRUTO_EJEMPLO, hoy)),
+    ],
+  };
+
+  // Caza el error 1: la salud con un punto de más.
+  const pctSaludMal = c.pctSalud + PUNTO_DE_ERROR;
+  const saludMal = aplicarPorcentaje(BRUTO_EJEMPLO, pctSaludMal);
+  // Caza el error 2: un salario con auxilio al que no se lo pagaron.
+  const sinAuxilio = netoConAuxilio(SALARIO_SIN_AUXILIO, hoy);
+  const cazas: { pregunta: string; documento: { titulo: string; zonas: Zona[] }; error: { zona: string; renglon: string; explicacion: string } }[] = [
+    {
+      pregunta: "Mira este con calma. ¿Dónde está el error? Tócalo.",
+      documento: {
+        titulo: "Desprendible",
+        zonas: zonasDeDinero(BRUTO_EJEMPLO, ejemplo.auxilio, [
+          { id: "salud", etiqueta: `Salud ${pctSaludMal} %`, monto: saludMal },
+          { id: "pension", etiqueta: `Pensión ${c.pctPension} %`, monto: ejemplo.pension },
+        ]),
+      },
+      error: {
+        zona: "deducciones",
+        renglon: "salud",
+        explicacion: `La parte tuya de la salud es ${c.pctSalud} % (${$(ejemplo.salud)}). Si ves otro porcentaje, pregunta.`,
+      },
+    },
+    {
+      pregunta: `Ahora uno de ${$(SALARIO_SIN_AUXILIO)}. ¿Qué le falta?`,
+      documento: { titulo: "Desprendible", zonas: zonasDeDinero(SALARIO_SIN_AUXILIO, 0, deDeLey(c, SALARIO_SIN_AUXILIO, hoy)) },
+      error: {
+        zona: "devengados",
+        renglon: "auxilio",
+        explicacion: `Con ${$(SALARIO_SIN_AUXILIO)} estás por debajo de ${$(c.tope)}, así que te corresponden ${$(sinAuxilio.auxilio)} de auxilio.`,
+      },
+    },
+    {
+      pregunta: "El último. Imagínate que no firmaste nada fuera de lo de ley.",
+      documento: {
+        titulo: "Desprendible",
+        zonas: zonasDeDinero(BRUTO_EJEMPLO, ejemplo.auxilio, [...deDeLey(c, BRUTO_EJEMPLO, hoy), { id: "fondo-social", etiqueta: "Fondo social", monto: FONDO_SOCIAL }]),
+      },
+      error: {
+        zona: "deducciones",
+        renglon: "fondo-social",
+        explicacion: "Fuera de los descuentos de ley, necesitan tu autorización expresa. Si no la diste, pregunta a recursos humanos.",
+      },
+    },
+  ];
+
+  const REVISO_CADA_MES = [
+    { id: "dias", texto: "Los días pagados coinciden con los días que trabajé." },
+    { id: "aportes", texto: `Salud y pensión están al ${c.pctSalud} % cada una.` },
+    { id: "auxilio", texto: `Si gano hasta ${c.smmlvTope} salarios mínimos, aparece el auxilio de transporte.` },
+    { id: "autorice", texto: "No hay descuentos que yo no autoricé." },
+    { id: "neto", texto: "El neto a pagar es lo que cayó a mi cuenta." },
+  ];
+
+  return {
+    id: "m1-linea-por-linea",
+    titulo: "Lee tu desprendible línea por línea",
+    minutos: 5,
+    escena: "escenas/m1-linea-por-linea",
+    pasos: [
+      {
+        tipo: "idea",
+        titulo: "Solo cuatro zonas",
+        texto: "Un desprendible parece un formulario del banco, pero tiene solo cuatro zonas. Te enseño dónde mirar.",
+        tuyo: null,
+      },
+      {
+        tipo: "tocar_zona",
+        modo: "ubicar",
+        documento: desprendibleEjemplo,
+        preguntas: [
+          { id: "antes", pregunta: "¿Cuánto ganas antes de descuentos? Toca la zona.", zona: "devengados" },
+          { id: "dias", pregunta: "¿Cuántos días te están pagando?", zona: "encabezado" },
+          { id: "descuentan", pregunta: "¿Cuánto te descuentan en total?", zona: "deducciones" },
+          { id: "llega", pregunta: "¿Cuánto te llega a la cuenta?", zona: "totales" },
+        ],
+      },
+      {
+        tipo: "idea",
+        titulo: "El IBC",
+        texto:
+          "Verás una sigla, IBC (ingreso base de cotización). Es el valor sobre el que se calculan salud y pensión. " +
+          "No incluye el auxilio de transporte.",
+        tuyo: null,
+      },
+      {
+        tipo: "idea",
+        titulo: "Caza el error",
+        texto: "Ahora te muestro tres desprendibles. Cada uno tiene un error. Tócalo.",
+        tuyo: null,
+      },
+      ...cazas.map((x, i): Paso => ({
+        tipo: "tocar_zona",
+        modo: "error",
+        ...x,
+        documento: { ...x.documento, titulo: `${x.documento.titulo} ${i + 1} de ${cazas.length}` },
+      })),
+      {
+        // Los porcentajes de los recargos son cifras legales que no están en conocimiento: esperan la verificación
+        // de una persona (#13). Mientras tanto, la tarjeta explica sin cifras (ver estado.md).
+        tipo: "idea",
+        titulo: "Horas extras y recargos",
+        texto:
+          "Si trabajas de noche, en domingo o en festivo, tu desprendible suma recargos. " +
+          "El recargo se suma al valor de la hora ordinaria; tu desprendible lo muestra en devengados. " +
+          "Revisa que coincida con los turnos que hiciste.",
+        tuyo: null,
+        opcional: "Si trabajas en turnos",
+      },
+      {
+        tipo: "checklist",
+        id: "m1-reviso-cada-mes",
+        titulo: `${REVISO_CADA_MES.length} cosas que reviso cada mes`,
+        texto: "Esta lista te sirve para cada desprendible que te llegue. Guárdala y queda en tu perfil.",
+        items: REVISO_CADA_MES,
+      },
+      {
+        tipo: "idea",
+        titulo: "Ya sabes leerlo",
+        texto: "Ya sabes leer un desprendible 🌱 Falta lo más importante: que sirva para decidir.",
+        tuyo: null,
+      },
+    ],
+  };
+}
+
+// ---------- Lección 5: tu neto ----------
+
+function tuNeto(c: Cifras, hoy: string): Leccion {
+  const [brutoA, brutoB] = OFERTAS_COMPARADAS;
+  const ofertas = [
+    { id: "a", letra: "A", bruto: brutoA },
+    { id: "b", letra: "B", bruto: brutoB },
+    { id: "c", letra: "C", bruto: OFERTA_C },
+  ].map((o) => ({ ...o, ...netoConAuxilio(o.bruto, hoy) }));
+  const [a, b, cOferta] = ofertas as [(typeof ofertas)[number], (typeof ofertas)[number], (typeof ofertas)[number]];
+  const porNeto = [...ofertas].sort((x, y) => y.neto - x.neto);
+  const calculo = (o: (typeof ofertas)[number]) =>
+    o.auxilio > 0
+      ? `${$(o.bruto)} − ${c.pctDescuentos} % + auxilio de ${$(o.auxilio)} = ${$(o.neto)}`
+      : `${$(o.bruto)} − ${c.pctDescuentos} % (sin auxilio) = ${$(o.neto)}`;
+  return {
+    id: "m1-tu-neto",
+    titulo: "Tu neto es tu punto de partida",
+    minutos: 4,
+    escena: "escenas/m1-tu-neto",
+    pasos: [
+      {
+        tipo: "idea",
+        titulo: "Compara por lo que te llega",
+        texto: "Ya sabes leer un desprendible. Ahora lo que importa: cuando te ofrezcan trabajo, compara por lo que te llega, no por lo que dice el contrato.",
+        tuyo: null,
+      },
+      {
+        tipo: "ordenar",
+        pregunta: "Ordena las ofertas de la que más a la que menos neto te deja. Toca la primera, luego la segunda…",
+        tarjetas: ofertas.map((o) => ({ id: o.id, texto: `Oferta ${o.letra}: ${$(o.bruto)}`, detalle: calculo(o) })),
+        ordenCorrecto: porNeto.map((o) => o.id),
+        siAcierta:
+          `B paga más bruto que A, pero te llega ${$(a.neto - b.neto)} menos cada mes. C sí supera a A por ${$(cOferta.neto - a.neto)}. ` +
+          "Esto es solo el neto del mes (la prima y las cesantías las vemos en el próximo módulo), pero la regla sirve: compara netos, no brutos.",
+        siFalla: `Uy, casi. Fíjate en el neto, no en el bruto: hasta ${$(c.tope)} se suma el auxilio de transporte. Intenta otra vez.`,
+      },
+      {
+        tipo: "simular",
+        pregunta: `Escribe tu salario bruto mensual, o el que esperas ganar. Si todavía no tienes trabajo, usa ${$(BRUTO_EJEMPLO)} como ejemplo.`,
+        calculo: "neto",
+        parametros: {},
+        entrada: "campo",
+        guardaEnPerfil: true,
+        variable: { etiqueta: "Tu salario bruto", ...CALCULADORA, inicial: BRUTO_EJEMPLO },
+        etiquetas: { base: "Salario bruto", resultado: "Te llega" },
+      },
+      {
+        tipo: "premium",
+        titulo: "Sube tu desprendible y lo leo contigo",
+        texto: "¿Tienes tu desprendible a la mano? Muy pronto podrás subirlo y lo leemos juntos, línea por línea.",
+        boton: "Subir mi desprendible",
+      },
+      {
+        tipo: "idea",
+        titulo: "Ya tienes tu neto",
+        texto: "Ya tienes tu neto 🌱 Ahora toca el reto final.",
+        tuyo: null,
+      },
+    ],
+  };
+}
+
+// ---------- Reto final ----------
+
+function retoFinal(c: Cifras, hoy: string): Modulo["reto"] {
+  const { ejemplo, descuentos } = c;
+  const auxilioReto = netoConAuxilio(SALARIO_RETO_AUXILIO, hoy);
+  // La respuesta y su explicación salen de core: si el decreto del año moviera el tope, cambian solas.
+  const conAuxilioReto = auxilioReto.auxilio > 0;
+  const porQueAuxilioReto = `Estás ${conAuxilioReto ? "por debajo" : "por encima"} de ${$(c.tope)}, el tope de ${c.smmlvTope} salarios mínimos.`;
+  const [brutoA, brutoB] = OFERTAS_RETO;
+  const netoA = netoConAuxilio(brutoA, hoy);
+  const netoB = netoConAuxilio(brutoB, hoy);
+  // Pensión con un punto de menos (la regla PUNTO_DE_ERROR de arriba).
+  const pensionMal = aplicarPorcentaje(BRUTO_EJEMPLO, c.pctPension - PUNTO_DE_ERROR);
+  const preguntas: PreguntaDeReto[] = [
+    {
+      id: "neto",
+      paso: {
+        tipo: "opcion_multiple",
+        pregunta: `Te ofrecen ${$(BRUTO_EJEMPLO)} de bruto. ¿Cuánto te llega?`,
+        opciones: [
+          { id: "neto", texto: $(ejemplo.neto) },
+          // Distractor: el bruto menos solo la salud (el 4 %), como si se olvidara la pensión.
+          { id: "solo-salud", texto: $(BRUTO_EJEMPLO - ejemplo.salud) },
+          // Distractor: el bruto menos el doble de los descuentos (el 16 %), como si se restara también lo de la empresa.
+          { id: "doble", texto: $(BRUTO_EJEMPLO - 2 * descuentos) },
+          // Distractor: el bruto, como si no hubiera descuentos.
+          { id: "bruto", texto: $(BRUTO_EJEMPLO) },
+        ],
+        correcta: "neto",
+        siAcierta: `Bruto menos el ${c.pctDescuentos} % de salud y pensión.`,
+        siFalla: `Uy, casi. Es el bruto menos el ${c.pctDescuentos} % de salud y pensión: ${$(ejemplo.neto)}.`,
+      },
+    },
+    {
+      id: "retencion",
+      paso: {
+        tipo: "opcion_multiple",
+        pregunta: "¿Qué es la retención en la fuente?",
+        opciones: [
+          { id: "multa", texto: "Una multa por ganar más" },
+          { id: "adelanto", texto: "Un adelanto de tu impuesto de renta" },
+          { id: "ahorro", texto: "Un ahorro extra para tu pensión" },
+        ],
+        correcta: "adelanto",
+        siAcierta: "Tu empresa lo gira a la DIAN. No es una multa.",
+        siFalla: "Uy, casi. Es un adelanto de tu impuesto de renta: tu empresa lo gira a la DIAN. No es una multa.",
+      },
+    },
+    {
+      id: "auxilio",
+      paso: {
+        tipo: "opcion_multiple",
+        pregunta: `Verdadero o falso: si ganas ${$(SALARIO_RETO_AUXILIO)}, te corresponde auxilio de transporte.`,
+        opciones: [
+          { id: "verdadero", texto: "Verdadero" },
+          { id: "falso", texto: "Falso" },
+        ],
+        correcta: conAuxilioReto ? "verdadero" : "falso",
+        siAcierta: porQueAuxilioReto,
+        siFalla: `Uy, casi. Es ${conAuxilioReto ? "verdadero" : "falso"}: ${porQueAuxilioReto.charAt(0).toLowerCase()}${porQueAuxilioReto.slice(1)}`,
+      },
+    },
+    {
+      id: "pension",
+      paso: {
+        tipo: "tocar_zona",
+        modo: "error",
+        pregunta: `Caza el error: salario ${$(BRUTO_EJEMPLO)}, salud ${$(ejemplo.salud)} y pensión ${$(pensionMal)}. ¿Qué está mal? Tócalo.`,
+        documento: {
+          titulo: "Desprendible del reto",
+          zonas: zonasDeDinero(BRUTO_EJEMPLO, ejemplo.auxilio, [
+            { id: "salud", etiqueta: "Salud", monto: ejemplo.salud },
+            { id: "pension", etiqueta: "Pensión", monto: pensionMal },
+          ]),
+        },
+        error: { zona: "deducciones", renglon: "pension", explicacion: `La pensión también es el ${c.pctPension} %: ${$(ejemplo.pension)}.` },
+      },
+    },
+    {
+      id: "ofertas",
+      paso: {
+        tipo: "opcion_multiple",
+        pregunta: `Oferta A: ${$(brutoA)} con auxilio. Oferta B: ${$(brutoB)} sin auxilio. ¿Cuál te deja más neto?`,
+        opciones: [
+          { id: "a", texto: "Oferta A" },
+          { id: "b", texto: "Oferta B" },
+        ],
+        correcta: netoA.neto > netoB.neto ? "a" : "b",
+        siAcierta: `A te deja ${$(netoA.neto)} contra ${$(netoB.neto)} de B.`,
+        siFalla: `Uy, casi. A te deja ${$(netoA.neto)} contra ${$(netoB.neto)} de B, por el auxilio.`,
+      },
+    },
+  ];
+  return { titulo: "Tu primer desprendible", minutos: 3, aprobarCon: APROBAR_RETO_CON, preguntas };
+}
+
+/**
+ * Lo que dice Luca en la pantalla de cierre del módulo (sección 7 del documento, sin raíces: no están en el demo). "Tu
+ * neto quedó guardado" no va aquí: la pantalla lo dice solo si hay un neto guardado.
+ */
+const CIERRE =
+  "¡Mira! Me salió mi primera hoja 🌱 Ya sabes cuánto te llega de verdad, a dónde va cada descuento y qué revisar cada mes. " +
+  "Lo que viene: prima y cesantías, la plata extra que muchos no saben que tienen.";
+
 /** El Módulo 1 con las cifras de la fecha `hoy` (todas dependen de las normas vigentes). */
 export function desprendible(hoy: string): Modulo {
   const c = cifras(hoy);
@@ -429,6 +816,8 @@ export function desprendible(hoy: string): Modulo {
     portada: "01-desprendible",
     medalla: "01-desprendible",
     publicado: false,
-    lecciones: [cuantoLlega(c), aDondeVan(c), excepciones(c, hoy)],
+    lecciones: [cuantoLlega(c), aDondeVan(c), excepciones(c, hoy), lineaPorLinea(c, hoy), tuNeto(c, hoy)],
+    reto: retoFinal(c, hoy),
+    cierre: CIERRE,
   };
 }

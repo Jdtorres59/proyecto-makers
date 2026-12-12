@@ -232,13 +232,75 @@ const datos: Datos = {
     return filas.length > 0;
   },
 
+  async gotasDe(usuarioId, refs) {
+    if (!refs.length) return 0;
+    const filas = lista(await supabase.from("drop_movements").select("amount").eq("user_id", usuarioId).in("ref", refs));
+    return filas.reduce((t, f) => t + f.amount, 0);
+  },
+
+  async leccionesConGotas(usuarioId, ids) {
+    if (!ids.length) return [];
+    return lista(await supabase.from("drop_movements").select("ref").eq("user_id", usuarioId).eq("kind", "leccion").in("ref", ids)).map((f) => f.ref as string);
+  },
+
+  async empezarRonda(usuarioId, { modulo, de, aprobarCon }) {
+    // El número siguiente al último. Si otra llamada toma el mismo a la vez, la clave única lo rechaza (23505) y se
+    // vuelve a leer: cada ronda empezada tiene su número.
+    for (let intento = 0; intento < 5; intento++) {
+      const ultima = o(await supabase.from("challenge_rounds").select("round").eq("user_id", usuarioId).eq("module_id", modulo).order("round", { ascending: false }).limit(1).maybeSingle());
+      const ronda = ((ultima?.round as number | undefined) ?? 0) + 1;
+      const { error } = await supabase.from("challenge_rounds").insert({ user_id: usuarioId, module_id: modulo, round: ronda, total: de, required: aprobarCon });
+      if (!error) return ronda;
+      if ((error as { code?: string }).code !== "23505") throw error;
+    }
+    throw new Error("No pude abrir la ronda del reto");
+  },
+
+  async ultimaRonda(usuarioId, modulo) {
+    const f = o(
+      await supabase.from("challenge_rounds").select("round, total, required, correct, passed").eq("user_id", usuarioId).eq("module_id", modulo).order("round", { ascending: false }).limit(1).maybeSingle(),
+    );
+    return f ? { ronda: f.round, de: f.total, aprobarCon: f.required, aciertos: f.correct, aprobado: f.passed } : null;
+  },
+
+  async cerrarRonda(usuarioId, { modulo, ronda, aciertos, aprobado }) {
+    // Solo si sigue abierta (passed is null): de dos llamadas a la vez, una sola la cierra.
+    const filas = lista(
+      await supabase
+        .from("challenge_rounds")
+        .update({ correct: aciertos, passed: aprobado, finished_at: new Date().toISOString() })
+        .eq("user_id", usuarioId)
+        .eq("module_id", modulo)
+        .eq("round", ronda)
+        .is("passed", null)
+        .select("id"),
+    );
+    return filas.length > 0;
+  },
+
+  async leerChecklists(usuarioId) {
+    return lista(await supabase.from("saved_checklists").select("checklist_id, saved_at").eq("user_id", usuarioId).order("saved_at")).map((f) => ({
+      id: f.checklist_id,
+      guardadaEn: iso(f.saved_at),
+    }));
+  },
+
+  async guardarChecklist(usuarioId, id) {
+    // ON CONFLICT DO NOTHING: la fecha es la de la primera vez.
+    o(await supabase.from("saved_checklists").upsert({ user_id: usuarioId, checklist_id: id }, { onConflict: "user_id,checklist_id", ignoreDuplicates: true }));
+  },
+
   async borrarTodo(usuarioId) {
     // Primero los archivos: si se borrara antes la fila de documents, se perdería la ruta del archivo.
     const archivos = lista(await supabase.from("documents").select("storage_path").eq("user_id", usuarioId));
     if (archivos.length) o(await supabase.storage.from("documentos").remove(archivos.map((a) => a.storage_path)));
     // documents arrastra document_readings; ai_runs arrastra ai_feedback. Se conservan la cuenta y las autorizaciones (consents).
-    // Las gotas también: drop_movements, activity_days y wallets (el saldo se borra con sus movimientos).
-    for (const tabla of ["documents", "debts", "financial_profiles", "lesson_progress", "medals", "drop_movements", "activity_days", "wallets", "decisions", "ai_runs", "events"]) {
+    // Las gotas también: drop_movements, activity_days y wallets (el saldo se borra con sus movimientos), y las rondas
+    // del reto y las listas guardadas (issue #9).
+    for (const tabla of [
+      "documents", "debts", "financial_profiles", "lesson_progress", "medals", "drop_movements", "activity_days", "wallets",
+      "challenge_rounds", "saved_checklists", "decisions", "ai_runs", "events",
+    ]) {
       o(await supabase.from(tabla).delete().eq("user_id", usuarioId));
     }
     // Sin datos, la persona vuelve a empezar por la bienvenida.

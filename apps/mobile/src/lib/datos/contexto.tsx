@@ -10,6 +10,8 @@ import {
   type Progreso,
   type RespuestaDePaso,
   type ResultadoDeLeccion,
+  type ResultadoDeReto,
+  type RondaDeReto,
 } from '@makers/core';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 
@@ -22,6 +24,21 @@ import { fuenteDeMuestra, perfilDesdeDesprendible, reiniciarMuestra } from './mu
 export type Destino = { id: string; nombre: string; monto: number };
 
 /** Lo que la pantalla de cierre y "Lo que viene" necesitan de la decisión además del contrato `Decision`. */
+/**
+ * Por qué no salió una llamada del reto, para decirlo distinto en la pantalla: faltan lecciones (409 con `faltan`), la
+ * ronda ya no está abierta (otro 409), las respuestas no calzan (400) o no hubo conexión o el servidor falló.
+ */
+export type FallaDeReto = { ok: false; tipo: 'lecciones'; faltan: string[] } | { ok: false; tipo: 'ronda' | 'invalido' | 'red' };
+
+function fallaDeReto(e: unknown): FallaDeReto {
+  const p = comoProblema(e);
+  if (p.estado === 409) {
+    const faltan = (p.cuerpo as { faltan?: unknown } | undefined)?.faltan;
+    return Array.isArray(faltan) && faltan.length ? { ok: false, tipo: 'lecciones', faltan: faltan.map(String) } : { ok: false, tipo: 'ronda' };
+  }
+  return { ok: false, tipo: p.estado === 400 ? 'invalido' : 'red' };
+}
+
 export type ResumenDecision = { total: number; primeraCuota: number; cuotas: number; abono: number };
 
 type Estado = {
@@ -76,6 +93,17 @@ type Estado = {
    * primera vez que la persona hace el reto de ese módulo. Solo mide: las gotas del reto las decide #9 con la API.
    */
   retoTerminado(modulo: string, reto: { aciertos: number; de: number; ronda: number }): void;
+  /** Empieza una ronda del reto (issue #9): la API la cuenta desde ya, aunque la persona salga a la mitad. */
+  empezarReto(modulo: string): Promise<{ ok: true; ronda: number } | FallaDeReto>;
+  /**
+   * Manda una ronda del reto final (issue #9). La API califica la ronda abierta con el contenido y, si aprueba, suma la
+   * medalla y las gotas una vez. Reintentar es seguro.
+   */
+  aprobarReto(modulo: string, ronda: RondaDeReto): Promise<{ ok: true; resultado: ResultadoDeReto } | FallaDeReto>;
+  /** Ids de las listas (paso checklist) que la persona guardó en su perfil. */
+  checklists: string[];
+  /** "Guardar en mi perfil". true si quedó guardada. */
+  guardarChecklist(id: string): Promise<boolean>;
   /** Suma la medalla. Va después de que `terminarLeccion` resuelva, para no competir con ella. */
   ganarMedalla(modulo: string): Promise<void>;
   guardarPlanPrima(plan: Destino[]): void;
@@ -143,6 +171,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
   const [modulos, setModulos] = useState<Modulo[]>([]);
   const [progreso, setProgreso] = useState<Progreso>(PROGRESO_VACIO);
   const [gamificacion, setGamificacion] = useState<Gamificacion>(GAMIFICACION_VACIA);
+  const [checklists, setChecklists] = useState<string[]>([]);
   const [planPrima, setPlanPrima] = useState<Destino[] | null>(null);
   const [decision, setDecision] = useState<Estado['decision']>(null);
   const [decisionEnCurso, setDecisionEnCurso] = useState<Decision | null>(null);
@@ -167,7 +196,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     if (demo) reiniciarMuestra();
     (async () => {
       try {
-        const [p, docs, prog, bienvenida, descartados, gotas] = await Promise.all([
+        const [p, docs, prog, bienvenida, descartados, gotas, listas] = await Promise.all([
           fuente.perfil(),
           fuente.documentos(),
           fuente.progreso(),
@@ -176,6 +205,8 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
           fuente.yaRegistrado(NUMEROS_DESCARTADOS).catch(() => false),
           // Tampoco las gotas: con una API sin /gotas se entra igual, en 0.
           fuente.gotas().catch(() => GAMIFICACION_VACIA),
+          // Una API sin la ruta nueva tampoco impide entrar: la lista se ve sin guardar.
+          fuente.checklists().catch(() => []),
         ]);
         const [ev, mods] = await Promise.all([fuente.eventos(p), fuente.modulos(p)]);
         if (!vigente) return;
@@ -183,6 +214,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
         setDocumentos(docs);
         setProgreso(prog);
         setGamificacion(gotas);
+        setChecklists(listas.map((l) => l.id));
         setEventos(ev);
         setModulos(mods);
         setBienvenidaLista(bienvenida.terminadaEn !== null);
@@ -292,6 +324,35 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
         return null;
       }
     },
+    async empezarReto(modulo) {
+      try {
+        return { ok: true, ronda: (await fuente.empezarReto(modulo)).ronda };
+      } catch (e) {
+        console.warn('No se pudo empezar el reto', e);
+        return fallaDeReto(e);
+      }
+    },
+    async aprobarReto(modulo, ronda) {
+      try {
+        const resultado = await fuente.aprobarReto(modulo, ronda);
+        setProgreso((p) => unirProgreso(p, resultado.progreso));
+        setGamificacion(resultado.estado);
+        return { ok: true, resultado };
+      } catch (e) {
+        console.warn('No se pudo mandar la ronda del reto', e);
+        return fallaDeReto(e);
+      }
+    },
+    checklists,
+    async guardarChecklist(id) {
+      try {
+        setChecklists((await fuente.guardarChecklist(id)).map((l) => l.id));
+        return true;
+      } catch (e) {
+        console.warn('No se guardó la lista', e);
+        return false;
+      }
+    },
     async ganarMedalla(modulo) {
       setProgreso((p) => ({ ...p, medallas: sinRepetir(p.medallas, modulo) }));
       await fuente.sumarProgreso({ leccionesTerminadas: [], medallas: [modulo] }).then((p) => setProgreso((q) => unirProgreso(q, p)), () => {});
@@ -319,6 +380,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       setDocumentos([]);
       setProgreso(PROGRESO_VACIO);
       setGamificacion(GAMIFICACION_VACIA);
+      setChecklists([]);
       setPlanPrima(null);
       setDecision(null);
       setDecisionEnCurso(null);
@@ -344,7 +406,7 @@ export function etapaDeCrecimiento(terminados: number) {
   return etapas[terminados === 0 ? 0 : terminados <= 3 ? 1 : terminados <= 7 ? 2 : terminados <= 11 ? 3 : 4];
 }
 
-/** Un módulo está terminado cuando ganó la medalla (cumplió su acción) y terminó todas sus lecciones. */
+/** Un módulo está terminado cuando ganó la medalla (cumplió su acción o aprobó su reto) y terminó todas sus lecciones. */
 export function moduloTerminado(m: Modulo, p: Progreso) {
   return p.medallas.includes(m.id) && m.lecciones.every((l) => p.leccionesTerminadas.includes(l.id));
 }

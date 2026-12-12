@@ -3,6 +3,7 @@ import {
   aportesDePension,
   limiteDelNeto,
   netoConAuxilio,
+  netoDelPerfil,
   puedeTenerRetencion,
   textoDePrediccion,
   tieneAuxilioDeTransporte,
@@ -119,5 +120,17 @@ describe("texto de una predicción", () => {
   });
   test("sin cercania no hay texto", () => {
     expect(textoDePrediccion({ ...paso, cercania: undefined }, 3_680_000)).toBeNull();
+  });
+});
+
+describe("mi neto (lección 5): se calcula del bruto del perfil", () => {
+  test("con auxilio, sin auxilio y fuera de lo que core calcula", () => {
+    expect(netoDelPerfil(4_000_000, HOY)).toBe(3_680_000);
+    expect(netoDelPerfil(3_500_000, HOY)).toBe(3_469_095);
+    expect(netoDelPerfil(null, HOY)).toBeNull();
+    expect(netoDelPerfil(0, HOY)).toBeNull();
+    expect(netoDelPerfil(limiteDelNeto(HOY), HOY)).toBeNull();
+    // Sin normas vigentes (antes de 2026 no hay cargadas) no lanza.
+    expect(netoDelPerfil(4_000_000, "1990-01-01")).toBeNull();
   });
 });

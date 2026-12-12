@@ -130,8 +130,14 @@ const PasoSimular = z.discriminatedUnion("calculo", [
      * "campo": escribe su salario, que empieza en `variable.inicial` como ejemplo (lección 5, "Tu neto").
      */
     entrada: z.enum(["deslizador", "campo"]).optional(),
+    /**
+     * Solo con `entrada: "campo"` (lección 5, "Tu neto"): al seguir, la app guarda el bruto que quedó en el campo como
+     * el salario del perfil (`mi_bruto`). El neto (`mi_neto`) no se guarda: se calcula con core al leerlo
+     * (`netoDelPerfil`), para que no quede desfasado cuando cambien las normas.
+     */
+    guardaEnPerfil: z.literal(true).optional(),
     variable: Variable.refine((v) => v.min > 0, "el salario del deslizador empieza por encima de cero"),
-  }),
+  }).refine((p) => !p.guardaEnPerfil || p.entrada === "campo", "solo el modo campo guarda el salario en el perfil"),
 ]);
 
 /** true si ningún id se repite. */
@@ -249,9 +255,41 @@ const PasoTocarZona = z.discriminatedUnion("modo", [
     ),
 ]);
 
+/** Ids que la API recibe en la ruta: el mismo formato que los de lecciones y módulos. */
+const IdDeRuta = z.string().regex(/^[a-z0-9-]{1,100}$/);
+
+/**
+ * Una lista para revisar cada mes (lección 4 del Módulo 1: "5 cosas que reviso cada mes"), con el botón "Guardar en
+ * mi perfil". No se califica. Lo que se guarda (POST /checklists/:id/guardar) es que la persona guardó la lista `id`;
+ * los ítems viven en el contenido, así se le puede recordar después sin copiarlos a la base.
+ */
+const PasoChecklist = z
+  .object({
+    tipo: z.literal("checklist"),
+    id: IdDeRuta,
+    titulo: z.string().min(1),
+    /** Lo que dice Luca antes de la lista. */
+    texto: z.string().min(1),
+    items: z.array(z.object({ id: z.string(), texto: z.string().min(1) })).min(1).max(10),
+  })
+  .refine((p) => unicos(p.items.map((i) => i.id)), "los ids de los ítems no se repiten");
+
+/**
+ * Una función premium que todavía no existe (lección 5: "Sube tu desprendible y lo leo contigo"). La app la muestra
+ * con candado y "Pronto"; no bloquea terminar la lección y no hace nada al tocarla.
+ */
+const PasoPremium = z.object({ tipo: z.literal("premium"), titulo: z.string().min(1), texto: z.string().min(1), boton: z.string().min(1) });
+
 /** Los tipos de paso que la app sabe pintar. Un tipo nuevo exige pantalla nueva. */
 export const Paso = z.discriminatedUnion("tipo", [
-  z.object({ tipo: z.literal("idea"), titulo: z.string(), texto: z.string(), tuyo: z.string().nullable() }),
+  z.object({
+    tipo: z.literal("idea"),
+    titulo: z.string(),
+    texto: z.string(),
+    tuyo: z.string().nullable(),
+    /** Tarjeta opcional (bonus): la app la marca así, con este texto ("Si trabajas en turnos"). Se sigue igual. */
+    opcional: z.string().min(1).optional(),
+  }),
   z.object({
     tipo: z.literal("opcion_multiple"),
     pregunta: z.string(),
@@ -298,7 +336,16 @@ export const Paso = z.discriminatedUnion("tipo", [
     .refine((p) => !p.cercania || p.prediccion === true, "cercania solo va en un estimar de predicción")
     .refine((p) => !p.caida || p.prediccion === true, "caida solo va en un estimar de predicción")
     .refine((p) => !p.caida || p.caida.desde - p.caida.gotas.reduce((t, g) => t + g.monto, 0) === p.respuesta, "desde menos las gotas es la respuesta"),
-  z.object({ tipo: z.literal("ordenar"), pregunta: z.string(), tarjetas: z.array(Opcion).min(2), ordenCorrecto: z.array(z.string()) }),
+  z.object({
+    tipo: z.literal("ordenar"),
+    pregunta: z.string(),
+    /** `detalle`: el cálculo de cada tarjeta, que la app muestra al revelar el orden (lección 5: el neto de cada oferta). */
+    tarjetas: z.array(Opcion.extend({ detalle: z.string().min(1).optional() })).min(2),
+    ordenCorrecto: z.array(z.string()),
+    /** Lo que dice Luca al acertar y al fallar (empieza por "Uy, casi."). Sin ellos, la app usa sus textos de siempre. */
+    siAcierta: z.string().min(1).optional(),
+    siFalla: z.string().min(1).optional(),
+  }),
   z.object({ tipo: z.literal("repartir"), pregunta: z.string(), total: Plata, paso: Plata, destinos: z.array(Opcion).min(2) }),
   z.object({
     tipo: z.literal("comparar"),
@@ -313,6 +360,8 @@ export const Paso = z.discriminatedUnion("tipo", [
   PasoVoltear,
   PasoEmparejar,
   PasoTocarZona,
+  PasoChecklist,
+  PasoPremium,
 ]);
 export type Paso = z.infer<typeof Paso>;
 
@@ -328,6 +377,31 @@ export const Leccion = z.object({
 });
 export type Leccion = z.infer<typeof Leccion>;
 
+/**
+ * Una pregunta del reto final: un `opcion_multiple` o un "Caza el error" (`tocar_zona` en modo error). En el reto se
+ * responde una sola vez: la respuesta es el id de la opción elegida o el id del renglón tocado.
+ */
+const PreguntaDeReto = z
+  .object({ id: IdDeRuta, paso: Paso })
+  .refine((q) => q.paso.tipo === "opcion_multiple" || (q.paso.tipo === "tocar_zona" && q.paso.modo === "error"), "el reto solo usa opción múltiple o Caza el error");
+
+/**
+ * El reto final de un módulo (issue #9). Se aprueba con `aprobarCon` aciertos o más. Si no alcanza, la siguiente ronda
+ * repite las mismas preguntas en otro orden, las falladas primero (`ordenDeOtraRonda` en core), sin perder gotas.
+ * Lo califica la API con este contenido (`calificarReto`), no con lo que diga el teléfono.
+ */
+export const Reto = z
+  .object({
+    titulo: z.string().min(1),
+    minutos: z.number().int().positive(),
+    aprobarCon: z.number().int().positive(),
+    preguntas: z.array(PreguntaDeReto).min(1).max(20),
+  })
+  .refine((r) => unicos(r.preguntas.map((q) => q.id)), "los ids de las preguntas no se repiten")
+  .refine((r) => r.aprobarCon <= r.preguntas.length, "no se puede pedir más aciertos que preguntas");
+export type Reto = z.infer<typeof Reto>;
+export type PreguntaDeReto = z.infer<typeof PreguntaDeReto>;
+
 export const Modulo = z.object({
   id: z.string(),
   /** 0 es el Módulo 0 (Lo básico), que va antes del núcleo. */
@@ -342,6 +416,10 @@ export const Modulo = z.object({
   /** false mientras una persona no haya verificado sus cifras: la app lo muestra bloqueado. */
   publicado: z.boolean(),
   lecciones: z.array(Leccion),
+  /** Reto final (Módulo 1). Si lo tiene, la medalla se gana al aprobarlo, validado en la API. */
+  reto: Reto.optional(),
+  /** Lo que dice Luca en la pantalla de cierre del módulo, después del reto. */
+  cierre: z.string().min(1).optional(),
 });
 export type Modulo = z.infer<typeof Modulo>;
 
@@ -465,18 +543,49 @@ export const ResultadoDeLeccion = z.object({ ganadas: GotasDeLeccion, primeraVez
 export type ResultadoDeLeccion = z.infer<typeof ResultadoDeLeccion>;
 
 /**
- * Lo que manda el reto final de un módulo al aprobarse (issue #9). Todavía no hay ruta: la crea #9 y valida en el
- * servidor que el módulo tenga reto, que `de` sea su número de preguntas, que las lecciones estén terminadas y el umbral.
+ * Una ronda del reto final (cuerpo de POST /retos/:id/aprobar, issue #9): la primera respuesta de la persona a cada
+ * pregunta, una por pregunta. `respuesta` es el id de la opción elegida o del renglón tocado. La API califica con el
+ * contenido: el teléfono no manda cuántos acertó.
  */
-export const RetoAprobado = z
-  .object({ aciertos: z.number().int().nonnegative(), de: z.number().int().positive().max(50) })
-  .refine((r) => r.aciertos <= r.de, "no hay más aciertos que preguntas");
-export type RetoAprobado = z.infer<typeof RetoAprobado>;
+export const RondaDeReto = z.object({
+  respuestas: z.array(z.object({ pregunta: z.string().min(1).max(100), respuesta: z.string().min(1).max(100) })).min(1).max(50),
+});
+export type RondaDeReto = z.infer<typeof RondaDeReto>;
 
-/** Gotas de un reto aprobado: `reto` la primera vez que se aprueba, `perfecto` la primera vez que sale perfecto. */
+/** Gotas de un reto aprobado: `reto` la primera vez que se aprueba, `perfecto` la primera vez que sale perfecto en la ronda 1. */
 export const GotasDeReto = z.object({ reto: z.number().int().nonnegative(), perfecto: z.number().int().nonnegative(), total: z.number().int().nonnegative() });
 export type GotasDeReto = z.infer<typeof GotasDeReto>;
 
-/** Respuesta de la ruta del reto (issue #9). */
-export const ResultadoDeReto = z.object({ ganadas: GotasDeReto, estado: Gamificacion });
+/**
+ * Respuesta de POST /retos/:id/empezar: el número de la ronda que se abrió. La ronda queda gastada desde que empieza,
+ * aunque la persona salga a la mitad: el extra de "a la primera" solo vale en la ronda 1.
+ */
+export const RondaEmpezada = z.object({ ronda: z.number().int().positive() });
+export type RondaEmpezada = z.infer<typeof RondaEmpezada>;
+
+/** Cuerpo del 409 del reto cuando faltan lecciones: los ids de las que faltan, en el orden del módulo. */
+export const RetoSinLecciones = z.object({ error: z.string(), faltan: z.array(IdDeRuta).min(1) });
+export type RetoSinLecciones = z.infer<typeof RetoSinLecciones>;
+
+/**
+ * Respuesta de POST /retos/:id/aprobar: la calificación de la última ronda abierta con /empezar (`ronda` la cuenta el
+ * servidor: 1 es la primera que la persona empezó de ese reto). `falladas`: ids de las preguntas falladas, para ordenar la siguiente.
+ * `ganadas` en 0 si no aprobó o si ya había dado sus gotas. `gotasDelModulo`: todas las que la persona ganó en el módulo
+ * (lecciones y reto), para la pantalla de cierre.
+ */
+export const ResultadoDeReto = z.object({
+  aprobado: z.boolean(),
+  aciertos: z.number().int().nonnegative(),
+  de: z.number().int().positive(),
+  ronda: z.number().int().positive(),
+  falladas: z.array(z.string()),
+  ganadas: GotasDeReto,
+  gotasDelModulo: z.number().int().nonnegative(),
+  estado: Gamificacion,
+  progreso: Progreso,
+});
 export type ResultadoDeReto = z.infer<typeof ResultadoDeReto>;
+
+/** Una lista (paso `checklist`) que la persona guardó en su perfil (GET /checklists). */
+export const ChecklistGuardada = z.object({ id: z.string(), guardadaEn: z.iso.datetime() });
+export type ChecklistGuardada = z.infer<typeof ChecklistGuardada>;

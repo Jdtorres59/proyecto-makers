@@ -1,4 +1,4 @@
-import type { GotasDeLeccion, GotasDeReto, Leccion, Paso, Racha, RespuestaDePaso, RetoAprobado } from "./esquemas";
+import type { GotasDeLeccion, GotasDeReto, Leccion, Modulo, Paso, Racha, Reto, RespuestaDePaso, RondaDeReto } from "./esquemas";
 
 /*
  * Gamificación del Módulo 1 (issue #7). Todo determinista: la app la usa para el contador en vivo y la API para sumar
@@ -15,7 +15,7 @@ export const GOTAS = {
   leccion: 20,
   /** Aprobar el reto final de un módulo. */
   reto: 50,
-  /** Extra por sacar todo bien en el reto (5 de 5). */
+  /** Extra por sacar todo bien en el reto (5 de 5) en la primera ronda. */
   retoPerfecto: 20,
 } as const;
 
@@ -23,14 +23,17 @@ export const GOTAS = {
 export const AGUA_INICIAL = 0;
 
 /**
- * Módulos cuya medalla (insignia) se gana al terminar todas sus lecciones, con su nombre. Los demás la ganan con su paso
- * de acción, como siempre. Es una lista explícita para que los borradores sin acción no regalen medalla ni hoja.
+ * Nombre de la insignia de los módulos que tienen uno propio. Los demás dicen "la medalla de …". Solo nombra: cómo se
+ * gana lo dice `medallaConReto`.
  */
 export const INSIGNIAS: Readonly<Record<string, string>> = { desprendible: "Desprendible desbloqueado" };
 
-/** true si el módulo da su medalla al terminar sus lecciones (tiene entrada en INSIGNIAS). */
-export function medallaAlTerminarLecciones(moduloId: string): boolean {
-  return Object.prototype.hasOwnProperty.call(INSIGNIAS, moduloId);
+/**
+ * true si la medalla del módulo se gana al aprobar su reto final (issue #9; la API lo valida y la suma). Los módulos
+ * sin reto la ganan con su paso de acción, como siempre. Ningún módulo la gana solo por terminar las lecciones.
+ */
+export function medallaConReto(modulo: Pick<Modulo, "reto">): boolean {
+  return modulo.reto !== undefined;
 }
 
 /**
@@ -85,12 +88,47 @@ export function gotasMaximasDeLeccion(leccion: Leccion): number {
 }
 
 /**
- * Gotas de un reto aprobado (issue #9 decide cuándo se aprueba y solo entonces llama). Perfecto es sacar todas bien.
- * Quien suma (la API) da cada parte una sola vez por módulo.
+ * Gotas de un reto aprobado (solo se llama si `calificarReto` dice que aprobó). Perfecto es sacar todas bien en la
+ * primera ronda ("5 de 5 a la primera"): en la ronda 2 la persona ya vio las respuestas. Quien suma (la API) da cada
+ * parte una sola vez por módulo.
  */
-export function gotasDelReto({ aciertos, de }: RetoAprobado): GotasDeReto {
-  const perfecto = aciertos === de ? GOTAS.retoPerfecto : 0;
+export function gotasDelReto({ aciertos, de }: { aciertos: number; de: number }, ronda: number): GotasDeReto {
+  const perfecto = aciertos === de && ronda === 1 ? GOTAS.retoPerfecto : 0;
   return { reto: GOTAS.reto, perfecto, total: GOTAS.reto + perfecto };
+}
+
+/** Si la respuesta (id de opción o de renglón) es la correcta para esa pregunta del reto. */
+export function respuestaDeRetoEsCorrecta(paso: Paso, respuesta: string): boolean {
+  if (paso.tipo === "opcion_multiple") return respuesta === paso.correcta;
+  if (paso.tipo === "tocar_zona" && paso.modo === "error") return respuesta === paso.error.renglon;
+  return false;
+}
+
+export type RetoCalificado = { aciertos: number; de: number; aprobado: boolean; falladas: string[] };
+
+/**
+ * Califica una ronda del reto con el contenido. Exige una respuesta por pregunta, ni más ni menos: si falta una,
+ * sobra o se repite, devuelve null (la API responde 400). `falladas` va en el orden de las preguntas del reto.
+ */
+export function calificarReto(reto: Reto, { respuestas }: RondaDeReto): RetoCalificado | null {
+  const porPregunta = new Map(respuestas.map((r) => [r.pregunta, r.respuesta]));
+  if (porPregunta.size !== respuestas.length || respuestas.length !== reto.preguntas.length) return null;
+  if (!reto.preguntas.every((q) => porPregunta.has(q.id))) return null;
+  const falladas = reto.preguntas.filter((q) => !respuestaDeRetoEsCorrecta(q.paso, porPregunta.get(q.id)!)).map((q) => q.id);
+  const de = reto.preguntas.length;
+  const aciertos = de - falladas.length;
+  return { aciertos, de, aprobado: aciertos >= reto.aprobarCon, falladas };
+}
+
+/**
+ * El orden de la ronda siguiente del reto: las mismas preguntas, primero las falladas y después las acertadas, cada
+ * grupo al revés de como salió. No garantiza un orden distinto: si cada grupo tiene a lo sumo una pregunta y las
+ * falladas ya iban primero (por ejemplo [a, b] con a fallada), sale igual.
+ */
+export function ordenDeOtraRonda(orden: string[], falladas: string[]): string[] {
+  const malas = orden.filter((id) => falladas.includes(id)).reverse();
+  const buenas = orden.filter((id) => !falladas.includes(id)).reverse();
+  return [...malas, ...buenas];
 }
 
 const DIA_MS = 86_400_000;

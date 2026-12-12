@@ -35,6 +35,7 @@ import { CAE, useCuadros } from './gotas';
 import { Icono } from './icono';
 import { BurbujaLuca, Luca } from './luca';
 import { conCifras, Nota, textoCasi, useAnunciar } from './nota';
+import { Checklist, Premium } from './pasos-checklist';
 import { Emparejar, TocarZona, Voltear } from './pasos-modulo1';
 import { type Respuesta, useResponder } from './respuesta';
 import { Tarjeta } from './tarjeta';
@@ -52,10 +53,14 @@ type Props = {
   alResponder?(r: Respuesta): void;
   /** Para un "estimar" de predicción: al revelar, el valor que la persona predijo (en pesos). Lo mide `prediccion_neto`. */
   alPredecir?(predicho: number): void;
+  /** Para "Tu neto" (`guardaEnPerfil`): el salario con que empieza el campo, el del perfil si lo hay. */
+  salarioInicial?: number;
+  /** Para "Tu neto" (`guardaEnPerfil`): el bruto calculable del campo, que la lección guarda al seguir. */
+  alBruto?(bruto: number | null): void;
 };
 
 /** Pinta cualquier paso del contrato `Paso` de packages/core. Un tipo nuevo exige un caso nuevo aquí. */
-export function PasoVista({ paso, alListo, alCumplirAccion, conEscena, alResponder, alPredecir }: Props) {
+export function PasoVista({ paso, alListo, alCumplirAccion, conEscena, alResponder, alPredecir, salarioInicial, alBruto }: Props) {
   // PasoVista se monta de nuevo en cada paso (key), así los intentos empiezan en 1.
   const responder = useResponder(alResponder);
   switch (paso.tipo) {
@@ -78,13 +83,17 @@ export function PasoVista({ paso, alListo, alCumplirAccion, conEscena, alRespond
     case 'clasificar':
       return <Clasificar paso={paso} alListo={alListo} responder={responder} />;
     case 'simular':
-      return <Simular paso={paso} alListo={alListo} />;
+      return <Simular paso={paso} alListo={alListo} salarioInicial={salarioInicial} alBruto={alBruto} />;
     case 'voltear':
       return <Voltear paso={paso} alListo={alListo} />;
     case 'emparejar':
       return <Emparejar paso={paso} alListo={alListo} responder={responder} />;
     case 'tocar_zona':
       return <TocarZona paso={paso} alListo={alListo} responder={responder} />;
+    case 'checklist':
+      return <Checklist paso={paso} alListo={alListo} />;
+    case 'premium':
+      return <Premium paso={paso} alListo={alListo} />;
     default: {
       // Un tipo nuevo en core sin caso aquí no compila.
       const sinPintar: never = paso;
@@ -110,7 +119,16 @@ function Idea({ paso, alListo }: De<'idea'>) {
   useListoAlMontar(alListo);
   return (
     <View style={estilos.columna}>
-      <Entrada indice={0}>
+      <Entrada indice={0} style={{ gap: Espacio.s }}>
+        {paso.opcional ? (
+          // Bonus: se lee si sirve; "Seguir" funciona igual. El texto va con la palabra, no solo con el color.
+          <View style={[estilos.aviso, { alignSelf: 'flex-start', borderColor: tema.linea, backgroundColor: tema.superficie }]} accessibilityLabel={`Opcional: ${paso.opcional}`}>
+            <Icono nombre="chispa" tamano={16} color={tema.texto} />
+            <Texto tipo="pequeno" style={{ fontFamily: Fuente.negrita }}>
+              Opcional · {paso.opcional}
+            </Texto>
+          </View>
+        ) : null}
         <Texto tipo="titulo2">{paso.titulo}</Texto>
       </Entrada>
       <Entrada indice={1}>
@@ -134,7 +152,7 @@ function Idea({ paso, alListo }: De<'idea'>) {
 }
 
 /** Opción grande con su estado: neutra, elegida bien (verde con visto) o mal (tiembla y se apaga a 0,7). */
-function Opcion({ texto, estado, alTocar, deshabilitada }: { texto: string; estado: 'neutra' | 'bien' | 'mal'; alTocar(): void; deshabilitada?: boolean }) {
+export function Opcion({ texto, estado, alTocar, deshabilitada }: { texto: string; estado: 'neutra' | 'bien' | 'mal'; alTocar(): void; deshabilitada?: boolean }) {
   const tema = useTema();
   const x = useSharedValue(0);
   const animado = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -440,23 +458,34 @@ function Ordenar({ paso, alListo, responder }: De<'ordenar'>) {
               key={t.id}
               onPress={() => tocar(t.id)}
               accessibilityRole="button"
-              accessibilityLabel={`${t.texto}${colocada ? `, puesto ${n}` : ''}`}
+              accessibilityLabel={`${t.texto}${colocada ? `, puesto ${n}` : ''}${bien && t.detalle ? `. ${t.detalle}` : ''}`}
               style={[estilos.opcion, { borderColor: tema.linea, backgroundColor: bien ? tema.verde : colocada ? tema.superficie : tema.papel }]}>
               <View style={[estilos.numero, { borderColor: bien ? tema.sobreVerde : tema.linea, backgroundColor: colocada ? (bien ? tema.verde : tema.maiz) : 'transparent' }]}>
                 <Texto maxFontSizeMultiplier={1.2} tipo="cuerpoFuerte" esCifra color={bien ? tema.sobreVerde : tema.sobreMaiz}>
                   {colocada ? n : ''}
                 </Texto>
               </View>
-              <Texto tipo="cuerpoFuerte" color={bien ? tema.sobreVerde : tema.texto} style={{ flex: 1 }}>
-                {t.texto}
-              </Texto>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Texto tipo="cuerpoFuerte" color={bien ? tema.sobreVerde : tema.texto}>
+                  {t.texto}
+                </Texto>
+                {/* El cálculo de cada tarjeta aparece al revelar el orden (lección 5: el neto de cada oferta). */}
+                {bien && t.detalle ? (
+                  <Texto tipo="pequeno" esCifra color={tema.sobreVerde}>
+                    {t.detalle}
+                  </Texto>
+                ) : null}
+              </View>
             </Pressable>
           );
         })}
       </Entrada>
       {resultado ? (
         <Animated.View key={resultado} entering={FadeInDown.springify().damping(Movimiento.resorte.damping)}>
-          <Nota bien={resultado === 'bien'} texto={resultado === 'bien' ? 'Eso es. Ese es el orden.' : 'Casi. Piensa qué te cobra cada mes que sigue ahí, e inténtalo de nuevo.'} />
+          <Nota
+            bien={resultado === 'bien'}
+            texto={resultado === 'bien' ? (paso.siAcierta ?? 'Eso es. Ese es el orden.') : (paso.siFalla ?? 'Casi. Piensa qué te cobra cada mes que sigue ahí, e inténtalo de nuevo.')}
+          />
         </Animated.View>
       ) : null}
     </View>
@@ -1216,9 +1245,9 @@ const ALTO_GRAFICA = 150;
  * (maíz) o lo que se pierde (punteado). Las barras hasta el año elegido se encienden; se mueve con el
  * deslizador o pasando el dedo por la gráfica. La cuenta es de core (`simular`), nunca de aquí.
  */
-function Simular({ paso, alListo }: De<'simular'>) {
+function Simular({ paso, alListo, salarioInicial, alBruto }: De<'simular'> & Pick<Props, 'salarioInicial' | 'alBruto'>) {
   // El neto (Módulo 1) tiene su propia pantalla: desglose, gráfico con el escalón y el modo "Tu neto".
-  if (paso.calculo === 'neto') return <CalculadoraNeto paso={paso} alListo={alListo} />;
+  if (paso.calculo === 'neto') return <CalculadoraNeto paso={paso} alListo={alListo} inicial={salarioInicial} alBruto={alBruto} />;
   return <SimularAños paso={paso} alListo={alListo} />;
 }
 

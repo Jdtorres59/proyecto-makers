@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Gamificacion, type Leccion, LeccionTerminada, type Paso, RetoAprobado } from "./esquemas";
+import { Gamificacion, type Leccion, LeccionTerminada, type Paso, Reto, RondaDeReto } from "./esquemas";
 import {
   AGUA_INICIAL,
   calcularRacha,
@@ -9,9 +9,12 @@ import {
   gotasDelReto,
   gotasMaximasDeLeccion,
   gotasPorIntento,
+  calificarReto,
   INSIGNIAS,
-  medallaAlTerminarLecciones,
+  medallaConReto,
+  ordenDeOtraRonda,
   pasoSeCalifica,
+  respuestaDeRetoEsCorrecta,
 } from "./gamificacion";
 
 const om: Paso = { tipo: "opcion_multiple", pregunta: "¿?", opciones: [{ id: "a", texto: "A" }, { id: "b", texto: "B" }], correcta: "a", siAcierta: "Eso", siFalla: "Uy" };
@@ -41,10 +44,9 @@ test("la tabla de gotas del issue #7", () => {
   expect(INSIGNIAS.desprendible).toBe("Desprendible desbloqueado");
 });
 
-test("solo los módulos de la lista dan medalla al terminar sus lecciones", () => {
-  expect(medallaAlTerminarLecciones("desprendible")).toBe(true);
-  expect(medallaAlTerminarLecciones("plan-del-mes")).toBe(false);
-  expect(medallaAlTerminarLecciones("toString")).toBe(false);
+test("la medalla llega con el reto solo si el módulo tiene reto", () => {
+  expect(medallaConReto({ reto: undefined })).toBe(false);
+  expect(medallaConReto({ reto: { titulo: "Reto", minutos: 3, aprobarCon: 1, preguntas: [{ id: "q", paso: om }] } })).toBe(true);
 });
 
 test("qué pasos se califican", () => {
@@ -107,10 +109,81 @@ describe("gotas de una lección", () => {
   });
 });
 
-test("reto: 50 al aprobar y 20 extra con todo bien", () => {
-  expect(gotasDelReto({ aciertos: 4, de: 5 })).toEqual({ reto: 50, perfecto: 0, total: 50 });
-  expect(gotasDelReto({ aciertos: 5, de: 5 })).toEqual({ reto: 50, perfecto: 20, total: 70 });
-  expect(RetoAprobado.safeParse({ aciertos: 6, de: 5 }).success).toBe(false);
+test("reto: 50 al aprobar y 20 extra con todo bien, solo en la primera ronda", () => {
+  expect(gotasDelReto({ aciertos: 4, de: 5 }, 1)).toEqual({ reto: 50, perfecto: 0, total: 50 });
+  expect(gotasDelReto({ aciertos: 5, de: 5 }, 1)).toEqual({ reto: 50, perfecto: 20, total: 70 });
+  // En la segunda ronda ya vio las respuestas: 5 de 5 no es "a la primera".
+  expect(gotasDelReto({ aciertos: 5, de: 5 }, 2)).toEqual({ reto: 50, perfecto: 0, total: 50 });
+});
+
+describe("calificar el reto", () => {
+  const caza: Paso = {
+    tipo: "tocar_zona",
+    modo: "error",
+    pregunta: "Caza el error",
+    documento: {
+      titulo: "Desprendible",
+      zonas: [
+        { id: "b", nombre: "Devengados", explicacion: "Lo que ganas", renglones: [{ id: "salario", etiqueta: "Salario", valor: "$1" }] },
+        { id: "c", nombre: "Deducciones", explicacion: "Lo que se descuenta", renglones: [{ id: "pension", etiqueta: "Pensión", valor: "$1" }] },
+      ],
+    },
+    error: { zona: "c", renglon: "pension", explicacion: "La pensión es el 4 %" },
+  };
+  const reto = Reto.parse({
+    titulo: "Reto",
+    minutos: 3,
+    aprobarCon: 2,
+    preguntas: [
+      { id: "q1", paso: om },
+      { id: "q2", paso: caza },
+      { id: "q3", paso: { ...om, correcta: "b" } },
+    ],
+  });
+  const ronda = (r: Record<string, string>) => RondaDeReto.parse({ respuestas: Object.entries(r).map(([pregunta, respuesta]) => ({ pregunta, respuesta })) });
+
+  test("cuenta aciertos con el contenido, no con el teléfono", () => {
+    expect(calificarReto(reto, ronda({ q1: "a", q2: "pension", q3: "b" }))).toEqual({ aciertos: 3, de: 3, aprobado: true, falladas: [] });
+    expect(calificarReto(reto, ronda({ q1: "a", q2: "salario", q3: "b" }))).toEqual({ aciertos: 2, de: 3, aprobado: true, falladas: ["q2"] });
+    expect(calificarReto(reto, ronda({ q3: "a", q2: "salario", q1: "a" }))).toEqual({ aciertos: 1, de: 3, aprobado: false, falladas: ["q2", "q3"] });
+    // Una respuesta que no existe es un fallo, no un error.
+    expect(calificarReto(reto, ronda({ q1: "zzz", q2: "pension", q3: "b" }))!.aciertos).toBe(2);
+  });
+
+  test("exige una respuesta por pregunta", () => {
+    expect(calificarReto(reto, ronda({ q1: "a", q2: "pension" }))).toBeNull();
+    expect(calificarReto(reto, ronda({ q1: "a", q2: "pension", q3: "b", q4: "a" }))).toBeNull();
+    expect(calificarReto(reto, ronda({ q1: "a", q2: "pension", q9: "b" }))).toBeNull();
+    const repetida = RondaDeReto.parse({ respuestas: [{ pregunta: "q1", respuesta: "a" }, { pregunta: "q1", respuesta: "a" }, { pregunta: "q2", respuesta: "pension" }] });
+    expect(calificarReto(reto, repetida)).toBeNull();
+  });
+
+  test("solo opción múltiple y Caza el error responden", () => {
+    expect(respuestaDeRetoEsCorrecta(caza, "pension")).toBe(true);
+    expect(respuestaDeRetoEsCorrecta({ tipo: "regla", texto: "x" }, "x")).toBe(false);
+  });
+
+  test("el esquema del reto: ids únicos, umbral alcanzable y solo los tipos que se responden", () => {
+    expect(Reto.safeParse({ titulo: "R", minutos: 3, aprobarCon: 4, preguntas: [{ id: "q", paso: om }] }).success).toBe(false);
+    expect(Reto.safeParse({ titulo: "R", minutos: 3, aprobarCon: 1, preguntas: [{ id: "q", paso: om }, { id: "q", paso: om }] }).success).toBe(false);
+    expect(Reto.safeParse({ titulo: "R", minutos: 3, aprobarCon: 1, preguntas: [{ id: "q", paso: { tipo: "regla", texto: "x" } }] }).success).toBe(false);
+    expect(Reto.safeParse({ titulo: "R", minutos: 3, aprobarCon: 1, preguntas: [{ id: "Q 1", paso: om }] }).success).toBe(false);
+  });
+
+  test("la otra ronda: las mismas preguntas, las falladas primero y en otro orden", () => {
+    const orden = ["q1", "q2", "q3", "q4", "q5"];
+    expect(ordenDeOtraRonda(orden, ["q2", "q4"])).toEqual(["q4", "q2", "q5", "q3", "q1"]);
+    expect(ordenDeOtraRonda(orden, ["q1", "q2"])).toEqual(["q2", "q1", "q5", "q4", "q3"]);
+    expect(ordenDeOtraRonda(orden, orden)).toEqual(["q5", "q4", "q3", "q2", "q1"]);
+    for (const falladas of [["q1"], ["q5"], ["q1", "q2", "q3"], ["q3"]]) {
+      const otra = ordenDeOtraRonda(orden, falladas);
+      expect([...otra].sort()).toEqual(orden);
+      expect(otra).not.toEqual(orden);
+      expect(otra.slice(0, falladas.length).sort()).toEqual([...falladas].sort());
+    }
+    // El límite del comentario: con grupos de una pregunta y la fallada ya primero, el orden se repite.
+    expect(ordenDeOtraRonda(["a", "b"], ["a"])).toEqual(["a", "b"]);
+  });
 });
 
 describe("racha", () => {

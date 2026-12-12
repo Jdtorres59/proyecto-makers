@@ -19,6 +19,7 @@ import { Apilado, Espacio, Fuente, Movimiento, useLetraGrande, useTema } from '@
 import { haptica } from '@/lib/haptica';
 
 import { Aviso } from './aviso';
+import { Boton } from './boton';
 import { Campo } from './campo';
 import { Cifra } from './cifra';
 import { Deslizador } from './deslizador';
@@ -40,7 +41,7 @@ const REDONDEO_ESCALON = 10_000;
  * core (`simular`, `curvaDeSimular`, `netoConAuxilio`); la app solo pinta.
  * Con `entrada: "campo"` ("Tu neto") la persona escribe su salario en vez de mover el deslizador.
  */
-export function CalculadoraNeto({ paso, alListo }: { paso: PasoNeto; alListo(): void }) {
+export function CalculadoraNeto({ paso, alListo, inicial, alBruto }: { paso: PasoNeto; alListo(): void } & Extra) {
   // Una sola fecha para toda la pantalla: si cruza la medianoche del 31 de diciembre, no mezcla normas de dos años.
   const fecha = useMemo(() => hoyEnColombia(), []);
   // Sin las normas del año (salario mínimo, auxilio, UVT) core lanza: mejor decirlo que tumbar la lección.
@@ -56,19 +57,28 @@ export function CalculadoraNeto({ paso, alListo }: { paso: PasoNeto; alListo(): 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!normas) return <Aviso texto="Todavía no tengo las cifras de este año (salario mínimo y auxilio de transporte). Vuelve pronto y hacemos la cuenta." />;
-  return <Calculadora paso={paso} alListo={alListo} fecha={fecha} {...normas} />;
+  return <Calculadora paso={paso} alListo={alListo} fecha={fecha} inicial={inicial} alBruto={alBruto} {...normas} />;
 }
 
-type PropsCalculadora = { paso: PasoNeto; alListo(): void; fecha: string; tope: number; limite: number; umbral: number };
+type Extra = {
+  /** "Tu neto": el salario con que empieza el campo (el del perfil, si lo hay). Si falta, `variable.inicial`. */
+  inicial?: number;
+  /**
+   * "Tu neto" con `guardaEnPerfil`: el bruto que hay que guardar al seguir, o null si no hay nada que guardar (el campo
+   * no se puede calcular, la persona dijo "No, déjalo" o todavía no contesta si cambia el salario que ya tenía).
+   */
+  alBruto?(bruto: number | null): void;
+};
+type PropsCalculadora = { paso: PasoNeto; alListo(): void; fecha: string; tope: number; limite: number; umbral: number } & Extra;
 
-function Calculadora({ paso, alListo, fecha, tope, limite, umbral }: PropsCalculadora) {
+function Calculadora({ paso, alListo, fecha, tope, limite, umbral, inicial, alBruto }: PropsCalculadora) {
   const tema = useTema();
   const letraGrande = useLetraGrande();
   const conCampo = paso.entrada === 'campo';
   const { variable } = paso;
 
   const [valor, setValor] = useState(variable.inicial);
-  const [texto, setTexto] = useState(String(variable.inicial));
+  const [texto, setTexto] = useState(String(conCampo && inicial ? inicial : variable.inicial));
   const listo = useRef(false);
   const avisar = () => {
     if (listo.current) return;
@@ -89,6 +99,18 @@ function Calculadora({ paso, alListo, fecha, tope, limite, umbral }: PropsCalcul
   const d = calculable ? (simular(paso, bruto, fecha).desglose ?? netoConAuxilio(bruto, fecha)) : null;
   const cruzo = calculable && bruto > tope;
   const retencion = calculable && puedeTenerRetencion(bruto, fecha);
+  const guarda = conCampo && paso.guardaEnPerfil === true;
+  // Si ya había un salario guardado (con el que empieza el campo) y la persona escribe otro, se pregunta antes de
+  // reemplazarlo: el ejemplo de la lección no debe pisar su salario de verdad sin avisar.
+  const previo = guarda && inicial ? inicial : null;
+  const preguntar = guarda && d !== null && previo !== null && bruto !== previo;
+  const [respuesta, setRespuesta] = useState<{ bruto: number; cambiar: boolean } | null>(null);
+  const cambiar = preguntar && respuesta?.bruto === bruto ? respuesta.cambiar : null;
+  const paraGuardar = d && (previo === null || bruto === previo || cambiar === true) ? bruto : null;
+  useEffect(() => {
+    if (guarda) alBruto?.(paraGuardar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guarda, paraGuardar]);
 
   // Háptica firme una vez cada vez que el bruto pasa el tope: se siente el escalón.
   const antes = useRef(cruzo);
@@ -214,6 +236,31 @@ function Calculadora({ paso, alListo, fecha, tope, limite, umbral }: PropsCalcul
         </Tarjeta>
       </Entrada>
 
+      {guarda && d ? (
+        <BurbujaLuca
+          texto={
+            previo === null
+              ? `Este es tu punto de partida: ${formatearCOP(d.neto)}. Lo guardo para armar tu plan del mes.`
+              : bruto === previo
+                ? `Este es tu punto de partida: ${formatearCOP(d.neto)}. Sale del salario que ya tenías guardado.`
+                : cambiar === true
+                  ? `Listo: al seguir, tu salario queda en ${formatearCOP(bruto)} y tu punto de partida en ${formatearCOP(d.neto)}.`
+                  : cambiar === false
+                    ? `Dejo tu salario de ${formatearCOP(previo)}. Esta cuenta queda solo para mirar.`
+                    : `Con ${formatearCOP(bruto)} te llegan ${formatearCOP(d.neto)}.`
+          }
+          pose="guarda"
+        />
+      ) : null}
+      {preguntar && cambiar === null ? (
+        <Tarjeta variante="superficie" style={{ gap: Espacio.s }}>
+          <Texto accessibilityLiveRegion="polite">
+            ¿Cambio tu salario de {formatearCOP(previo!)} a {formatearCOP(bruto)}?
+          </Texto>
+          <Boton titulo="Sí, cámbialo" variante="secundario" onPress={() => (haptica.toque(), setRespuesta({ bruto, cambiar: true }))} />
+          <Boton titulo="No, déjalo" variante="texto" onPress={() => (haptica.toque(), setRespuesta({ bruto, cambiar: false }))} />
+        </Tarjeta>
+      ) : null}
       {cruzo ? (
         <Animated.View entering={FadeInDown.duration(Movimiento.medio)}>
           <MensajeEscalon fecha={fecha} tope={tope} />
