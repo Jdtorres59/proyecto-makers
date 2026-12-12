@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 12 de diciembre de 2026 (base del Módulo 1: fusión de los ejercicios del Módulo 1, #20, sobre la UX del Módulo 0, #21).
+Última actualización: 12 de diciembre de 2026 (base del Módulo 1: fusión de los ejercicios del Módulo 1, #20, sobre la UX del Módulo 0, #21, y de la calculadora de neto, #19).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -94,6 +94,28 @@ No verificado:
 - **`Nota`** vive solo en `components/nota.tsx`, con lo de #21 (baja la pantalla con `useAlFinal`, cifras en negrilla con `conCifras`, verde si acierta, Luca de 60) y lo de #20 (`textoCasi`, anuncio a VoiceOver en iOS). `conCifras` se mudó ahí también; `pasos.tsx` lo reexporta. Nota nueva `neutra`: Luca "explica", sin verde ni gesto.
 - **`clasificar`**: la base es la de #21 (se toca la caja o se arrastra, la tarjeta vuela, puntos, aviso arriba de la tarjeta, montos y stickers). De #20: 2 o 3 cajas (tres van apiladas y siguen siendo botones, así que tocar la caja es la alternativa a arrastrar), lo fallado va al fondo del mazo con "Uy, casi." en el aviso, la tarjeta bloqueada mientras tiembla y sin `Keyframe` en la web (también el aviso y las fichas). Los botones por caja dentro de la tarjeta de #20 ya no existen: los reemplazan las cajas tocables de #21. Los nombres a mitad de frase pasan a minúscula solo en la primera letra, para no dañar siglas como "ARL".
 - **`estimar`**: el `veredicto` de #21 (dentro del 10 % cuenta como acierto) y, con `prediccion: true`, nada se califica: "Tu predicción" en la etiqueta, el botón "Guardar mi predicción", la tarjeta con la predicción junto a la respuesta y una nota neutra ("Predijiste…").
+
+## Módulo 1: calculadora de neto (11 de diciembre de 2026, issue #6)
+
+Rama `claude/project-thread-57f5e2`, cortada de `v1`. Toca `apps/mobile` (componente nuevo y una línea de `pasos.tsx`) y, por el modo "Tu neto", un campo opcional en `esquemas.ts` y dos funciones en `cuentas.ts`.
+
+- **`components/calculadora-neto.tsx`**: lo pinta todo paso `simular` con `calculo: "neto"`. `Simular` de `pasos.tsx` solo decide a cuál ir (`CalculadoraNeto` o `SimularAños`, el de años de siempre). Muestra bruto, salud, pensión, solidaridad (si hay), auxilio y neto con cifras que ruedan, y un gráfico SVG del neto según el bruto con la línea punteada del tope, el escalón resaltado (tramo grueso, punto hueco y "−$249.095") y el punto de la persona con resorte. Ninguna cifra se calcula en la app: `simular`, `curvaDeSimular` y `netoConAuxilio` de core.
+- **Mensaje de Luca al cruzar el tope**: aparece cuando el bruto pasa de `topeAuxilioDeTransporte` ($3.501.810). Las cifras salen de core: los dos valores redondos de a $10.000 a cada lado del tope ($3.500.000 → $3.469.095 y $3.510.000 → $3.229.200). Al cruzar hay háptica firme y se anuncia al lector de pantalla.
+- **Retención**: tarjeta informativa (sin rol de alerta) desde `puedeTenerRetencion` ($7.201.425), con el texto "Cerca de $7.200.000".
+- **Modo "Tu neto"**: `entrada: "campo"` en el paso (nuevo, opcional; por defecto `"deslizador"`). Campo numérico que empieza en `variable.inicial` ($4.000.000 en la lección 5). Solo calcula desde `variable.min` y por debajo de `limiteDelNeto` (16 SMMLV, donde core lanza); mientras se escribe o fuera de eso no pinta cifras, y explica por qué. Si el salario queda fuera del rango del gráfico, el punto se esconde y lo dice. Con el ejemplo ya calculado, el paso deja seguir.
+- **Core**: `topeAuxilioDeTransporte(fecha)` (2 SMMLV, ahora lo usa `tieneAuxilioDeTransporte`) y `limiteDelNeto(fecha)` (16 SMMLV), con prueba. No hay normas nuevas.
+- **Sin normas del año** (desde el 1 de enero de 2027 hasta cargar las de 2027): la calculadora muestra "Todavía no tengo las cifras de este año" y deja seguir, en vez de tumbar la lección.
+- La lección de prueba de desarrollo trae los dos modos, justo después del `simular` de años.
+
+Para el contenido de las lecciones 3 y 5 (issues del Módulo 1): el paso es `{ tipo: "simular", calculo: "neto", parametros: {}, variable: { min: 1_500_000, max: 8_000_000, paso: 50_000, inicial }, etiquetas, entrada? }`. En `contenido.test.ts` la prueba de simular todavía trata el valor como años: separarla por `calculo` cuando entre el primer "neto".
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 104 de 104, `pnpm eval` y `expo lint` sin errores. Recorrido en la web (Chromium, 402 px de ancho, "Probar sin cuenta"), claro y oscuro: $3.000.000, $3.500.000 ($3.469.095), cruce a $3.550.000 con el mensaje, $8.000.000 con solidaridad y retención, "Tu neto" con $4.000.000, $3.510.000 ($3.229.200), "35" a medio escribir y $30.000.000. Capturas en `docs/arquitectura/capturas/issue-6`. Para entrar a la lección de prueba se puentearon a mano, sin subirlos, la bienvenida y el orden de los pasos.
+
+No verificado:
+- Simulador de iOS y Android: no había simulador en la sesión. Falta ver el deslizador con el dedo, la háptica y el teclado numérico.
+- VoiceOver y TalkBack (el anuncio al cruzar el tope).
+- El escalón se ve pequeño: la caída ($249.095) es cerca del 4 % del alto del gráfico. Por eso va resaltado y con la cifra; si en el demo se quiere más drama, se puede acortar el rango del deslizador.
+- El segundo quiebre, en 4 SMMLV ($7.003.620, entra la solidaridad), se ve como una rampa corta y no se explica.
 
 ## Módulo 0: backend (9 de diciembre de 2026)
 

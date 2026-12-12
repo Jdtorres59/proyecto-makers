@@ -125,6 +125,11 @@ const PasoSimular = z.discriminatedUnion("calculo", [
   BaseSimular.extend({
     calculo: z.literal("neto"),
     parametros: z.object({}).strict(),
+    /**
+     * Cómo pone el bruto la persona. "deslizador" (por defecto): recorre el rango de `variable` (lección 3).
+     * "campo": escribe su salario, que empieza en `variable.inicial` como ejemplo (lección 5, "Tu neto").
+     */
+    entrada: z.enum(["deslizador", "campo"]).optional(),
     variable: Variable.refine((v) => v.min > 0, "el salario del deslizador empieza por encima de cero"),
   }),
 ]);
