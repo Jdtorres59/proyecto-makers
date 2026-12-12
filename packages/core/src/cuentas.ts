@@ -60,16 +60,14 @@ export function umbralSolidaridad(fecha: string): Pesos {
 }
 
 /**
- * Cotización total a pensión, en porcentaje del salario: 16 % (Decreto 4982 de 2007, art. 1). El trabajador pone el
- * 25 % (Ley 797 de 2003, art. 7), que es la norma `aporte_pension_empleado` (4 %); la empresa pone el resto (12 %).
- * Falta verificación humana: no es una norma de conocimiento porque un agente no las agrega. Se verifica en #13.
+ * Cotización total a pensión, en porcentaje del salario: la norma `cotizacion_pension_total` (16 %). El trabajador pone
+ * `aporte_pension_empleado` (4 %); la empresa pone el resto (12 %).
  */
-export const COTIZACION_PENSION_TOTAL = 16;
 
 /** La pensión de un mes: lo que pone el trabajador (se descuenta), lo que pone la empresa (aparte) y el total. */
 export function aportesDePension(salario: Pesos, fecha: string): { trabajador: Pesos; empresa: Pesos; total: Pesos; porcentajeTrabajador: number; porcentajeEmpresa: number } {
   const porcentajeTrabajador = norma("aporte_pension_empleado", fecha);
-  const porcentajeEmpresa = COTIZACION_PENSION_TOTAL - porcentajeTrabajador;
+  const porcentajeEmpresa = norma("cotizacion_pension_total", fecha) - porcentajeTrabajador;
   const trabajador = aplicarPorcentaje(salario, porcentajeTrabajador);
   const empresa = aplicarPorcentaje(salario, porcentajeEmpresa);
   return { trabajador, empresa, total: trabajador + empresa, porcentajeTrabajador, porcentajeEmpresa };
@@ -157,7 +155,6 @@ export const UMBRAL_RETENCION_UVT = 95;
  * publica hasta que una persona las cargue como norma con su clave (`norma`): lo revisa contenido.test.ts. Issue #13.
  */
 export const CIFRAS_SIN_VERIFICAR = [
-  { nombre: "COTIZACION_PENSION_TOTAL", valor: COTIZACION_PENSION_TOTAL, norma: "cotizacion_pension_total", modulos: ["desprendible"], issue: "#13" },
   { nombre: "UMBRAL_RETENCION_UVT", valor: UMBRAL_RETENCION_UVT, norma: "retencion_umbral_uvt", modulos: ["desprendible"], issue: "#13" },
 ] as const;
 

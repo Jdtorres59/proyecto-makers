@@ -2,7 +2,22 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 12 de diciembre de 2026 (lecciones 4 y 5, reto final y cierre del Módulo 1, issue #9, en `claude/m1-reto-cierre-9` sobre `claude/m1-lecciones-1-3-8`).
+Última actualización: 12 de diciembre de 2026 (issue #13: "tu cuenta" en vez de Nequi y 16 % de pensión verificado; faltan las 95 UVT para publicar).
+
+## Módulo 1: validación y publicación (12 de diciembre de 2026, issue #13)
+
+Rama `claude/m1-publicar-13`, cortada de `v1` después de fusionar #18, #20, #19, #23, #24, #25 y #26.
+
+- **"Nequi"**: la pregunta de la lección 1 dice "¿Cuánto crees que te llega de verdad a tu cuenta cada mes?". Decisión del equipo.
+- **16 % de cotización a pensión**: verificado por Juan José Gil (JuanJo) el 12 de diciembre. Ahora es la norma `cotizacion_pension_total` de `conocimiento`, y `aportesDePension` la lee de ahí. Salió de `CIFRAS_SIN_VERIFICAR`.
+- **Falta para publicar**:
+  - El umbral de retención de 95 UVT ($4.975.530 en 2026) sigue sin verificar: el equipo tenía dudas sobre qué es. Mientras siga en `CIFRAS_SIN_VERIFICAR`, la prueba de `contenido.test.ts` no deja poner `publicado: true`.
+  - Los porcentajes de recargos (35 % nocturno; 90 % dominical y festivo desde el 1 de julio de 2026) tampoco están verificados. La tarjeta de la lección 4 sale sin ellos, y el texto con porcentajes está en la sección de #9.
+  - El aviso de retención de la calculadora (137,5 UVT, unos $7.200.000) está pendiente de verificar con un liquidador.
+  - La revisión legal ligera de los textos de descuentos con autorización (fondo social, libranza).
+- **`makers-dev`**: siguen sin aplicar `20261212000000_gamificacion.sql` y `20261213000000_reto_y_checklists.sql`, y sin limpiar los datos de prueba de `desprendible`. Esta sesión no tiene acceso a Supabase. El plan está en el PR.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 188 de 188, `pnpm eval` 7 de 7 y `expo lint` sin errores.
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -148,7 +163,7 @@ Capturas en `docs/arquitectura/capturas/issue-8/` (9, en webp). Se probó con `e
 No verificado:
 - Simulador de iOS y Android (no hay en la sesión), VoiceOver y TalkBack, letra grande del sistema.
 - Las cifras de 2026 y los textos de derechos (fondo social, libranza) esperan la revisión de #13; el 16 % de pensión y las 95 UVT, además, la verificación de una persona.
-- "Nequi": ver "Pendiente de decisión del equipo" abajo.
+- "Nequi": resuelto en #13, ahora dice "a tu cuenta".
 - La API con estas lecciones contra Supabase real: las gotas se vieron con la fuente de muestra (mismas cuentas de core).
 
 ### Ajustes de la revisión (12 de diciembre)
@@ -160,7 +175,7 @@ No verificado:
 
 **Para #9 y #13: limpiar la medalla y los eventos de prueba en `makers-dev`** (#9 cerró sin acceso a `makers-dev`: queda para #13, ver su sección). Con estas tres lecciones, la medalla "Desprendible desbloqueado" llega al terminar la lección 3 (regla de #7) y sale `modulo_terminado` con `{"modulo":"desprendible"}`. #9 mueve la medalla a "aprobar el reto" y agrega las lecciones 4 y 5, así que todo lo que se haya guardado antes en `makers-dev` queda mal: **borrar las filas de `medals` del módulo `desprendible` y los eventos `modulo_terminado` con `properties->>'modulo' = 'desprendible'`** (también los `drop_movements` de prueba, si los hay) antes de medir con la consulta del pitch. Lo hace quien cierre #9 o, a más tardar, #13 antes de publicar.
 
-**Pendiente de decisión del equipo: "Nequi".** La pregunta de la predicción dice "a Nequi", como el documento (lo pone en su guía de tono como palabra de acá). No recomienda la entidad, pero nombra una marca. Se le preguntó al usuario; mientras tanto queda igual. Si se quita, va "a tu cuenta".
+**"Nequi" (resuelto el 12 de diciembre en #13).** El equipo decidió no nombrar la marca: la pregunta dice "a tu cuenta".
 
 ## Módulo 1: eventos de uso (12 de diciembre de 2026, issue #10)
 

@@ -2,6 +2,12 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-12 · Validación del Módulo 1 (#13)
+
+**La lección 1 dice "a tu cuenta" y no "a Nequi".** El documento usaba la marca como palabra local, pero la app no nombra entidades ni da por hecho a dónde llega la nómina (regla de IA 8, en espíritu). Lo decidió el equipo el 12 de diciembre.
+
+**El 16 % de cotización a pensión es una norma de `conocimiento`.** Lo verificó Juan José Gil y ya no es una constante de core. El umbral de 95 UVT sigue en core, en `CIFRAS_SIN_VERIFICAR`, hasta que una persona lo verifique.
+
 ## 2026-12-12 · Reto final y cierre del Módulo 1 (issue #9)
 
 **La medalla del Módulo 1 llega al aprobar el reto final, no al terminar las lecciones.** `medallaAlTerminarLecciones` se quitó; `medallaConReto(modulo)` dice que un módulo con `reto` da su medalla al aprobarlo. Los módulos sin reto la siguen dando con su paso `accion`. Reemplaza a "Solo los módulos de `INSIGNIAS` dan su medalla al terminar sus lecciones" y a "Cómo convive con el reto" (#7).

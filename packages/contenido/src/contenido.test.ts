@@ -248,7 +248,7 @@ describe("módulo 1: tu desprendible", () => {
   test("candado (#13): no se publica mientras use cifras de core sin verificar como norma", () => {
     // Un módulo de la lista solo se publica cuando cada cifra existe como norma verificada en conocimiento.
     const pendientes = CIFRAS_SIN_VERIFICAR.filter((c) => (c.modulos as readonly string[]).includes(m.id) && !consultarNorma(c.norma, HOY));
-    expect(pendientes.map((c) => c.nombre)).toEqual(["COTIZACION_PENSION_TOTAL", "UMBRAL_RETENCION_UVT"]);
+    expect(pendientes.map((c) => c.nombre)).toEqual(["UMBRAL_RETENCION_UVT"]);
     expect(
       !m.publicado || pendientes.length === 0,
       `#13: "${m.id}" está publicado pero usa cifras sin verificar (${pendientes.map((c) => `${c.nombre} = ${c.valor}, falta la norma "${c.norma}"`).join("; ")}). Una persona las verifica y las carga en conocimiento antes de publicar.`,

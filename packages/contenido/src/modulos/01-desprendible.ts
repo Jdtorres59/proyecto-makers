@@ -127,7 +127,7 @@ function cuantoLlega(c: Cifras): Leccion {
       },
       {
         tipo: "estimar",
-        pregunta: "¿Cuánto crees que te llega de verdad a Nequi cada mes? No hay respuesta mala, solo curiosidad.",
+        pregunta: "¿Cuánto crees que te llega de verdad a tu cuenta cada mes? No hay respuesta mala, solo curiosidad.",
         min: PREDICCION_DESDE,
         max: BRUTO_EJEMPLO,
         paso: PREDICCION_PASO,
