@@ -137,14 +137,31 @@ const PasoSimular = z.discriminatedUnion("calculo", [
 /** true si ningún id se repite. */
 const unicos = (ids: string[]) => new Set(ids).size === ids.length;
 
-/** Tarjetas que van a una de dos o tres cajas (lección 2: Tú / Tu empresa / Ambos); `grupo` es el id de la caja correcta. */
+/**
+ * Tarjetas que van a una de dos o tres cajas (lección 2: Tú / Tu empresa / Ambos); `grupo` es el id de la caja correcta.
+ * Con dos cajas sirve también para "Mito o realidad" y "Sí o No": cada tarjeta trae su `explicacion`.
+ */
 const PasoClasificar = z
   .object({
     tipo: z.literal("clasificar"),
     pregunta: z.string(),
     grupos: z.array(Opcion).min(2).max(3),
-    // monto: si la tarjeta es un gasto, la caja muestra cuánto suma lo que va entrando.
-    tarjetas: z.array(z.object({ id: z.string(), texto: z.string(), grupo: z.string(), monto: z.number().int().positive().optional() })).min(2),
+    tarjetas: z
+      .array(
+        z.object({
+          id: z.string(),
+          texto: z.string(),
+          grupo: z.string(),
+          // monto: si la tarjeta es un gasto, la caja muestra cuánto suma lo que va entrando.
+          monto: z.number().int().positive().optional(),
+          /**
+           * El porqué de la respuesta, en palabras de Luca. La app lo dice al acertar y, al fallar, después de
+           * "Uy, casi. Fíjate:". Sin él, la app dice en qué caja iba.
+           */
+          explicacion: z.string().min(1).optional(),
+        }),
+      )
+      .min(2),
   })
   .refine((p) => unicos(p.grupos.map((g) => g.id)) && unicos(p.tarjetas.map((t) => t.id)), "los ids de grupos y de tarjetas no se repiten")
   .refine((p) => p.tarjetas.every((t) => p.grupos.some((g) => g.id === t.grupo)), "cada tarjeta va a uno de los grupos")
@@ -257,7 +274,21 @@ export const Paso = z.discriminatedUnion("tipo", [
      * y al revelar lo compara con `respuesta`, sin acierto ni error. Si falta, se califica como siempre.
      */
     prediccion: z.boolean().optional(),
-  }),
+    /**
+     * Solo con `prediccion`: lo que Luca dice según qué tan cerca quedó. `cerca` si la predicción quedó a menos de
+     * `margen` pesos de `respuesta`, `lejos` si no. Lo decide `textoDePrediccion` de core; la app no compara.
+     */
+    cercania: z.object({ margen: Plata.positive(), cerca: z.string().min(1), lejos: z.string().min(1) }).optional(),
+    /**
+     * Revelación con gotas (lección 1 del Módulo 1): de `desde` (el bruto) caen las `gotas` (salud, pensión) y queda
+     * `respuesta`. `desde` menos la suma de las gotas es `respuesta`.
+     */
+    caida: z
+      .object({ desde: Plata, gotas: z.array(z.object({ texto: z.string().min(1), monto: Plata.positive() })).min(1).max(3) })
+      .optional(),
+  })
+    .refine((p) => !p.cercania || p.prediccion === true, "cercania solo va en un estimar de predicción")
+    .refine((p) => !p.caida || p.caida.desde - p.caida.gotas.reduce((t, g) => t + g.monto, 0) === p.respuesta, "desde menos las gotas es la respuesta"),
   z.object({ tipo: z.literal("ordenar"), pregunta: z.string(), tarjetas: z.array(Opcion).min(2), ordenCorrecto: z.array(z.string()) }),
   z.object({ tipo: z.literal("repartir"), pregunta: z.string(), total: Plata, paso: Plata, destinos: z.array(Opcion).min(2) }),
   z.object({
