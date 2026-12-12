@@ -58,6 +58,38 @@ test("los eventos de uso que registra la app son válidos y los desconocidos no"
   expect(() => EventoDeUso.parse({ name: "evento_inventado", properties: {} })).toThrow();
 });
 
+test("los eventos de medición del issue #10 validan su forma", () => {
+  const validos = [
+    { name: "leccion_terminada", properties: { modulo: "desprendible", leccion: "m1-neto", aciertos: 7, intentos: 9, segundos: 184, repetida: false } },
+    { name: "prediccion_neto", properties: { modulo: "desprendible", leccion: "m1-neto", predicho: 3_100_000, real: 3_312_000 } },
+    { name: "modulo_terminado", properties: { modulo: "lo-basico" } },
+    { name: "reto_terminado", properties: { modulo: "desprendible", aciertos: 4, de: 5, ronda: 1 } },
+    { name: "recomendacion_vista", properties: { modulo: "prima" } },
+    { name: "recomendacion_abierta", properties: { modulo: "prima" } },
+    { name: "microleccion_terminada", properties: { microleccion: "repaso-neto", modulo: "desprendible", aciertos: 2, intentos: 3, segundos: 40 } },
+  ];
+  for (const evento of validos) expect(EventoDeUso.parse(evento)).toEqual(evento);
+
+  const leccion = validos[0]!.properties;
+  for (const malo of [
+    { name: "leccion_terminada", properties: { ...leccion, aciertos: 10 } }, // más aciertos que intentos
+    { name: "leccion_terminada", properties: { ...leccion, segundos: -1 } },
+    { name: "leccion_terminada", properties: { ...leccion, intentos: 2.5 } },
+    { name: "leccion_terminada", properties: { modulo: "desprendible", leccion: "m1-neto", aciertos: 1, intentos: 1, segundos: 3 } }, // sin repetida
+    { name: "prediccion_neto", properties: { modulo: "desprendible", leccion: "m1-neto", predicho: "3100000", real: 3_312_000 } },
+    { name: "prediccion_neto", properties: { modulo: "desprendible", leccion: "m1-neto", predicho: 3_100_000.5, real: 3_312_000 } },
+    { name: "prediccion_neto", properties: { predicho: 3_100_000, real: 3_312_000 } },
+    { name: "modulo_terminado", properties: {} },
+    { name: "modulo_terminado", properties: { modulo: "" } },
+    { name: "reto_terminado", properties: { modulo: "desprendible", aciertos: 6, de: 5, ronda: 1 } },
+    { name: "reto_terminado", properties: { modulo: "desprendible", aciertos: 3, de: 5, ronda: 0 } },
+    { name: "recomendacion_abierta", properties: {} },
+    { name: "microleccion_terminada", properties: { microleccion: "repaso-neto", modulo: "desprendible", aciertos: 4, intentos: 3, segundos: 40 } },
+  ]) {
+    expect(() => EventoDeUso.parse(malo), JSON.stringify(malo)).toThrow();
+  }
+});
+
 test("clasificar acepta tres cajas (Tú / Tu empresa / Ambos) y no cuatro", () => {
   const tres = {
     tipo: "clasificar",

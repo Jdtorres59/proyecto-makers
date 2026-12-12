@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 12 de diciembre de 2026 (gotas, racha y primera hoja, issue #7, en `claude/m1-gamificacion-7` sobre la base del Módulo 1).
+Última actualización: 12 de diciembre de 2026 (eventos de uso, issue #10, en `claude/m1-eventos-10` sobre `claude/m1-gamificacion-7`).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -20,6 +20,95 @@ Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (
 Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: eventos de uso (12 de diciembre de 2026, issue #10)
+
+Rama `claude/m1-eventos-10`, cortada de `claude/m1-gamificacion-7` (issue #7). Toca `packages/core`, `apps/mobile` (menos `assets`), `supabase/consultas` (carpeta nueva, sin migraciones) y estos documentos. No toca `packages/contenido`, `apps/mobile/assets` ni la API.
+
+**Contrato** (`EventoDeUso` en `packages/core/src/esquemas.ts`, prueba en `esquemas.test.ts` con válidos e inválidos). Todos van a `events` (name, properties). Plata en pesos enteros; conteos enteros no negativos.
+
+| Evento | Propiedades | Cuándo se dispara |
+|---|---|---|
+| `leccion_terminada` | `modulo`, `leccion`, `aciertos`, `intentos`, `segundos`, `repetida` | Cada vez que se toca "Terminar" en el último paso de cualquier lección, también al repasarla (`repetida: true`). En la lección de prueba de desarrollo, `modulo` es `prueba` |
+| `prediccion_neto` | `modulo`, `leccion`, `predicho`, `real` | Al tocar "Guardar mi predicción" en cualquier `estimar` con `prediccion: true` (no en los estimar calificados). `real` = `paso.respuesta`: el neto del ejemplo de la lección, no el de la persona. Un doble toque no lo manda dos veces (guarda con `useRef` en `pasos.tsx`) |
+| `modulo_terminado` | `modulo` | La primera vez que quedan terminadas todas las lecciones de un módulo, incluido el Módulo 0 (que además manda `modulo0_terminado`, que sigue igual). No depende de la medalla: en el Módulo 0, quien saltó lecciones no lo manda al terminar la sexta |
+| `reto_terminado` | `modulo`, `aciertos`, `de`, `ronda` | Lo llama el reto del issue #9 con `retoTerminado(modulo, { aciertos, de, ronda })` de `useLuca()`, al terminar cada ronda, apruebe o no. `ronda` es 1 la primera vez. Solo mide: no depende de la ruta del reto (que #7 quitó) y no suma gotas |
+| `recomendacion_vista` / `recomendacion_abierta` | `modulo` | Solo contrato (issue #11): se mostró / se tocó la recomendación de ese módulo |
+| `microleccion_terminada` | `microleccion`, `modulo`, `aciertos`, `intentos`, `segundos` | Solo contrato (issue #12): como `leccion_terminada`, para una microlección de repaso; `modulo` es el que repasa |
+
+Qué significa cada cifra de `leccion_terminada` (`medicionDeLeccion` y `segundosEntre` en `packages/core/src/medicion.ts`, con prueba):
+- `intentos`: todas las respuestas a pasos calificados (`pasoSeCalifica`), las mismas que la lección guarda para las gotas. En clasificar, emparejar y tocar zona cada pieza es una respuesta; en ordenar, cada orden completo.
+- `aciertos`: cuántas de esas respuestas fueron correctas (siempre ≤ `intentos`, el contrato lo exige).
+- `segundos`: desde que se abrió la pantalla de la lección hasta "Terminar", redondeado. Incluye el tiempo con la app en segundo plano.
+
+**App**:
+- `pasos.tsx`: `PasoVista` recibe `alPredecir(predicho)`, que el `estimar` de predicción llama al revelar. La lección arma `prediccion_neto`.
+- `leccion/[modulo]/[leccion].tsx`: guarda la hora de apertura y, al terminar, manda `leccion_terminada` y, si toca, `modulo_terminado`. Salen una sola vez, en el efecto de `terminada`, al tocar "Terminar": no esperan a `terminarLeccion` ni a `ganarMedalla` (que desde `581af0b` van en orden en `enviarCierre`), y reintentar el cierre tras un error no los repite. Si la API falla, el evento ya salió aunque la lección no quede guardada: mide lo que hizo la persona, no lo que guardó el servidor.
+- `contexto.tsx`: `registrarEvento` valida contra `EventoDeUso` antes de mandar (fuera de contrato: aviso en consola y no se manda) y no espera ni deja subir errores. `retoTerminado` para #9.
+- `lib/supabase.ts` (fuente real): inserta en `events` sin `user_id`, que sale de `auth.uid()` con la política "registrar mis eventos" de la migración base. Un error de Supabase o de red queda en `console.warn`; nunca lanza.
+- Fuente de muestra: escribe `[evento de muestra] nombre {propiedades}` en la consola (solo en desarrollo).
+
+**Consulta del pitch**: `supabase/consultas/pitch-modulo1.sql`, archivo para el editor SQL de Supabase (rol postgres), no vista ni migración (ver `decisiones.md`). Parámetros en el CTE `parametros`: `modulo` (por defecto `desprendible`), `desde` (fecha, null = todo), `excluir` (lista de `user_id`, p. ej. las cuentas del equipo; vacía por defecto) y `leccion_prediccion` (null = todas). Devuelve una fila:
+- `empezaron`: personas con al menos un `leccion_terminada` válido del módulo (no hay evento de abrir y `lesson_progress` no guarda el módulo). `terminaron`: personas con `modulo_terminado`. `pct_terminaron`: de las que empezaron, cuántas terminaron.
+- `lecciones_primera_vez`, `aciertos_por_leccion` (promedio), `pct_aciertos` (suma de aciertos ÷ suma de intentos), `minutos_mediana` y `minutos_promedio_hasta_1h`. Se toma el primer `leccion_terminada` con `repetida: false` por persona y lección (`distinct on`), porque dos teléfonos o un fallo de red seguido de volver a abrir pueden mandar dos.
+- `lecciones_con_prediccion`, `predicciones` (la primera de cada persona en cada lección), `diferencia_pesos` y `diferencia_pct` (promedio de predicho − real, con signo: negativo es que creían que el neto era menor), `desfase_pesos` y `desfase_pct` (sin signo) y `predijeron_menos`. **`real` es la respuesta del paso, el neto del ejemplo de la lección, no el neto de la persona**: la cifra dice qué tan lejos está la intuición de la gente del neto de un caso dado. Si `lecciones_con_prediccion` es mayor que 1, se fija `leccion_prediccion` para no mezclar preguntas distintas.
+- Las propiedades vienen del teléfono y cualquiera puede escribir lo que quiera en sus propias filas. Cada valor se lee con `jsonb_typeof` dentro de un `case` antes de convertir (`::numeric`, `::boolean`), así que un tipo raro, un negativo o más aciertos que intentos se ignoran en vez de tumbar la consulta.
+
+Corrida con datos FICTICIOS en Postgres 16 local, con el esquema `auth` mínimo y las cuatro migraciones:
+- `supabase/consultas/pitch-modulo1-datos-de-prueba.sql`: 5 personas inventadas. Una tiene solo Módulo 0 y la lección de prueba; además hay un repaso y una segunda predicción, que no deben contar.
+- Después, `pitch-modulo1-datos-raros.sql`: tipos raros (`"aciertos":"seis"`, `"repetida":"no"`, `segundos` negativo, más aciertos que intentos, `leccion` como lista, `predicho` como texto, `real` nulo o 0) y un `leccion_terminada` duplicado con `repetida: false`.
+
+La salida es la misma antes y después de los datos raros:
+
+```
+modulo                    | desprendible
+empezaron                 | 4
+terminaron                | 3
+pct_terminaron            | 75.0
+lecciones_primera_vez     | 7
+aciertos_por_leccion      | 5.9
+pct_aciertos              | 83.7
+minutos_mediana           | 3.5
+minutos_promedio_hasta_1h | 4.0
+lecciones_con_prediccion  | 1
+predicciones              | 4
+diferencia_pesos          | -262000
+diferencia_pct            | -7.9
+desfase_pesos             | 356000
+desfase_pct               | 10.7
+predijeron_menos          | 3
+```
+
+Coincide con lo calculado a mano en el encabezado del archivo de datos. Con `desde` = 2026-12-03 y Ana en `excluir`: empezaron 3, terminaron 2, 66,7 %, 5 lecciones, 83,3 % de aciertos, 3 predicciones con diferencia −212.000 (−6,4 %).
+
+En la misma corrida, como `authenticated` (Ana):
+- insertar un evento propio sin `user_id` funciona;
+- insertarlo a nombre de otra persona lo rechaza RLS;
+- la consulta solo la ve a ella (empezaron 1).
+
+`anon` ve 0 filas.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 137 de 137 (4 nuevas en core para #10; las otras 2 vienen de #7), `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web (Chromium 390 × 844, "Probar sin cuenta"), con un parche local de dos lecciones en `desprendible` que no se subió (el Módulo 1 no tiene lecciones en contenido), la consola mostró:
+
+```
+[evento de muestra] modulo0_saltado {"leccion":"m0-flujo"}
+[evento de muestra] transicion_camino {"camino":"despues"}
+[evento de muestra] prediccion_neto {"modulo":"desprendible","leccion":"parche-m1-a","predicho":2700000,"real":3312000}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"parche-m1-a","aciertos":1,"intentos":2,"segundos":7,"repetida":false}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"parche-m1-b","aciertos":1,"intentos":1,"segundos":3,"repetida":false}
+[evento de muestra] modulo_terminado {"modulo":"desprendible"}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"parche-m1-b","aciertos":1,"intentos":1,"segundos":3,"repetida":true}
+```
+
+Sin errores ni avisos en la consola; el cierre de lección (gotas, hoja, medalla) se vio igual que en #7. Después de la revisión se repitió el recorrido con dos clics seguidos en "Guardar mi predicción" (en el mismo tick): salió un solo `prediccion_neto` y los mismos 7 eventos.
+
+No verificado:
+- Los eventos en `events` de `makers-dev` (sin acceso a Supabase desde la sesión). La política de insert es la de la migración base, ya aplicada; esta tarea no agrega migraciones.
+- `modulo_terminado` del Módulo 0 en la web (hace falta recorrer las 6 lecciones); la regla es la misma que se vio con el Módulo 1.
+- La consulta en Supabase real y con los ids reales del Módulo 1, que aún no existen.
+- Teléfono (iOS, Android).
+
+Para #9: llamar `retoTerminado(modulo.id, { aciertos, de, ronda })` al terminar cada ronda; las gotas del reto van por la ruta que #9 cree en la API. Para #11 y #12: mandar los eventos con `registrarEvento` de `useLuca()`; ya están en el contrato.
 
 ## Módulo 1: gotas, racha y primera hoja (12 de diciembre de 2026, issue #7)
 

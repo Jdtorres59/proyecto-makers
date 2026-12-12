@@ -328,16 +328,60 @@ export type Decision = z.infer<typeof Decision>;
 export const Bienvenida = z.object({ terminadaEn: z.iso.datetime().nullable() });
 export type Bienvenida = z.infer<typeof Bienvenida>;
 
+const Conteo = z.number().int().nonnegative();
+
 /**
- * Eventos de uso del Módulo 0, su transición y la oferta de Inicio. La app los inserta en la tabla `events` (name, properties).
- * `leccion` es el id de la lección donde la persona tocó "Saltar". `inicio_numeros_descartado` es el "Ahora no"
- * de la oferta de dar los números en Inicio: la app lo lee para no repetirla.
+ * Eventos de uso. La app los inserta en la tabla `events` (name, properties) y de ahí sale la evidencia de uso
+ * (`supabase/consultas/pitch-modulo1.sql`). Un nombre o una propiedad nueva se agregan aquí primero.
+ *
+ * Módulo 0, su transición y la oferta de Inicio:
+ * - `modulo0_saltado.leccion`: id de la lección donde la persona tocó "Saltar".
+ * - `inicio_numeros_descartado`: el "Ahora no" de la oferta de dar los números en Inicio; la app lo lee para no repetirla.
+ *
+ * Medición (issue #10):
+ * - `leccion_terminada`: cada vez que se termina una lección, también al repasarla (`repetida: true`).
+ *   `aciertos` son las respuestas acertadas y `intentos` todas las respuestas, solo de los pasos calificados
+ *   (`pasoSeCalifica`); en clasificar, emparejar y tocar zona cada pieza es una respuesta. `segundos`: desde que se
+ *   abrió la lección hasta tocar "Seguir" en el último paso, redondeado (incluye el tiempo con la app en segundo plano).
+ * - `prediccion_neto`: al revelar un `estimar` con `prediccion: true`. `predicho` es lo que dejó en el deslizador y
+ *   `real` la `respuesta` del paso, los dos en pesos. Diferencia = predicho − real.
+ * - `modulo_terminado`: la primera vez que quedan terminadas todas las lecciones del módulo (también el Módulo 0, que
+ *   además manda `modulo0_terminado`). No depende de la medalla.
+ * - `reto_terminado`: al terminar una ronda del reto final de un módulo (issue #9), apruebe o no. `ronda` es 1 la
+ *   primera vez que hace el reto, 2 la segunda… `de` es cuántas preguntas tenía.
+ * - `recomendacion_vista` / `recomendacion_abierta` (issue #11): se mostró o se tocó la recomendación de un módulo.
+ * - `microleccion_terminada` (issue #12): igual que `leccion_terminada`, para una microlección de repaso de un módulo.
  */
 export const EventoDeUso = z.discriminatedUnion("name", [
   z.object({ name: z.literal("modulo0_terminado"), properties: z.object({}) }),
   z.object({ name: z.literal("modulo0_saltado"), properties: z.object({ leccion: z.string() }) }),
   z.object({ name: z.literal("transicion_camino"), properties: z.object({ camino: z.enum(["subir", "contar", "despues"]) }) }),
   z.object({ name: z.literal("inicio_numeros_descartado"), properties: z.object({}) }),
+  z.object({
+    name: z.literal("leccion_terminada"),
+    properties: z
+      .object({ modulo: z.string().min(1), leccion: z.string().min(1), aciertos: Conteo, intentos: Conteo, segundos: Conteo, repetida: z.boolean() })
+      .refine((p) => p.aciertos <= p.intentos, "No puede haber más aciertos que intentos"),
+  }),
+  z.object({
+    name: z.literal("prediccion_neto"),
+    properties: z.object({ modulo: z.string().min(1), leccion: z.string().min(1), predicho: Plata, real: Plata }),
+  }),
+  z.object({ name: z.literal("modulo_terminado"), properties: z.object({ modulo: z.string().min(1) }) }),
+  z.object({
+    name: z.literal("reto_terminado"),
+    properties: z
+      .object({ modulo: z.string().min(1), aciertos: Conteo, de: z.number().int().positive(), ronda: z.number().int().positive() })
+      .refine((p) => p.aciertos <= p.de, "No puede haber más aciertos que preguntas"),
+  }),
+  z.object({ name: z.literal("recomendacion_vista"), properties: z.object({ modulo: z.string().min(1) }) }),
+  z.object({ name: z.literal("recomendacion_abierta"), properties: z.object({ modulo: z.string().min(1) }) }),
+  z.object({
+    name: z.literal("microleccion_terminada"),
+    properties: z
+      .object({ microleccion: z.string().min(1), modulo: z.string().min(1), aciertos: Conteo, intentos: Conteo, segundos: Conteo })
+      .refine((p) => p.aciertos <= p.intentos, "No puede haber más aciertos que intentos"),
+  }),
 ]);
 export type EventoDeUso = z.infer<typeof EventoDeUso>;
 

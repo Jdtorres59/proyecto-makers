@@ -1,15 +1,15 @@
-import type {
-  Decision,
-  DocumentoLeido,
-  EventoDePlata,
+import {
+  type Decision,
+  type DocumentoLeido,
+  type EventoDePlata,
   EventoDeUso,
-  EventoIA,
-  Gamificacion,
-  Modulo,
-  PerfilFinanciero,
-  Progreso,
-  RespuestaDePaso,
-  ResultadoDeLeccion,
+  type EventoIA,
+  type Gamificacion,
+  type Modulo,
+  type PerfilFinanciero,
+  type Progreso,
+  type RespuestaDePaso,
+  type ResultadoDeLeccion,
 } from '@makers/core';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 
@@ -71,6 +71,11 @@ type Estado = {
    * o null si la API falló (la lección igual se intenta guardar). Reintentar es seguro: la API suma una sola vez.
    */
   terminarLeccion(id: string, respuestas: RespuestaDePaso[]): Promise<ResultadoDeLeccion | null>;
+  /**
+   * Para el reto final (issue #9): registra `reto_terminado` al terminar cada ronda, apruebe o no. `ronda` es 1 la
+   * primera vez que la persona hace el reto de ese módulo. Solo mide: las gotas del reto las decide #9 con la API.
+   */
+  retoTerminado(modulo: string, reto: { aciertos: number; de: number; ronda: number }): void;
   /** Suma la medalla. Va después de que `terminarLeccion` resuelva, para no competir con ella. */
   ganarMedalla(modulo: string): Promise<void>;
   guardarPlanPrima(plan: Destino[]): void;
@@ -120,6 +125,15 @@ function primeraCuotaDesde(hoy: string) {
 export function ProveedorLuca({ children, demo, activo }: { children: ReactNode; demo: boolean; activo: boolean }) {
   const fuente: FuenteDeDatos = demo ? fuenteDeMuestra : fuenteDeApi;
   const hoy = fuente.hoy();
+  /**
+   * Manda un evento de uso sin esperar. Se valida con el contrato antes de salir (un evento mal armado se avisa en la
+   * consola y no se manda) y una falla nunca sube: registrar no puede romper la lección.
+   */
+  const registrar = (e: EventoDeUso) => {
+    const valido = EventoDeUso.safeParse(e);
+    if (!valido.success) return console.warn('Evento fuera del contrato, no se registra', e.name, valido.error.message);
+    fuente.registrarEvento(valido.data.name, valido.data.properties).catch((err) => console.warn('No se registró el evento', e.name, err));
+  };
   const [carga, setCarga] = useState<Estado['carga']>('cargando');
   const [intento, setIntento] = useState(0);
   const [perfil, setPerfil] = useState<PerfilFinanciero>();
@@ -224,9 +238,10 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     ofrecerNumeros: bienvenidaLista && perfil?.salario === null && !numerosDescartados,
     descartarOfertaNumeros() {
       setNumerosDescartados(true);
-      fuente.registrarEvento(NUMEROS_DESCARTADOS, {});
+      registrar({ name: NUMEROS_DESCARTADOS, properties: {} });
     },
-    registrarEvento: (e) => void fuente.registrarEvento(e.name, e.properties),
+    registrarEvento: registrar,
+    retoTerminado: (modulo, { aciertos, de, ronda }) => registrar({ name: 'reto_terminado', properties: { modulo, aciertos, de, ronda } }),
     elegirArchivo: setArchivoPendiente,
     async leerDesprendible() {
       const archivo = archivoPendiente ?? { uri: '', nombre: 'desprendible', mime: 'application/pdf', pista: 'desprendible' as const };
