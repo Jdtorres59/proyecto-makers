@@ -24,6 +24,21 @@ import { fuenteDeMuestra, perfilDesdeDesprendible, reiniciarMuestra } from './mu
 export type Destino = { id: string; nombre: string; monto: number };
 
 /** Lo que la pantalla de cierre y "Lo que viene" necesitan de la decisión además del contrato `Decision`. */
+/**
+ * Por qué no salió una llamada del reto, para decirlo distinto en la pantalla: faltan lecciones (409 con `faltan`), la
+ * ronda ya no está abierta (otro 409), las respuestas no calzan (400) o no hubo conexión o el servidor falló.
+ */
+export type FallaDeReto = { ok: false; tipo: 'lecciones'; faltan: string[] } | { ok: false; tipo: 'ronda' | 'invalido' | 'red' };
+
+function fallaDeReto(e: unknown): FallaDeReto {
+  const p = comoProblema(e);
+  if (p.estado === 409) {
+    const faltan = (p.cuerpo as { faltan?: unknown } | undefined)?.faltan;
+    return Array.isArray(faltan) && faltan.length ? { ok: false, tipo: 'lecciones', faltan: faltan.map(String) } : { ok: false, tipo: 'ronda' };
+  }
+  return { ok: false, tipo: p.estado === 400 ? 'invalido' : 'red' };
+}
+
 export type ResumenDecision = { total: number; primeraCuota: number; cuotas: number; abono: number };
 
 type Estado = {
@@ -78,11 +93,13 @@ type Estado = {
    * primera vez que la persona hace el reto de ese módulo. Solo mide: las gotas del reto las decide #9 con la API.
    */
   retoTerminado(modulo: string, reto: { aciertos: number; de: number; ronda: number }): void;
+  /** Empieza una ronda del reto (issue #9): la API la cuenta desde ya, aunque la persona salga a la mitad. */
+  empezarReto(modulo: string): Promise<{ ok: true; ronda: number } | FallaDeReto>;
   /**
-   * Manda una ronda del reto final (issue #9). La API la califica con el contenido y, si aprueba, suma la medalla y
-   * las gotas una vez. Devuelve el resultado, o null si la API falló (reintentar es seguro).
+   * Manda una ronda del reto final (issue #9). La API califica la ronda abierta con el contenido y, si aprueba, suma la
+   * medalla y las gotas una vez. Reintentar es seguro.
    */
-  aprobarReto(modulo: string, ronda: RondaDeReto): Promise<ResultadoDeReto | null>;
+  aprobarReto(modulo: string, ronda: RondaDeReto): Promise<{ ok: true; resultado: ResultadoDeReto } | FallaDeReto>;
   /** Ids de las listas (paso checklist) que la persona guardó en su perfil. */
   checklists: string[];
   /** "Guardar en mi perfil". true si quedó guardada. */
@@ -307,15 +324,23 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
         return null;
       }
     },
+    async empezarReto(modulo) {
+      try {
+        return { ok: true, ronda: (await fuente.empezarReto(modulo)).ronda };
+      } catch (e) {
+        console.warn('No se pudo empezar el reto', e);
+        return fallaDeReto(e);
+      }
+    },
     async aprobarReto(modulo, ronda) {
       try {
         const resultado = await fuente.aprobarReto(modulo, ronda);
         setProgreso((p) => unirProgreso(p, resultado.progreso));
         setGamificacion(resultado.estado);
-        return resultado;
+        return { ok: true, resultado };
       } catch (e) {
         console.warn('No se pudo mandar la ronda del reto', e);
-        return null;
+        return fallaDeReto(e);
       }
     },
     checklists,

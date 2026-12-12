@@ -19,6 +19,7 @@ import { Apilado, Espacio, Fuente, Movimiento, useLetraGrande, useTema } from '@
 import { haptica } from '@/lib/haptica';
 
 import { Aviso } from './aviso';
+import { Boton } from './boton';
 import { Campo } from './campo';
 import { Cifra } from './cifra';
 import { Deslizador } from './deslizador';
@@ -62,7 +63,10 @@ export function CalculadoraNeto({ paso, alListo, inicial, alBruto }: { paso: Pas
 type Extra = {
   /** "Tu neto": el salario con que empieza el campo (el del perfil, si lo hay). Si falta, `variable.inicial`. */
   inicial?: number;
-  /** "Tu neto" con `guardaEnPerfil`: el bruto calculable que quedó en el campo, o null mientras no lo hay. */
+  /**
+   * "Tu neto" con `guardaEnPerfil`: el bruto que hay que guardar al seguir, o null si no hay nada que guardar (el campo
+   * no se puede calcular, la persona dijo "No, déjalo" o todavía no contesta si cambia el salario que ya tenía).
+   */
   alBruto?(bruto: number | null): void;
 };
 type PropsCalculadora = { paso: PasoNeto; alListo(): void; fecha: string; tope: number; limite: number; umbral: number } & Extra;
@@ -96,10 +100,17 @@ function Calculadora({ paso, alListo, fecha, tope, limite, umbral, inicial, alBr
   const cruzo = calculable && bruto > tope;
   const retencion = calculable && puedeTenerRetencion(bruto, fecha);
   const guarda = conCampo && paso.guardaEnPerfil === true;
+  // Si ya había un salario guardado (con el que empieza el campo) y la persona escribe otro, se pregunta antes de
+  // reemplazarlo: el ejemplo de la lección no debe pisar su salario de verdad sin avisar.
+  const previo = guarda && inicial ? inicial : null;
+  const preguntar = guarda && d !== null && previo !== null && bruto !== previo;
+  const [respuesta, setRespuesta] = useState<{ bruto: number; cambiar: boolean } | null>(null);
+  const cambiar = preguntar && respuesta?.bruto === bruto ? respuesta.cambiar : null;
+  const paraGuardar = d && (previo === null || bruto === previo || cambiar === true) ? bruto : null;
   useEffect(() => {
-    if (guarda) alBruto?.(d ? bruto : null);
+    if (guarda) alBruto?.(paraGuardar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guarda, bruto, d !== null]);
+  }, [guarda, paraGuardar]);
 
   // Háptica firme una vez cada vez que el bruto pasa el tope: se siente el escalón.
   const antes = useRef(cruzo);
@@ -226,7 +237,29 @@ function Calculadora({ paso, alListo, fecha, tope, limite, umbral, inicial, alBr
       </Entrada>
 
       {guarda && d ? (
-        <BurbujaLuca texto={`Este es tu punto de partida: ${formatearCOP(d.neto)}. Lo guardo para armar tu plan del mes.`} pose="guarda" />
+        <BurbujaLuca
+          texto={
+            previo === null
+              ? `Este es tu punto de partida: ${formatearCOP(d.neto)}. Lo guardo para armar tu plan del mes.`
+              : bruto === previo
+                ? `Este es tu punto de partida: ${formatearCOP(d.neto)}. Sale del salario que ya tenías guardado.`
+                : cambiar === true
+                  ? `Listo: al seguir, tu salario queda en ${formatearCOP(bruto)} y tu punto de partida en ${formatearCOP(d.neto)}.`
+                  : cambiar === false
+                    ? `Dejo tu salario de ${formatearCOP(previo)}. Esta cuenta queda solo para mirar.`
+                    : `Con ${formatearCOP(bruto)} te llegan ${formatearCOP(d.neto)}.`
+          }
+          pose="guarda"
+        />
+      ) : null}
+      {preguntar && cambiar === null ? (
+        <Tarjeta variante="superficie" style={{ gap: Espacio.s }}>
+          <Texto accessibilityLiveRegion="polite">
+            ¿Cambio tu salario de {formatearCOP(previo!)} a {formatearCOP(bruto)}?
+          </Texto>
+          <Boton titulo="Sí, cámbialo" variante="secundario" onPress={() => (haptica.toque(), setRespuesta({ bruto, cambiar: true }))} />
+          <Boton titulo="No, déjalo" variante="texto" onPress={() => (haptica.toque(), setRespuesta({ bruto, cambiar: false }))} />
+        </Tarjeta>
       ) : null}
       {cruzo ? (
         <Animated.View entering={FadeInDown.duration(Movimiento.medio)}>

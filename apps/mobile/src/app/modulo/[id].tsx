@@ -131,7 +131,14 @@ export default function ModuloPantalla() {
           <View style={{ flex: 1, gap: 2 }}>
             <Texto tipo="cuerpoFuerte">{ganada ? 'Tu medalla' : 'La medalla de este módulo'}</Texto>
             <Texto tipo="pequeno" suave>
-              {terminado ? 'Terminaste el módulo y Luca creció.' : ganada ? 'Ya cumpliste la acción. Termina las lecciones para completarlo.' : conReto ? 'Se gana al aprobar el reto final.' : 'Se gana cumpliendo la acción de la última lección.'}
+              {terminado
+                ? 'Terminaste el módulo y Luca creció.'
+                : ganada
+                  ? // Con reto, "la acción" no existe; una medalla de la regla vieja (al terminar lecciones) cae aquí.
+                    conReto
+                    ? 'Ya tienes la medalla. Termina las lecciones para completar el módulo.'
+                    : 'Ya cumpliste la acción. Termina las lecciones para completarlo.'
+                  : conReto ? 'Se gana al aprobar el reto final.' : 'Se gana cumpliendo la acción de la última lección.'}
             </Texto>
           </View>
         </Tarjeta>

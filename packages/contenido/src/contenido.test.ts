@@ -486,6 +486,8 @@ describe("módulo 1: lecciones 4 y 5, reto y cierre (issue #9)", () => {
     expect(neto!.tipo === "opcion_multiple" && neto!.correcta).toBe("neto");
     expect(netoConAuxilio(SALARIO_RETO_AUXILIO, HOY).auxilio).toBeGreaterThan(0);
     expect(auxilio!.tipo === "opcion_multiple" && auxilio!.correcta).toBe("verdadero");
+    // El siFalla sale de la respuesta correcta, no escrito a mano.
+    expect(auxilio!.tipo === "opcion_multiple" && auxilio!.siFalla).toBe("Uy, casi. Es verdadero: estás por debajo de $3.501.810, el tope de 2 salarios mínimos.");
     expect(valores(pension!)).toMatchObject({ salario: "$4.000.000", salud: "$160.000", pension: "$120.000" });
     expect(pension!.tipo === "tocar_zona" && pension!.modo === "error" && pension!.error.renglon).toBe("pension");
     expect(OFERTAS_RETO.map((b) => netoConAuxilio(b, HOY).neto)).toEqual([3_423_095, 3_266_000]);
@@ -503,7 +505,8 @@ describe("módulo 1: lecciones 4 y 5, reto y cierre (issue #9)", () => {
 
   test("cierre del módulo: el texto de la sección 7, sin raíces, y lo que viene es prima y cesantías", () => {
     expect(m.cierre).toContain("primera hoja 🌱");
-    expect(m.cierre).toContain("Tu neto quedó guardado");
+    // "Tu neto quedó guardado" lo dice la pantalla solo si hay neto: el contenido no lo promete.
+    expect(m.cierre).not.toContain("neto quedó guardado");
     expect(m.cierre).toContain("prima y cesantías");
     expect(m.cierre).not.toMatch(/ra[ií]z|incorrect/i);
     expect((m.cierre!.match(/\p{Extended_Pictographic}/gu) ?? []).length).toBeLessThanOrEqual(2);

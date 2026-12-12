@@ -13,6 +13,7 @@ import type {
   ResultadoDeLeccion,
   ResultadoDeReto,
   RondaDeReto,
+  RondaEmpezada,
   TipoDocumento,
 } from '@makers/core';
 
@@ -48,6 +49,8 @@ export interface FuenteDeDatos {
   gotas(): Promise<Gamificacion>;
   /** Termina una lección (POST /lecciones/:id/terminar): la deja en el progreso, cuenta para la racha y da sus gotas la primera vez. */
   terminarLeccion(id: string, respuestas: RespuestaDePaso[]): Promise<ResultadoDeLeccion>;
+  /** Empieza una ronda del reto (POST /retos/:id/empezar): desde aquí cuenta, aunque la persona salga a la mitad. */
+  empezarReto(modulo: string): Promise<RondaEmpezada>;
   /** Manda una ronda del reto final de un módulo (POST /retos/:id/aprobar): la califica y, si aprueba, da medalla y gotas. */
   aprobarReto(modulo: string, ronda: RondaDeReto): Promise<ResultadoDeReto>;
   /** Las listas que la persona guardó en su perfil (GET /checklists). */

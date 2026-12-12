@@ -12,6 +12,7 @@ import type {
   Progreso,
   ResultadoDeLeccion,
   ResultadoDeReto,
+  RondaEmpezada,
 } from '@makers/core';
 
 import { api } from '../api';
@@ -111,6 +112,7 @@ export const fuenteDeApi: FuenteDeDatos = {
   sumarProgreso: (p) => llamar(() => api.progreso.$post({ json: p }), comoJson<Progreso>),
   gotas: () => llamar(() => api.gotas.$get(), comoJson<Gamificacion>),
   terminarLeccion: (id, respuestas) => llamar(() => api.lecciones[':id'].terminar.$post({ param: { id }, json: { respuestas } }), comoJson<ResultadoDeLeccion>),
+  empezarReto: (modulo) => llamar(() => api.retos[':id'].empezar.$post({ param: { id: modulo } }), comoJson<RondaEmpezada>),
   aprobarReto: (modulo, ronda) => llamar(() => api.retos[':id'].aprobar.$post({ param: { id: modulo }, json: ronda }), comoJson<ResultadoDeReto>),
   checklists: () => llamar(() => api.checklists.$get(), comoJson<ChecklistGuardada[]>),
   guardarChecklist: (id) => llamar(() => api.checklists[':id'].guardar.$post({ param: { id } }), comoJson<ChecklistGuardada[]>),

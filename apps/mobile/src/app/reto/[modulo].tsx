@@ -1,6 +1,7 @@
-import { calificarReto, ordenDeOtraRonda, type ResultadoDeReto } from '@makers/core';
+import { calificarReto, type Modulo, ordenDeOtraRonda, type ResultadoDeReto } from '@makers/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router/react-navigation';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Boton } from '@/components/boton';
@@ -14,32 +15,42 @@ import { Tajadas } from '@/components/tajadas';
 import { Tarjeta } from '@/components/tarjeta';
 import { Texto } from '@/components/texto';
 import { acento, Espacio, Forma, useTema } from '@/constants/tema';
-import { useLuca } from '@/lib/datos/contexto';
+import { type FallaDeReto, useLuca } from '@/lib/datos/contexto';
 import { haptica } from '@/lib/haptica';
 
-type Fase = 'intro' | 'preguntas' | 'enviando' | 'error' | 'otra';
+type Fase = 'intro' | 'empezando' | 'preguntas' | 'enviando' | 'error' | 'otra';
 
 /**
- * El reto final de un módulo (issue #9): sus preguntas una por pantalla, cada una se responde una vez. Al terminar la
+ * El reto final de un módulo (issue #9): sus preguntas una por pantalla, cada una se responde una vez. "Empezar el
+ * reto" y "Otra ronda" abren la ronda en la API (desde ahí cuenta, aunque la persona salga a la mitad). Al terminar la
  * ronda la manda a la API, que la califica con el contenido. Si aprueba, va al cierre del módulo; si no, ofrece otra
  * ronda con las mismas preguntas en otro orden, las falladas primero, sin perder gotas. Cada ronda manda `reto_terminado`.
  */
 export default function RetoPantalla() {
   const tema = useTema();
   const { modulo: idModulo } = useLocalSearchParams<{ modulo: string }>();
-  const { modulos, progreso, gamificacion, aprobarReto, retoTerminado } = useLuca();
+  const { modulos, progreso, gamificacion, empezarReto, aprobarReto, retoTerminado } = useLuca();
   const modulo = modulos.find((m) => m.id === idModulo);
   const reto = modulo?.reto;
   const [fase, setFase] = useState<Fase>('intro');
   const [orden, setOrden] = useState<string[]>(() => reto?.preguntas.map((q) => q.id) ?? []);
   const [indice, setIndice] = useState(0);
   const [respuestas, setRespuestas] = useState<Record<string, string>>({});
-  /** La ronda en esta pantalla (1 la primera); la de verdad la cuenta la API. */
-  const [rondaLocal, setRondaLocal] = useState(1);
+  /** La ronda que abrió la API (1 la primera que existe). 0 antes de empezar. */
+  const [ronda, setRonda] = useState(0);
   const [resultado, setResultado] = useState<ResultadoDeReto | null>(null);
+  /** Por qué falló la última llamada, y cuál fue: sin ronda abierta hay que volver a empezar, no reintentar el envío. */
+  const [falla, setFalla] = useState<{ falla: FallaDeReto; al: 'empezar' | 'enviar' } | null>(null);
   // La medalla al abrir: si ya la tenía, el cierre no la celebra como nueva.
   const [yaTeniaMedalla] = useState(() => !!modulo && progreso.medallas.includes(modulo.id));
   const eventoDeRonda = useRef(0);
+  // Si la persona ya salió de esta pantalla cuando responde la API, no se la lleva al cierre.
+  const enfocada = useIsFocused();
+  const sigueAqui = useRef(true);
+  useEffect(() => {
+    sigueAqui.current = enfocada;
+  }, [enfocada]);
+  useEffect(() => () => void (sigueAqui.current = false), []);
 
   if (!modulo || !reto) return null;
   const preguntas = orden.map((id) => reto.preguntas.find((q) => q.id === id)!);
@@ -48,22 +59,44 @@ export default function RetoPantalla() {
   const ultima = indice === preguntas.length - 1;
   const cuerpo = { respuestas: reto.preguntas.map((q) => ({ pregunta: q.id, respuesta: respuestas[q.id] ?? '' })) };
 
+  const empezar = async (nuevoOrden: string[]) => {
+    setFase('empezando');
+    setFalla(null);
+    const r = await empezarReto(modulo.id);
+    if (!r.ok) return (setFalla({ falla: r, al: 'empezar' }), setFase('error'));
+    setOrden(nuevoOrden);
+    setRespuestas({});
+    setIndice(0);
+    setResultado(null);
+    setRonda(r.ronda);
+    setFase('preguntas');
+  };
+
   const enviar = async () => {
     setFase('enviando');
+    setFalla(null);
     const r = await aprobarReto(modulo.id, cuerpo);
-    // Medición (#10): una vez por ronda, apruebe o no. Con la API caída se mide con la cuenta local de la ronda.
-    if (eventoDeRonda.current !== rondaLocal) {
-      eventoDeRonda.current = rondaLocal;
-      const nota = r ?? calificarReto(reto, cuerpo);
-      if (nota) retoTerminado(modulo.id, { aciertos: nota.aciertos, de: nota.de, ronda: r?.ronda ?? rondaLocal });
+    // Medición (#10): una vez por ronda, apruebe o no. Sin conexión se mide con la cuenta local de la ronda.
+    const nota = r.ok ? r.resultado : r.tipo === 'red' ? calificarReto(reto, cuerpo) : null;
+    if (nota && eventoDeRonda.current !== ronda) {
+      eventoDeRonda.current = ronda;
+      retoTerminado(modulo.id, { aciertos: nota.aciertos, de: nota.de, ronda });
     }
-    if (!r) return setFase('error');
-    setResultado(r);
-    if (r.aprobado) {
+    if (!r.ok) return (setFalla({ falla: r, al: 'enviar' }), setFase('error'));
+    setResultado(r.resultado);
+    if (r.resultado.aprobado) {
       haptica.logro();
+      if (!sigueAqui.current) return;
       router.replace({
         pathname: '/cierre/[modulo]',
-        params: { modulo: modulo.id, gotas: String(r.gotasDelModulo), ganadas: String(r.ganadas.total), aciertos: String(r.aciertos), de: String(r.de), nueva: yaTeniaMedalla ? '0' : '1' },
+        params: {
+          modulo: modulo.id,
+          gotas: String(r.resultado.gotasDelModulo),
+          ganadas: String(r.resultado.ganadas.total),
+          aciertos: String(r.resultado.aciertos),
+          de: String(r.resultado.de),
+          nueva: yaTeniaMedalla ? '0' : '1',
+        },
       });
     } else setFase('otra');
   };
@@ -76,12 +109,7 @@ export default function RetoPantalla() {
 
   const otraRonda = () => {
     haptica.toque();
-    setOrden(ordenDeOtraRonda(orden, resultado?.falladas ?? []));
-    setRespuestas({});
-    setIndice(0);
-    setResultado(null);
-    setRondaLocal((n) => n + 1);
-    setFase('preguntas');
+    void empezar(ordenDeOtraRonda(orden, resultado?.falladas ?? []));
   };
 
   const cerrar = (
@@ -95,9 +123,20 @@ export default function RetoPantalla() {
     </Pressable>
   );
 
-  if (fase === 'intro') {
+  // Las fallas al empezar se ven en la intro (o en "Uy, casi."), con su salida.
+  const reintentar = () => {
+    if (!falla) return;
+    haptica.toque();
+    // Sin conexión al enviar se reintenta lo mismo; en cualquier otro caso se abre una ronda nueva.
+    if (falla.al === 'enviar' && falla.falla.tipo === 'red') return void enviar();
+    void empezar(resultado ? ordenDeOtraRonda(orden, resultado.falladas) : orden);
+  };
+  const avisoDeFalla = falla ? <AvisoDeFalla falla={falla.falla} al={falla.al} modulo={modulo} alReintentar={reintentar} /> : null;
+  const abriendo = fase === 'empezando' || (fase === 'error' && falla?.al === 'empezar');
+
+  if (!resultado && (fase === 'intro' || abriendo)) {
     return (
-      <Pantalla cabecera={cerrar} pie={<Boton titulo="Empezar el reto" onPress={() => (haptica.firme(), setFase('preguntas'))} />}>
+      <Pantalla cabecera={cerrar} pie={fase === 'empezando' ? <Cargando texto="Preparando tu reto…" /> : (avisoDeFalla ?? <Boton titulo="Empezar el reto" onPress={() => (haptica.firme(), void empezar(orden))} />)}>
         <Entrada indice={0} style={{ alignItems: 'center', marginTop: Espacio.l }}>
           <Luca pose="celebra" tamano={140} />
         </Entrada>
@@ -111,7 +150,7 @@ export default function RetoPantalla() {
         </Entrada>
         <Entrada indice={2}>
           <BurbujaLuca
-            texto={`Son ${reto.preguntas.length} preguntas mezcladas, unos ${reto.minutos} minutos. Apruebas con ${reto.aprobarCon}. Cada una se responde una vez y equivocarte no te quita gotas.`}
+            texto={`Son ${reto.preguntas.length} preguntas mezcladas, unos ${reto.minutos} minutos. Apruebas con ${reto.aprobarCon}. Cada una se responde una vez y equivocarte no te quita gotas. La ronda cuenta desde que empiezas, aunque salgas a la mitad.`}
             pose="explica"
           />
         </Entrada>
@@ -119,9 +158,9 @@ export default function RetoPantalla() {
     );
   }
 
-  if (fase === 'otra' && resultado) {
+  if (resultado && (fase === 'otra' || abriendo)) {
     return (
-      <Pantalla cabecera={cerrar} pie={<Boton titulo="Otra ronda" onPress={otraRonda} />}>
+      <Pantalla cabecera={cerrar} pie={fase === 'empezando' ? <Cargando texto="Preparando otra ronda…" /> : (avisoDeFalla ?? <Boton titulo="Otra ronda" onPress={otraRonda} />)}>
         <Entrada indice={0} style={{ alignItems: 'center', marginTop: Espacio.l }}>
           <Luca pose="atento" tamano={120} />
         </Entrada>
@@ -145,22 +184,16 @@ export default function RetoPantalla() {
 
   const pie =
     fase === 'enviando' ? (
-      <View style={estilos.enviando} accessibilityLiveRegion="polite">
-        <ActivityIndicator color={tema.textoSuave} />
-        <Texto suave>Revisando tus respuestas…</Texto>
-      </View>
+      <Cargando texto="Revisando tus respuestas…" />
     ) : fase === 'error' ? (
-      <View style={{ gap: Espacio.s }}>
-        <Texto accessibilityLiveRegion="polite">No pude mandar tu reto. Revisa tu conexión y vuelve a intentarlo: no se suma dos veces.</Texto>
-        <Boton titulo="Reintentar" onPress={() => void enviar()} />
-      </View>
+      avisoDeFalla
     ) : (
       <Boton titulo={ultima ? 'Ver mi resultado' : 'Siguiente'} disabled={!respondida} onPress={seguir} />
     );
 
   return (
     <Pantalla
-      claveScroll={`${rondaLocal}-${indice}`}
+      claveScroll={`${ronda}-${indice}`}
       cabecera={
         <>
           {cerrar}
@@ -170,17 +203,65 @@ export default function RetoPantalla() {
       }
       pie={pie}>
       <Texto tipo="pequeno" suave>
-        {reto.titulo} · {rondaLocal > 1 ? `Ronda ${rondaLocal} · ` : ''}Pregunta {indice + 1} de {preguntas.length}
+        {reto.titulo} · {ronda > 1 ? `Ronda ${ronda} · ` : ''}Pregunta {indice + 1} de {preguntas.length}
       </Texto>
       {actual ? (
         <PreguntaReto
-          key={`${rondaLocal}-${actual.id}`}
+          key={`${ronda}-${actual.id}`}
           pregunta={actual}
           respuesta={respuestas[actual.id] ?? null}
           alResponder={(id) => setRespuestas((r) => (r[actual.id] !== undefined ? r : { ...r, [actual.id]: id }))}
         />
       ) : null}
     </Pantalla>
+  );
+}
+
+function Cargando({ texto }: { texto: string }) {
+  const tema = useTema();
+  return (
+    <View style={estilos.enviando} accessibilityLiveRegion="polite">
+      <ActivityIndicator color={tema.textoSuave} />
+      <Texto suave>{texto}</Texto>
+    </View>
+  );
+}
+
+/**
+ * Qué pasó y qué hacer, según la falla: si faltan lecciones, cuál y un enlace a ella; si la ronda ya no está abierta o
+ * las respuestas no calzan, empezar otra; sin conexión, reintentar lo mismo (no se suma dos veces).
+ */
+function AvisoDeFalla({ falla, al, modulo, alReintentar }: { falla: FallaDeReto; al: 'empezar' | 'enviar'; modulo: Modulo; alReintentar(): void }) {
+  if (falla.tipo === 'lecciones') {
+    const leccion = modulo.lecciones.find((l) => l.id === falla.faltan[0]);
+    const n = leccion ? modulo.lecciones.indexOf(leccion) + 1 : null;
+    return (
+      <View style={{ gap: Espacio.s }}>
+        <Texto accessibilityLiveRegion="polite">
+          {leccion ? `Te falta terminar la lección ${n}: ${leccion.titulo}. El reto se abre cuando termines todas.` : 'Te faltan lecciones del módulo. El reto se abre cuando termines todas.'}
+        </Texto>
+        {leccion ? (
+          <Boton
+            titulo={`Ir a la lección ${n}`}
+            onPress={() => (haptica.toque(), router.replace({ pathname: '/leccion/[modulo]/[leccion]', params: { modulo: modulo.id, leccion: leccion.id } }))}
+          />
+        ) : null}
+      </View>
+    );
+  }
+  const texto =
+    falla.tipo === 'red'
+      ? al === 'empezar'
+        ? 'No pude abrir tu reto. Revisa tu conexión y vuelve a intentarlo.'
+        : 'No pude mandar tu reto. Revisa tu conexión y vuelve a intentarlo: no se suma dos veces.'
+      : falla.tipo === 'ronda'
+        ? 'Esta ronda ya no está abierta (quizá empezaste otra en otro lado). Empieza una nueva.'
+        : 'Algo no cuadró con tus respuestas. Empieza una ronda nueva.';
+  return (
+    <View style={{ gap: Espacio.s }}>
+      <Texto accessibilityLiveRegion="polite">{texto}</Texto>
+      <Boton titulo={falla.tipo === 'red' ? 'Reintentar' : 'Empezar otra ronda'} onPress={alReintentar} />
+    </View>
   );
 }
 

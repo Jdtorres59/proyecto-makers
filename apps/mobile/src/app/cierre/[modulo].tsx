@@ -1,5 +1,5 @@
 import { formatearCOP, INSIGNIAS, netoDelPerfil } from '@makers/core';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Boton } from '@/components/boton';
@@ -11,7 +11,7 @@ import { Tarjeta } from '@/components/tarjeta';
 import { Texto } from '@/components/texto';
 import { acento, Espacio, useTema } from '@/constants/tema';
 import type { NombreAsset } from '@/lib/assets';
-import { moduloTerminado, nucleo, useLuca } from '@/lib/datos/contexto';
+import { moduloAbierto, moduloTerminado, nucleo, useLuca } from '@/lib/datos/contexto';
 
 /**
  * Cierre del módulo (sección 7 del documento del Módulo 1), después de aprobar el reto: la hoja que brota, lo que dice
@@ -20,29 +20,34 @@ import { moduloTerminado, nucleo, useLuca } from '@/lib/datos/contexto';
  */
 export default function CierreModulo() {
   const params = useLocalSearchParams<{ modulo: string; gotas?: string; ganadas?: string; aciertos?: string; de?: string; nueva?: string }>();
-  const { modulos, progreso, perfil, hoy } = useLuca();
+  const { modulos, progreso, perfil, hoy, verBorradores } = useLuca();
   const modulo = modulos.find((m) => m.id === params.modulo);
   if (!modulo) return null;
+  // Sin la medalla no hay cierre que celebrar (un enlace viejo o abierto a mano): vuelve al módulo.
+  if (!progreso.medallas.includes(modulo.id)) return <Redirect href={{ pathname: '/modulo/[id]', params: { id: modulo.id } }} />;
   const siguiente = modulos.find((m) => m.orden === modulo.orden + 1);
+  // "Ir al módulo N" solo si ese módulo se puede abrir; si es un borrador, se anuncia sin botón.
+  const siguienteAbierto = siguiente && moduloAbierto(siguiente, verBorradores) ? siguiente : null;
   const gotas = params.gotas !== undefined ? Number(params.gotas) : null;
   const ganadas = Number(params.ganadas ?? 0);
   // "Tu primera hoja": este es el único módulo del núcleo terminado.
   const terminados = nucleo(modulos).filter((m) => moduloTerminado(m, progreso));
   const primera = terminados.length === 1 && terminados[0]!.id === modulo.id;
   // Mi neto: se calcula con core del bruto guardado (mi_bruto), no se guarda aparte.
-  const neto = netoDelPerfil(perfil?.salario ?? null, hoy);
+  const salario = perfil?.salario ?? null;
+  const neto = netoDelPerfil(salario, hoy);
   const insignia = INSIGNIAS[modulo.id] ?? `La medalla de ${modulo.titulo.toLowerCase()}`;
 
   const pie = (
     <>
-      {siguiente ? (
+      {siguienteAbierto ? (
         <Boton
-          titulo={`Ir al módulo ${siguiente.orden}`}
-          accessibilityLabel={`Ir al módulo ${siguiente.orden}: ${siguiente.titulo}`}
-          onPress={() => router.replace({ pathname: '/modulo/[id]', params: { id: siguiente.id } })}
+          titulo={`Ir al módulo ${siguienteAbierto.orden}`}
+          accessibilityLabel={`Ir al módulo ${siguienteAbierto.orden}: ${siguienteAbierto.titulo}`}
+          onPress={() => router.replace({ pathname: '/modulo/[id]', params: { id: siguienteAbierto.id } })}
         />
       ) : null}
-      <Boton titulo="Volver al inicio" variante="texto" onPress={() => router.dismissTo('/')} />
+      <Boton titulo="Volver al inicio" variante={siguienteAbierto ? 'texto' : 'principal'} onPress={() => router.dismissTo('/')} />
     </>
   );
 
@@ -83,16 +88,22 @@ export default function CierreModulo() {
             </View>
           </View>
           <Fila
-            etiqueta="Tu neto guardado"
-            valor={neto !== null ? formatearCOP(neto) : 'Sin guardar'}
-            detalle={neto !== null ? `Con un bruto de ${formatearCOP(perfil!.salario!)}. Lo usamos en tu plan del mes.` : 'Lo calculas en la lección 5 con "Tu neto".'}
+            etiqueta={neto !== null ? 'Tu neto quedó guardado' : 'Tu neto'}
+            valor={neto !== null ? formatearCOP(neto) : salario ? 'Sin calcular' : 'Sin guardar'}
+            detalle={
+              neto !== null
+                ? `Con un bruto de ${formatearCOP(salario!)}. Lo usamos en tu plan del mes.`
+                : salario
+                  ? `Tu salario de ${formatearCOP(salario)} quedó guardado, pero con ese bruto el aporte al Fondo de Solidaridad sube por tramos y esa cuenta todavía no la hago.`
+                  : 'Lo calculas en la lección 5 con "Tu neto".'
+            }
           />
         </Tarjeta>
       </Entrada>
       {siguiente ? (
         <Entrada indice={4}>
           <Texto tipo="pequeno" suave style={{ textAlign: 'center' }}>
-            Lo que viene: {siguiente.titulo.toLowerCase()}.
+            Lo que viene: {siguiente.titulo.toLowerCase()}{siguienteAbierto ? '.' : ', muy pronto.'}
           </Texto>
         </Entrada>
       ) : null}

@@ -624,7 +624,7 @@ function lineaPorLinea(c: Cifras, hoy: string): Leccion {
         tipo: "checklist",
         id: "m1-reviso-cada-mes",
         titulo: `${REVISO_CADA_MES.length} cosas que reviso cada mes`,
-        texto: "Esta lista te sirve para cada desprendible que te llegue. Guárdala y te la recuerdo.",
+        texto: "Esta lista te sirve para cada desprendible que te llegue. Guárdala y queda en tu perfil.",
         items: REVISO_CADA_MES,
       },
       {
@@ -705,6 +705,9 @@ function tuNeto(c: Cifras, hoy: string): Leccion {
 function retoFinal(c: Cifras, hoy: string): Modulo["reto"] {
   const { ejemplo, descuentos } = c;
   const auxilioReto = netoConAuxilio(SALARIO_RETO_AUXILIO, hoy);
+  // La respuesta y su explicación salen de core: si el decreto del año moviera el tope, cambian solas.
+  const conAuxilioReto = auxilioReto.auxilio > 0;
+  const porQueAuxilioReto = `Estás ${conAuxilioReto ? "por debajo" : "por encima"} de ${$(c.tope)}, el tope de ${c.smmlvTope} salarios mínimos.`;
   const [brutoA, brutoB] = OFERTAS_RETO;
   const netoA = netoConAuxilio(brutoA, hoy);
   const netoB = netoConAuxilio(brutoB, hoy);
@@ -754,9 +757,9 @@ function retoFinal(c: Cifras, hoy: string): Modulo["reto"] {
           { id: "verdadero", texto: "Verdadero" },
           { id: "falso", texto: "Falso" },
         ],
-        correcta: auxilioReto.auxilio > 0 ? "verdadero" : "falso",
-        siAcierta: `Estás por debajo de ${$(c.tope)}, el tope de ${c.smmlvTope} salarios mínimos.`,
-        siFalla: `Uy, casi. Es verdadero: estás por debajo de ${$(c.tope)}, el tope de ${c.smmlvTope} salarios mínimos.`,
+        correcta: conAuxilioReto ? "verdadero" : "falso",
+        siAcierta: porQueAuxilioReto,
+        siFalla: `Uy, casi. Es ${conAuxilioReto ? "verdadero" : "falso"}: ${porQueAuxilioReto.charAt(0).toLowerCase()}${porQueAuxilioReto.slice(1)}`,
       },
     },
     {
@@ -793,10 +796,13 @@ function retoFinal(c: Cifras, hoy: string): Modulo["reto"] {
   return { titulo: "Tu primer desprendible", minutos: 3, aprobarCon: APROBAR_RETO_CON, preguntas };
 }
 
-/** Lo que dice Luca en la pantalla de cierre del módulo (sección 7 del documento, sin raíces: no están en el demo). */
+/**
+ * Lo que dice Luca en la pantalla de cierre del módulo (sección 7 del documento, sin raíces: no están en el demo). "Tu
+ * neto quedó guardado" no va aquí: la pantalla lo dice solo si hay un neto guardado.
+ */
 const CIERRE =
   "¡Mira! Me salió mi primera hoja 🌱 Ya sabes cuánto te llega de verdad, a dónde va cada descuento y qué revisar cada mes. " +
-  "Tu neto quedó guardado. Lo que viene: prima y cesantías, la plata extra que muchos no saben que tienen.";
+  "Lo que viene: prima y cesantías, la plata extra que muchos no saben que tienen.";
 
 /** El Módulo 1 con las cifras de la fecha `hoy` (todas dependen de las normas vigentes). */
 export function desprendible(hoy: string): Modulo {

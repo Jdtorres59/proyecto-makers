@@ -8,7 +8,15 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **El servidor califica el reto.** La app manda las respuestas de la ronda (`RondaDeReto`), no `aciertos`. La API busca el reto en el contenido, califica con `calificarReto` de core y exige todas las lecciones terminadas. Aprueba con `aprobarCon` (4 de 5 en el Módulo 1).
 
-**"A la primera" es la ronda 1 que cuenta el servidor.** Cada ronda queda en `challenge_rounds`; el +20 de perfecto va solo con 5 de 5 en la ronda 1. La ronda se guarda después de sumar las gotas, para que un reintento por un fallo de escritura no pase a ser la ronda 2. Equivocarse no quita gotas.
+**"A la primera" es la ronda 1 que abre el servidor.** "Empezar el reto" llama `POST /retos/:id/empezar`, que crea la ronda en `challenge_rounds`; desde ahí cuenta, aunque la persona salga a la mitad (si no, bastaba salir antes de "Ver mi resultado" y volver para repetir la ronda 1). `aprobar` califica la última ronda abierta y la cierra antes de sumar; el +20 de perfecto va solo con 5 de 5 en la ronda 1. Un reintento tras una suma fallida encuentra la ronda cerrada y aprobada y completa lo que faltó. Equivocarse no quita gotas. (Revisión de #9; reemplaza "la ronda se guarda después de las gotas".)
+
+**Las lecciones del reto se cuentan con las gotas, no con `lesson_progress`.** `lesson_progress` se puede llenar con `POST /progreso`; `drop_movements` de tipo `leccion` solo lo escribe la API al terminar la lección.
+
+**Las medallas de módulos con reto solo las da `aprobar`.** `POST /progreso` las ignora y `medals` ya no acepta insert desde la app (la API escribe con la llave secreta; la app nunca insertó directo).
+
+**"Tu neto" pregunta antes de cambiar un salario que ya existe.** Si hay salario y la persona escribe otro, "¿Cambio tu salario de $X a $Y?"; solo con "Sí, cámbialo" se guarda. Sin salario, se guarda al seguir como antes. Se eligió preguntar en vez de "guardar solo si no había" para que quien cambió de trabajo pueda actualizarlo ahí mismo.
+
+**El reto sigue en el bundle con sus respuestas.** Servirlo sin respuestas desde la API queda para después (anotado en `estado.md`).
 
 **La segunda ronda repite las preguntas en otro orden, primero las falladas.** Rondas con otros números quedan para después.
 

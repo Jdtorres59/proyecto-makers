@@ -71,7 +71,7 @@ export function Checklist({ paso, alListo }: De<'checklist'>) {
       <Entrada indice={2}>
         {guardada ? (
           <Animated.View entering={FadeInDown.duration(Movimiento.medio)}>
-            <Nota bien texto="Guardada en tu perfil. Te la recuerdo cuando llegue tu próximo desprendible." />
+            <Nota bien texto="Quedó guardada en tu perfil." />
           </Animated.View>
         ) : (
           <View style={{ gap: Espacio.s }}>
