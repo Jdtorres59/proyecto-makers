@@ -25,7 +25,7 @@ export { primaYCesantias, SALARIO_EJEMPLO } from "./modulos/02-prima-cesantias";
 export function modulosPara(perfil: PerfilFinanciero | null, hoy: string = hoyEnColombia()): Modulo[] {
   return [
     loBasico(hoy),
-    desprendible,
+    desprendible(hoy),
     primaYCesantias(perfil, hoy),
     planDelMes,
     colchon,

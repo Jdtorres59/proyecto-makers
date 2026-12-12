@@ -1,8 +1,27 @@
 import { readFileSync } from "node:fs";
 import { consultarNorma } from "@makers/conocimiento";
-import { cesantias, eventosDePlata, Modulo, netoDelMes, type PerfilFinanciero, prima, simular, tieneAuxilioDeTransporte } from "@makers/core";
+import {
+  aportesDePension,
+  cesantias,
+  curvaDeSimular,
+  eventosDePlata,
+  medallaAlTerminarLecciones,
+  Modulo,
+  netoConAuxilio,
+  netoDelMes,
+  type Paso,
+  type PerfilFinanciero,
+  prima,
+  simular,
+  textoDePrediccion,
+  tieneAuxilioDeTransporte,
+  topeAuxilioDeTransporte,
+  umbralRetencion,
+  umbralSolidaridad,
+} from "@makers/core";
 import { describe, expect, test } from "vitest";
 import { MODULOS, modulosPara, SALARIO_EJEMPLO } from "./index";
+import { BRUTO_EJEMPLO, OFERTAS_COMPARADAS, SALARIO_CON_AUXILIO, SALARIO_CON_SOLIDARIDAD } from "./modulos/01-desprendible";
 
 const HOY = "2026-11-15";
 
@@ -97,7 +116,8 @@ describe("módulo 0: lo básico", () => {
   });
 
   test("cada simular es válido y su pregunta no adelanta el resultado", () => {
-    const sims = pasos.filter((p) => p.tipo === "simular");
+    // Los de años (el Módulo 0 no tiene calculadora de neto).
+    const sims = pasos.filter((p) => p.tipo === "simular" && p.calculo !== "neto");
     expect(sims).toHaveLength(2);
     for (const p of sims) {
       for (const años of [p.variable.min, p.variable.inicial, p.variable.max]) {
@@ -192,5 +212,140 @@ describe("módulo 2: prima y cesantías", () => {
     const conAuxilio = modulosPara({ ...perfil, salario: 2_500_000 }, HOY)[2]!;
     const idea = conAuxilio.lecciones[0]!.pasos[0]!;
     expect(idea.tipo === "idea" && idea.tuyo).toContain("auxilio de transporte");
+  });
+});
+
+/** Todos los textos que la persona lee en un paso: preguntas, tarjetas, opciones, explicaciones. */
+function textosDe(paso: Paso): string[] {
+  const textos: string[] = [];
+  const recorrer = (v: unknown) => {
+    if (typeof v === "string") textos.push(v);
+    else if (Array.isArray(v)) v.forEach(recorrer);
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (!["tipo", "id", "grupo", "correcta", "calculo", "entrada"].includes(k)) recorrer(x);
+  };
+  recorrer(paso);
+  return textos;
+}
+
+describe("módulo 1: tu desprendible (lecciones 1 a 3)", () => {
+  const m = modulosPara(null, HOY)[1]!;
+  const pasos = m.lecciones.flatMap((l) => l.pasos);
+  const texto = JSON.stringify(m);
+  const ejemplo = netoConAuxilio(BRUTO_EJEMPLO, HOY);
+
+  test("datos del módulo: sin publicar hasta #13", () => {
+    expect(m).toMatchObject({ id: "desprendible", orden: 1, portada: "01-desprendible", medalla: "01-desprendible", publicado: false });
+  });
+
+  test("tres lecciones con ids definitivos y su escena", () => {
+    expect(m.lecciones.map((l) => l.id)).toEqual(["m1-cuanto-llega", "m1-a-donde-van", "m1-excepciones"]);
+    expect(m.lecciones.map((l) => l.escena)).toEqual(["escenas/m1-cuanto-llega", "escenas/m1-a-donde-van", "escenas/m1-excepciones"]);
+  });
+
+  test("las pantallas del documento, en orden", () => {
+    expect(m.lecciones.map((l) => l.pasos.map((p) => p.tipo))).toEqual([
+      ["idea", "estimar", "idea", "idea", "clasificar", "idea"],
+      ["idea", "idea", "idea", "idea", "emparejar", "clasificar", "clasificar", "idea"],
+      ["idea", "voltear", "simular", "clasificar", "opcion_multiple", "idea"],
+    ]);
+  });
+
+  test("sin paso accion: la medalla llega al terminar las lecciones (#7)", () => {
+    expect(pasos.some((p) => p.tipo === "accion")).toBe(false);
+    expect(medallaAlTerminarLecciones(m.id)).toBe(true);
+  });
+
+  test("sin cifras escritas a mano", () => {
+    expect(textosConDigitos("./modulos/01-desprendible.ts")).toEqual([]);
+  });
+
+  test("las cifras clave salen de core", () => {
+    expect(ejemplo).toMatchObject({ salud: 160_000, pension: 160_000, solidaridad: 0, auxilio: 0, neto: 3_680_000 });
+    expect(aportesDePension(BRUTO_EJEMPLO, HOY)).toMatchObject({ empresa: 480_000, total: 640_000 });
+    expect(topeAuxilioDeTransporte(HOY)).toBe(3_501_810);
+    expect(umbralSolidaridad(HOY)).toBe(7_003_620);
+    expect(umbralRetencion(HOY)).toBe(4_975_530);
+    expect(netoConAuxilio(OFERTAS_COMPARADAS[0], HOY).neto).toBe(3_469_095);
+    expect(netoConAuxilio(OFERTAS_COMPARADAS[1], HOY).neto).toBe(3_312_000);
+    for (const cifra of ["$4.000.000", "$3.680.000", "$320.000", "$160.000", "$480.000", "$640.000", "$3.501.810", "$249.095", "$7.003.620", "$4.975.530", "$3.469.095", "$3.312.000", "$92", "8 %", "12 %", "16 %", "95 UVT", "en 2026"]) {
+      expect(texto).toContain(cifra);
+    }
+  });
+
+  test("predicción de la lección 1: deslizador de $3.000.000 a $4.000.000, sin calificar, con gotas que cuadran", () => {
+    const p = m.lecciones[0]!.pasos[1]!;
+    expect(p.tipo).toBe("estimar");
+    if (p.tipo !== "estimar") return;
+    expect(p).toMatchObject({ min: 3_000_000, max: BRUTO_EJEMPLO, respuesta: ejemplo.neto, prediccion: true });
+    expect((p.respuesta - p.min) % p.paso).toBe(0);
+    expect(p.caida).toEqual({ desde: BRUTO_EJEMPLO, gotas: [{ texto: "Salud", monto: 160_000 }, { texto: "Pensión", monto: 160_000 }] });
+    expect(textoDePrediccion(p, 3_600_000)).toBe("¡Casi! Tenías buen ojo.");
+    expect(textoDePrediccion(p, 3_500_000)).toBe("Tranqui, a casi todos nos pasa. Justo para esto estamos aquí.");
+  });
+
+  test("los quices con explicación: Mito o realidad, ¿Pueden descontarme esto? y ¿Y si ganaras…?", () => {
+    const conExplicacion = pasos.filter((p) => p.tipo === "clasificar" && p.grupos.length === 2);
+    expect(conExplicacion.map((p) => p.tipo === "clasificar" && [p.grupos.map((g) => g.texto), p.tarjetas.map((t) => t.grupo)])).toEqual([
+      [["Mito", "Realidad"], ["mito", "mito", "realidad", "mito"]],
+      [["Sí", "No"], ["si", "no", "si"]],
+      [["Sí", "No"], ["si", "si", "no"]],
+    ]);
+    for (const p of conExplicacion) if (p.tipo === "clasificar") expect(p.tarjetas.every((t) => t.explicacion)).toBe(true);
+    // Las respuestas del quiz coinciden con core.
+    expect(netoConAuxilio(SALARIO_CON_AUXILIO, HOY).auxilio).toBeGreaterThan(0);
+    expect(netoConAuxilio(SALARIO_CON_SOLIDARIDAD, HOY).solidaridad).toBeGreaterThan(0);
+    // Con $4.000.000, ni el bruto menos aportes (que es más que la base depurada) llega a 95 UVT.
+    expect(netoDelMes(BRUTO_EJEMPLO, HOY)).toBeLessThan(umbralRetencion(HOY));
+    const ofertas = pasos.find((p) => p.tipo === "opcion_multiple")!;
+    expect(ofertas.tipo === "opcion_multiple" && ofertas.opciones.find((o) => o.id === ofertas.correcta)!.texto).toBe("$3.500.000");
+  });
+
+  test("emparejar de 3 columnas y clasificar de 3 cajas (¿Quién lo paga?)", () => {
+    const emparejar = pasos.find((p) => p.tipo === "emparejar")!;
+    expect(emparejar.tipo === "emparejar" && emparejar.columnas.map((c) => c.titulo)).toEqual(["Aporte", "Destino", "Para qué te sirve"]);
+    const cajas = pasos.find((p) => p.tipo === "clasificar" && p.grupos.length === 3)!;
+    expect(cajas.tipo === "clasificar" && cajas.tarjetas.map((t) => [t.texto, t.grupo])).toEqual([
+      ["4 % de salud", "tu"],
+      ["4 % de pensión", "tu"],
+      ["12 % de pensión", "empresa"],
+      ["16 % de pensión en total", "ambos"],
+    ]);
+  });
+
+  test("calculadora de la lección 3: neto de $1.500.000 a $8.000.000 de a $50.000, con el escalón en el rango", () => {
+    const sim = pasos.find((p) => p.tipo === "simular")!;
+    expect(sim.tipo === "simular" && sim.calculo).toBe("neto");
+    if (sim.tipo !== "simular") return;
+    expect(sim.variable).toMatchObject({ min: 1_500_000, max: 8_000_000, paso: 50_000 });
+    expect(sim.pregunta).toContain("$3.500.000");
+    const curva = curvaDeSimular(sim, HOY);
+    expect(curva).toHaveLength(131);
+    expect(curva.find((x) => x.valor === 3_500_000)!.resultado).toBe(3_469_095);
+    expect(curva.find((x) => x.valor === 3_550_000)!.resultado).toBe(3_266_000);
+    expect(simular(sim, 4_000_000, HOY).resultado).toBe(3_680_000);
+  });
+
+  test("tono: tuteo, nunca incorrecto, solo 💧 y 🌱 (máximo 2 por pantalla), pesos con puntos de miles", () => {
+    for (const p of pasos) {
+      const t = textosDe(p).join(" ");
+      expect(t).not.toMatch(/incorrect/i);
+      expect(t).not.toMatch(/\busted\b|\bvos\b/i);
+      const emojis = t.match(/\p{Extended_Pictographic}/gu) ?? [];
+      expect(emojis.every((e) => e === "💧" || e === "🌱")).toBe(true);
+      expect(emojis.length).toBeLessThanOrEqual(2);
+      // Ningún monto sin puntos de miles ("$4000000") y nada de gotas ganadas en el texto (las pone la app).
+      expect(t).not.toMatch(/\$\d{4,}/);
+      expect(t).not.toMatch(/\+\s?\d+\s?gotas/i);
+      expect(t).not.toMatch(/ra[ií]z/i);
+    }
+    // Al fallar, "Uy, casi.".
+    for (const p of pasos) if (p.tipo === "opcion_multiple") expect(p.siFalla.startsWith("Uy, casi.")).toBe(true);
+  });
+
+  test("la lección 2 no habla de fondos ni regímenes de pensión", () => {
+    const l2 = JSON.stringify(m.lecciones[1]);
+    expect(l2).not.toMatch(/r[ée]gimen|Colpensiones|fondo privado|prima media|ahorro individual|AFP/i);
+    // "Tu fondo de pensión" solo como destino del emparejar.
+    expect(l2.match(/fondo de pensi[óo]n/gi)).toHaveLength(2);
   });
 });
