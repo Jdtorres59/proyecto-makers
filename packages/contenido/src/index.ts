@@ -15,6 +15,7 @@ import { primeraInversion } from "./modulos/11-primera-inversion";
 import { cripto } from "./modulos/12-cripto";
 
 export { loBasico } from "./modulos/00-lo-basico";
+export { desprendible } from "./modulos/01-desprendible";
 export { primaYCesantias, SALARIO_EJEMPLO } from "./modulos/02-prima-cesantias";
 
 /**

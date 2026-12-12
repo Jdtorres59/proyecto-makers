@@ -116,6 +116,22 @@ export function netoConAuxilio(salario: Pesos, fecha: string): NetoConAuxilio {
 }
 
 /**
+ * "Mi neto" (Módulo 1, lección 5): el neto del mes del salario guardado en el perfil (`mi_bruto`), con auxilio de
+ * transporte, con las normas de `fecha`. El perfil guarda solo el bruto y el neto se calcula al leerlo, así no queda
+ * desfasado cuando cambian las normas. null si no hay salario, si es 0 o si core no lo sabe calcular (desde 16 SMMLV
+ * o sin normas vigentes). Lo lee el módulo 3 ("Tu plan del mes") como punto de partida.
+ */
+export function netoDelPerfil(salario: Pesos | null, fecha: string): Pesos | null {
+  if (salario === null || salario <= 0) return null;
+  try {
+    if (salario >= limiteDelNeto(fecha)) return null;
+    return netoConAuxilio(salario, fecha).neto;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Aproximación: bruto mensual en UVT desde el cual "aquí puede aparecer retención en la fuente".
  * 137,5 UVT ≈ $7.200.000 en 2026. Sale de 95 UVT (primer rango de la tabla del art. 383 del E.T.)
  * sobre la base depurada con salud, pensión y solidaridad (9 %) y la renta exenta del 25 %:

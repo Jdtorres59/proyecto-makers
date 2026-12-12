@@ -2,18 +2,23 @@ import { type Adjunto, AGENTES, type Agente, ejecutarAgente, Explicaciones, Lect
 import {
   type Bienvenida,
   calcularRacha,
+  calificarReto,
+  type ChecklistGuardada,
   type Decision,
   type DocumentoLeido,
   type EventoIA,
   eventosDePlata,
   type Gamificacion,
   gotasDeLeccion,
+  gotasDelReto,
   LeccionTerminada,
   type Modulo,
   netoDelMes,
   PerfilFinanciero,
   Progreso,
   type ResultadoDeLeccion,
+  type ResultadoDeReto,
+  RondaDeReto,
   SolicitudIA,
 } from "@makers/core";
 import { type Context, Hono } from "hono";
@@ -52,7 +57,17 @@ export type Datos = {
    * Devuelve true si se sumó, false si ya estaba: así repetir o reintentar no suma dos veces.
    */
   sumarGotas(usuarioId: string, movimiento: MovimientoDeGotas): Promise<boolean>;
-  /** Borra todo lo que Luca sabe de la persona: perfil, deudas, documentos y archivos, lecturas, progreso, gotas, días, decisiones, ejecuciones de IA y eventos, y desmarca la bienvenida. */
+  /** Suma de las gotas de la persona en movimientos cuya referencia está en `refs` (lecciones y módulo, para el cierre). */
+  gotasDe(usuarioId: string, refs: string[]): Promise<number>;
+  /** Cuántas rondas del reto de ese módulo ha mandado la persona (challenge_rounds). */
+  contarRondas(usuarioId: string, modulo: string): Promise<number>;
+  /** Guarda una ronda del reto, apruebe o no. */
+  registrarRonda(usuarioId: string, ronda: { modulo: string; ronda: number; aciertos: number; de: number; aprobado: boolean }): Promise<void>;
+  /** Las listas (paso checklist) que la persona guardó en su perfil. */
+  leerChecklists(usuarioId: string): Promise<ChecklistGuardada[]>;
+  /** Guarda que la persona guardó la lista `id`. Repetirlo no hace nada: la fecha es la de la primera vez. */
+  guardarChecklist(usuarioId: string, id: string): Promise<void>;
+  /** Borra todo lo que Luca sabe de la persona: perfil, deudas, documentos y archivos, lecturas, progreso, gotas, días, rondas del reto, listas guardadas, decisiones, ejecuciones de IA y eventos, y desmarca la bienvenida. */
   borrarTodo(usuarioId: string): Promise<void>;
   /** Borra el usuario de Supabase Auth; arrastra lo que quedaba (autorizaciones). Va después de borrarTodo, que limpia los archivos. */
   borrarUsuario(usuarioId: string): Promise<void>;
@@ -271,8 +286,57 @@ export function crearApp(d: Dependencias) {
         const resultado: ResultadoDeLeccion = { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado, progreso };
         return c.json(resultado);
       })
-      // El reto final de un módulo (+50 y +20 si sale perfecto, gotasDelReto en core) tiene ruta cuando exista el reto
-      // (issue #9), que valida en el servidor el reto, sus preguntas, las lecciones terminadas y el umbral.
+      // Una ronda del reto final de un módulo (issue #9). El teléfono manda la primera respuesta a cada pregunta y el
+      // servidor califica con el contenido: no confía en un número de aciertos. Se exige que el módulo tenga reto (404),
+      // una respuesta por pregunta (400) y todas las lecciones del módulo terminadas en lesson_progress (409).
+      // Cada ronda se guarda, apruebe o no: así el servidor sabe cuál es la primera. Al aprobar (4 de 5 en el Módulo 1)
+      // suma la medalla y las gotas una sola vez: +50 la primera vez que aprueba (drop_movements 'reto') y +20 si la
+      // ronda 1 salió perfecta ('reto_perfecto'). Repetir el reto después no da más.
+      .post("/retos/:id/aprobar", conIdDeContenido, json(RondaDeReto), async (c) => {
+        const usuarioId = c.get("usuarioId");
+        const { id } = c.req.valid("param");
+        const modulo = (await d.modulos()).find((m) => m.id === id);
+        if (!modulo?.reto) return c.json({ error: "Ese módulo no tiene reto" }, 404);
+        const nota = calificarReto(modulo.reto, c.req.valid("json"));
+        if (!nota) return c.json({ error: "Responde cada pregunta del reto una vez" }, 400);
+        const antes = await d.datos.leerProgreso(usuarioId);
+        if (!modulo.lecciones.every((l) => antes.leccionesTerminadas.includes(l.id))) {
+          return c.json({ error: "Termina las lecciones del módulo antes del reto" }, 409);
+        }
+        const { aciertos, de, aprobado, falladas } = nota;
+        // La ronda se guarda al final: si algo falla antes, reintentar sigue siendo la misma ronda (y no pierde el
+        // extra de "a la primera"). Dos rondas a la vez pueden salir con el mismo número; las gotas igual se suman una vez.
+        const ronda = (await d.datos.contarRondas(usuarioId, id)) + 1;
+        let ganadas = { reto: 0, perfecto: 0, total: 0 };
+        if (aprobado) {
+          // Primero la medalla, después las gotas: si sumar falla, la medalla ya quedó y reintentar es seguro.
+          await d.datos.sumarProgreso(usuarioId, { leccionesTerminadas: [], medallas: [id] });
+          const posibles = gotasDelReto({ aciertos, de }, ronda);
+          const reto = await d.datos.sumarGotas(usuarioId, { tipo: "reto", ref: id, gotas: posibles.reto, detalle: { aciertos, de, ronda } });
+          const perfecto = posibles.perfecto > 0 && (await d.datos.sumarGotas(usuarioId, { tipo: "reto_perfecto", ref: id, gotas: posibles.perfecto, detalle: { aciertos, de, ronda } }));
+          ganadas = { reto: reto ? posibles.reto : 0, perfecto: perfecto ? posibles.perfecto : 0, total: (reto ? posibles.reto : 0) + (perfecto ? posibles.perfecto : 0) };
+        }
+        await d.datos.registrarRonda(usuarioId, { modulo: id, ronda, aciertos, de, aprobado });
+        const [estado, progreso, gotasDelModulo] = await Promise.all([
+          gamificacionDe(usuarioId),
+          d.datos.leerProgreso(usuarioId),
+          d.datos.gotasDe(usuarioId, [id, ...modulo.lecciones.map((l) => l.id)]),
+        ]);
+        const resultado: ResultadoDeReto = { aprobado, aciertos, de, ronda, falladas, ganadas, gotasDelModulo, estado, progreso };
+        return c.json(resultado);
+      })
+
+      // ---------- Listas para revisar cada mes (paso checklist, issue #9) ----------
+      .get("/checklists", async (c) => c.json(await d.datos.leerChecklists(c.get("usuarioId"))))
+      // "Guardar en mi perfil": solo listas que existen en el contenido. Repetirlo no cambia nada.
+      .post("/checklists/:id/guardar", conIdDeContenido, async (c) => {
+        const usuarioId = c.get("usuarioId");
+        const { id } = c.req.valid("param");
+        const existe = (await d.modulos()).some((m) => m.lecciones.some((l) => l.pasos.some((p) => p.tipo === "checklist" && p.id === id)));
+        if (!existe) return c.json({ error: "No encontré esa lista" }, 404);
+        await d.datos.guardarChecklist(usuarioId, id);
+        return c.json(await d.datos.leerChecklists(usuarioId));
+      })
 
       // ---------- Decisiones ----------
       .post("/decisiones", json(NuevaDecision), async (c) => c.json(await d.datos.crearDecision(c.get("usuarioId"), c.req.valid("json")), 201))

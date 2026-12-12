@@ -1,6 +1,6 @@
 import { proveedorSimulado, type RegistroIA } from "@makers/ai";
-import { loBasico } from "@makers/contenido";
-import { Bienvenida, type Decision, type DocumentoLeido, Gamificacion, type PerfilFinanciero, type Progreso, ResultadoDeLeccion } from "@makers/core";
+import { desprendible, loBasico } from "@makers/contenido";
+import { Bienvenida, ChecklistGuardada, type Decision, type DocumentoLeido, Gamificacion, type PerfilFinanciero, type Progreso, ResultadoDeLeccion, ResultadoDeReto } from "@makers/core";
 import { expect, test } from "vitest";
 import { crearApp, type Datos, type MovimientoDeGotas } from "./app";
 
@@ -18,6 +18,9 @@ function memoria() {
   // Como drop_movements: clave única (usuario, tipo, ref). Y activity_days: un día por usuario una vez.
   const movimientos = new Map<string, MovimientoDeGotas & { usuario: string }>();
   const dias = new Map<string, Set<string>>();
+  // Como challenge_rounds (una fila por ronda, en orden) y saved_checklists (una por usuario y lista).
+  const rondas: { usuario: string; modulo: string; ronda: number; aciertos: number; de: number; aprobado: boolean }[] = [];
+  const listas = new Map<string, { usuario: string; id: string; guardadaEn: string }>();
   const archivos = new Map([
     [DOC, { usuario: "u1", adjunto: { mediaType: "application/pdf" as const, datos: Buffer.from("%PDF ficticio").toString("base64") }, subidoEn: "2026-11-15T15:00:00.000Z" }],
     [AJENO, { usuario: "u2", adjunto: { mediaType: "application/pdf" as const, datos: "" }, subidoEn: "2026-11-15T15:00:00.000Z" }],
@@ -77,6 +80,13 @@ function memoria() {
       movimientos.set(clave, { ...m, usuario: u });
       return true;
     },
+    gotasDe: async (u, refs) => [...movimientos.values()].filter((m) => m.usuario === u && refs.includes(m.ref)).reduce((t, m) => t + m.gotas, 0),
+    contarRondas: async (u, modulo) => rondas.filter((x) => x.usuario === u && x.modulo === modulo).length,
+    registrarRonda: async (u, r) => void rondas.push({ usuario: u, ...r }),
+    leerChecklists: async (u) => [...listas.values()].filter((l) => l.usuario === u).map(({ id, guardadaEn }) => ({ id, guardadaEn })),
+    guardarChecklist: async (u, id) => {
+      if (!listas.has(`${u}|${id}`)) listas.set(`${u}|${id}`, { usuario: u, id, guardadaEn: new Date().toISOString() });
+    },
     borrarUsuario: async (u) => {
       usuarios.delete(u);
     },
@@ -88,12 +98,14 @@ function memoria() {
       for (const [id, x] of decisiones) if (x.usuario === u) decisiones.delete(id);
       for (const [id, m] of movimientos) if (m.usuario === u) movimientos.delete(id);
       dias.delete(u);
+      for (let i = rondas.length - 1; i >= 0; i--) if (rondas[i]!.usuario === u) rondas.splice(i, 1);
+      for (const [id, l] of listas) if (l.usuario === u) listas.delete(id);
     },
   };
-  return { datos, perfiles, lecturas, usuarios, movimientos };
+  return { datos, perfiles, lecturas, usuarios, movimientos, rondas, listas };
 }
 
-const MODULOS = async () => [loBasico("2026-11-15")];
+const MODULOS = async () => [loBasico("2026-11-15"), desprendible("2026-11-15")];
 
 function preparar(gastado = 0) {
   const registros: RegistroIA[] = [];
@@ -415,7 +427,140 @@ test("terminar: la lección queda guardada antes de sumar gotas y la respuesta t
   expect((await (await terminarYa()).json()).ganadas.total).toBe(0);
 });
 
-test("todavía no hay ruta para el reto: llega con el issue #9", async () => {
+// ---------- Reto final (issue #9) ----------
+
+const M1 = desprendible("2026-11-15");
+const RETO = M1.reto!;
+/** La respuesta correcta de cada pregunta del reto del Módulo 1, sacada del contenido. */
+const correcta = (q: (typeof RETO.preguntas)[number]) =>
+  q.paso.tipo === "opcion_multiple" ? q.paso.correcta : q.paso.tipo === "tocar_zona" && q.paso.modo === "error" ? q.paso.error.renglon : "";
+/** Una ronda con `fallar` preguntas falladas (las primeras). */
+const ronda = (fallar = 0) => ({ respuestas: RETO.preguntas.map((q, i) => ({ pregunta: q.id, respuesta: i < fallar ? "otra" : correcta(q) })) });
+const aprobar = (pedir: ReturnType<typeof preparar>["pedir"], cuerpo: unknown, token = "bueno", modulo = "desprendible") => pedir(`/retos/${modulo}/aprobar`, "POST", cuerpo, token);
+/** Termina las cinco lecciones del Módulo 1 (con cero respuestas: 20 gotas cada una). */
+const terminarModulo1 = async (pedir: ReturnType<typeof preparar>["pedir"], token = "bueno") => {
+  for (const l of M1.lecciones) await terminar(pedir, l.id, [], token);
+};
+
+test("reto: 404 si el módulo no tiene reto, 400 si las respuestas no cuadran con las preguntas", async () => {
   const { pedir } = preparar();
-  expect((await pedir("/retos/lo-basico/aprobar", "POST", { aciertos: 5, de: 5 })).status).toBe(404);
+  await terminarModulo1(pedir);
+  expect((await aprobar(pedir, ronda(), "bueno", "lo-basico")).status).toBe(404);
+  expect((await aprobar(pedir, ronda(), "bueno", "no-existe")).status).toBe(404);
+  // El número de aciertos del teléfono ya no sirve: hay que mandar las respuestas.
+  expect((await aprobar(pedir, { aciertos: 5, de: 5 })).status).toBe(400);
+  const { respuestas } = ronda();
+  expect((await aprobar(pedir, { respuestas: respuestas.slice(1) })).status).toBe(400);
+  expect((await aprobar(pedir, { respuestas: [...respuestas, respuestas[0]] })).status).toBe(400);
+  expect((await aprobar(pedir, { respuestas: [...respuestas.slice(1), { pregunta: "inventada", respuesta: "a" }] })).status).toBe(400);
+  expect((await pedir("/gotas")).ok && (await (await pedir("/gotas")).json()).gotas).toBe(100);
+});
+
+test("reto: 409 sin las lecciones del módulo terminadas, y no suma nada", async () => {
+  const { pedir, rondas } = preparar();
+  for (const l of M1.lecciones.slice(0, 4)) await terminar(pedir, l.id, []);
+  expect((await aprobar(pedir, ronda())).status).toBe(409);
+  expect(rondas).toHaveLength(0);
+  expect((await (await pedir("/progreso")).json()).medallas).toEqual([]);
+  expect((await (await pedir("/gotas")).json()).gotas).toBe(80);
+});
+
+test("reto: 5 de 5 a la primera da +50 y +20, la medalla y las gotas del módulo; repetirlo no da más", async () => {
+  const { pedir } = preparar();
+  await terminarModulo1(pedir);
+  const r = ResultadoDeReto.parse(await (await aprobar(pedir, ronda())).json());
+  expect(r).toMatchObject({ aprobado: true, aciertos: 5, de: 5, ronda: 1, falladas: [], ganadas: { reto: 50, perfecto: 20, total: 70 }, gotasDelModulo: 170 });
+  expect(r.estado.gotas).toBe(170);
+  expect(r.progreso.medallas).toEqual(["desprendible"]);
+  // Otra vez, perfecto o no: la medalla sigue y no hay más gotas.
+  const otra = ResultadoDeReto.parse(await (await aprobar(pedir, ronda())).json());
+  expect(otra).toMatchObject({ aprobado: true, ronda: 2, ganadas: { reto: 0, perfecto: 0, total: 0 }, gotasDelModulo: 170 });
+  expect(otra.estado.gotas).toBe(170);
+});
+
+test("reto: con 4 de 5 aprueba sin el extra; con 3 no aprueba ni suma, y la ronda 2 perfecta no es 'a la primera'", async () => {
+  const cuatro = preparar();
+  await terminarModulo1(cuatro.pedir);
+  expect(ResultadoDeReto.parse(await (await aprobar(cuatro.pedir, ronda(1))).json())).toMatchObject({ aprobado: true, aciertos: 4, ganadas: { reto: 50, perfecto: 0, total: 50 } });
+  // Aprobado con 4, un 5 de 5 después ya no da el extra.
+  expect(ResultadoDeReto.parse(await (await aprobar(cuatro.pedir, ronda())).json()).ganadas.total).toBe(0);
+
+  const { pedir, rondas } = preparar();
+  await terminarModulo1(pedir);
+  const primera = ResultadoDeReto.parse(await (await aprobar(pedir, ronda(2))).json());
+  expect(primera).toMatchObject({ aprobado: false, aciertos: 3, de: 5, ronda: 1, falladas: ["neto", "retencion"], ganadas: { total: 0 }, gotasDelModulo: 100 });
+  expect(primera.progreso.medallas).toEqual([]);
+  // Sin perder gotas: siguen las de las lecciones.
+  expect(primera.estado.gotas).toBe(100);
+  const segunda = ResultadoDeReto.parse(await (await aprobar(pedir, ronda())).json());
+  expect(segunda).toMatchObject({ aprobado: true, aciertos: 5, ronda: 2, ganadas: { reto: 50, perfecto: 0, total: 50 }, gotasDelModulo: 150 });
+  expect(segunda.progreso.medallas).toEqual(["desprendible"]);
+  expect(rondas.map((x) => [x.ronda, x.aciertos, x.aprobado])).toEqual([[1, 3, false], [2, 5, true]]);
+});
+
+test("reto: las rondas, la medalla y las gotas son de cada usuario, y borrar todo borra las rondas", async () => {
+  const { pedir, rondas } = preparar();
+  await terminarModulo1(pedir);
+  await aprobar(pedir, ronda(2));
+  await terminarModulo1(pedir, "otro");
+  // La ronda fallada de u1 no le quita el "a la primera" a u2.
+  expect(ResultadoDeReto.parse(await (await aprobar(pedir, ronda(), "otro")).json())).toMatchObject({ ronda: 1, ganadas: { total: 70 } });
+  await pedir("/yo", "DELETE");
+  expect(rondas.every((x) => x.usuario === "u2")).toBe(true);
+  // Sin datos, u1 empieza de cero: sin lecciones, el reto pide terminarlas.
+  expect((await aprobar(pedir, ronda())).status).toBe(409);
+});
+
+test("reto: si sumar las gotas falla, la medalla ya quedó y reintentar es la misma ronda, sin sumar dos veces", async () => {
+  const mem = memoria();
+  let fallar = true;
+  const datos: Datos = {
+    ...mem.datos,
+    sumarGotas: async (u, m) => {
+      if (fallar && m.tipo !== "leccion") throw new Error("sin red");
+      return mem.datos.sumarGotas(u, m);
+    },
+  };
+  const app = crearApp({
+    proveedor: proveedorSimulado(), topeDiarioUsd: 0.5, verificarToken: async () => "u1", gastoDeHoyUsd: async () => 0, registrar: async () => null,
+    hoy: () => "2026-11-15", datos, modulos: MODULOS,
+  });
+  const pedir = (ruta: string, metodo = "GET", cuerpo?: unknown) =>
+    app.request(ruta, { method: metodo, headers: { Authorization: "Bearer x", "Content-Type": "application/json" }, ...(cuerpo !== undefined && { body: JSON.stringify(cuerpo) }) });
+  await terminarModulo1(pedir);
+  expect((await aprobar(pedir, ronda())).status).toBe(500);
+  expect((await mem.datos.leerProgreso("u1")).medallas).toEqual(["desprendible"]);
+  expect(mem.rondas).toHaveLength(0);
+  fallar = false;
+  // La ronda que falló no quedó guardada: el reintento sigue siendo la primera y da el extra.
+  const r = ResultadoDeReto.parse(await (await aprobar(pedir, ronda())).json());
+  expect(r).toMatchObject({ ronda: 1, ganadas: { reto: 50, perfecto: 20, total: 70 } });
+  expect(ResultadoDeReto.parse(await (await aprobar(pedir, ronda())).json())).toMatchObject({ ronda: 2, ganadas: { total: 0 } });
+});
+
+// ---------- Checklist "5 cosas que reviso cada mes" (issue #9) ----------
+
+test("checklist: se guarda una vez por persona, solo si existe en el contenido, y borrar todo la borra", async () => {
+  const { pedir } = preparar();
+  expect(await (await pedir("/checklists")).json()).toEqual([]);
+  const guardada = await pedir("/checklists/m1-reviso-cada-mes/guardar", "POST");
+  expect(guardada.status).toBe(200);
+  const listas = (await guardada.json()) as unknown[];
+  expect(listas.map((x) => ChecklistGuardada.parse(x).id)).toEqual(["m1-reviso-cada-mes"]);
+  // Repetir no cambia la fecha ni duplica.
+  const otra = (await (await pedir("/checklists/m1-reviso-cada-mes/guardar", "POST")).json()) as ChecklistGuardada[];
+  expect(otra).toEqual(listas);
+  expect((await pedir("/checklists/no-existe/guardar", "POST")).status).toBe(404);
+  expect((await pedir("/checklists/Con Espacios/guardar", "POST")).status).toBe(400);
+  // El otro usuario no la ve.
+  expect(await (await pedir("/checklists", "GET", undefined, "otro")).json()).toEqual([]);
+  await pedir("/yo", "DELETE");
+  expect(await (await pedir("/checklists")).json()).toEqual([]);
+});
+
+test("checklist y reto exigen sesión", async () => {
+  const { pedir } = preparar();
+  expect((await pedir("/checklists", "GET", undefined, "")).status).toBe(401);
+  expect((await pedir("/checklists/m1-reviso-cada-mes/guardar", "POST", undefined, "")).status).toBe(401);
+  expect((await aprobar(pedir, ronda(), "")).status).toBe(401);
 });
