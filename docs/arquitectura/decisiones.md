@@ -14,6 +14,10 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **El 12 % de pensión de la empresa y el umbral de 95 UVT se calculan en core, sin normas nuevas.** `COTIZACION_PENSION_TOTAL` (16 %, Decreto 4982 de 2007) menos `aporte_pension_empleado` da el 12 %, y `umbralRetencion` es 95 × la UVT vigente (art. 383 del Estatuto Tributario). Los dos llevan un comentario de que falta verificación humana: un agente no agrega normas a `conocimiento`. Se verifican en #13 antes de publicar.
 
+**La fuente es `docs/ideas/12 - Modulo 1.md`, copiada tal cual del documento de Juan José** (v1, 19 de noviembre de 2026, convertido de .docx). No se edita: si el contenido cambia, se cambia el módulo en `packages/contenido` y se anota aquí la diferencia. **Esta tarea tocó core, app y contenido a la vez**, contra la regla de sesiones por carpeta de la 1.0, porque los huecos del esquema (explicación por tarjeta, cercanía, caída de gotas) no se podían cerrar por separado sin dejar lecciones trabadas. Lo pidió el coordinador del issue.
+
+**Las cifras que core usa sin norma verificada se listan en `CIFRAS_SIN_VERIFICAR`, y una prueba impide publicar el módulo que las usa.** Hoy son el 16 % de pensión y las 95 UVT. Es un candado, no una verificación: lo quita una persona cargando las normas en #13.
+
 **Los cierres de lección son un paso `idea` sin cantidades de gotas ni "raíz".** Las gotas reales las pone la pantalla de cierre de la app (#7) y las raíces no están en el demo. Los cierres dicen 🌱 y la siguiente pregunta.
 
 ## 2026-12-12 · Eventos de uso (issue #10)

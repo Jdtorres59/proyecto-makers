@@ -337,7 +337,7 @@ function CaidaDeGotas({ desde, gotas }: { desde: number; gotas: { texto: string;
         </Texto>
         <View style={estilos.gotasCaen} aria-hidden>
           {gotas.map((g, i) => (
-            <GotaQueCae key={g.texto} texto={g.texto} monto={g.monto} demora={CAIDA_DEMORA + i * CAIDA_ENTRE_GOTAS} color={tema.textoSuave} />
+            <GotaQueCae key={i} texto={g.texto} monto={g.monto} demora={CAIDA_DEMORA + i * CAIDA_ENTRE_GOTAS} color={tema.textoSuave} />
           ))}
         </View>
       </Tarjeta>
@@ -832,6 +832,8 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
   const pendientes = mazo.filter((id) => !ubicadas.includes(id)).map((id) => paso.tarjetas.find((t) => t.id === id)!);
   const actual = pendientes[0];
   const terminado = !actual;
+  // Mito o realidad, Sí o No: el aviso trae un porqué largo y las tarjetas son frases enteras.
+  const conExplicacion = paso.tarjetas.some((t) => t.explicacion);
 
   useEffect(() => {
     if (!terminado) return;
@@ -875,7 +877,12 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
           <>
             <Puntos total={paso.tarjetas.length} hechas={ubicadas.length} />
             {/* Arriba de la tarjeta: aunque las cajas crezcan, la respuesta siempre se ve. */}
-            <Aviso key={aviso?.n ?? 0} texto={aviso?.texto ?? 'Arrástrala a su caja, o toca la caja.'} tono={aviso ? (aviso.bien ? 'bien' : 'mal') : 'neutro'} />
+            <Aviso
+              key={aviso?.n ?? 0}
+              texto={aviso?.texto ?? 'Arrástrala a su caja, o toca la caja.'}
+              tono={aviso ? (aviso.bien ? 'bien' : 'mal') : 'neutro'}
+              largo={conExplicacion && !!aviso}
+            />
             <View style={{ paddingBottom: Espacio.m }}>
               {pendientes.length > 2 ? <CapaMazo nivel={2} /> : null}
               {pendientes.length > 1 ? <CapaMazo nivel={1} /> : null}
@@ -896,7 +903,7 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
         ) : (
           <Animated.View entering={FadeInDown.springify().damping(Movimiento.resorte.damping)}>
             {/* Con explicaciones, la de la última tarjeta no se pierde al terminar. */}
-            <Nota bien texto={aviso?.bien && paso.tarjetas.some((t) => t.explicacion) ? `${aviso.texto} Todo quedó en su caja.` : 'Todo quedó en su caja.'} />
+            <Nota bien texto={aviso?.bien && conExplicacion ? `${aviso.texto} Todo quedó en su caja.` : 'Todo quedó en su caja.'} />
           </Animated.View>
         )}
       </Entrada>
@@ -912,6 +919,7 @@ function Clasificar({ paso, alListo, responder }: De<'clasificar'>) {
               titulo={g.texto}
               activa={!terminado}
               conMontos={paso.tarjetas.some((t) => t.monto)}
+              fichasCortas={conExplicacion}
               alTocar={() => responderRef.current(i)}
               tarjetas={paso.tarjetas.filter((t) => t.grupo === g.id && ubicadas.includes(t.id))}
             />
@@ -934,8 +942,11 @@ function Puntos({ total, hechas }: { total: number; hechas: number }) {
   );
 }
 
-/** La respuesta a cada intento: una pastilla que entra con un saltico, verde si acertó. */
-function Aviso({ texto, tono }: { texto: string; tono: 'bien' | 'mal' | 'neutro' }) {
+/**
+ * La respuesta a cada intento: una pastilla que entra con un saltico, verde si acertó. `largo`: trae una explicación
+ * de varias frases, así que va a todo el ancho, alineada a la izquierda y en letra de cuerpo.
+ */
+function Aviso({ texto, tono, largo }: { texto: string; tono: 'bien' | 'mal' | 'neutro'; largo?: boolean }) {
   const tema = useTema();
   useAnunciar(tono === 'neutro' ? null : texto);
   const fondo = tono === 'bien' ? tema.verde : tono === 'mal' ? tema.superficie : 'transparent';
@@ -943,10 +954,13 @@ function Aviso({ texto, tono }: { texto: string; tono: 'bien' | 'mal' | 'neutro'
   return (
     <Animated.View
       entering={tono === 'neutro' || enWeb ? undefined : FICHA}
-      style={[estilos.aviso, { backgroundColor: fondo, borderColor: tono === 'neutro' ? 'transparent' : tema.linea }]}
+      style={[estilos.aviso, largo && estilos.avisoLargo, { backgroundColor: fondo, borderColor: tono === 'neutro' ? 'transparent' : tema.linea }]}
       accessibilityLiveRegion="polite">
       {tono === 'bien' ? <Icono nombre="check" tamano={16} color={color} /> : null}
-      <Texto tipo="pequeno" color={color} style={{ textAlign: 'center', flexShrink: 1, fontFamily: tono === 'neutro' ? Fuente.media : Fuente.negrita }}>
+      <Texto
+        tipo={largo ? 'cuerpo' : 'pequeno'}
+        color={color}
+        style={largo ? { textAlign: 'left', flexShrink: 1 } : { textAlign: 'center', flexShrink: 1, fontFamily: tono === 'neutro' ? Fuente.media : Fuente.negrita }}>
         {texto}
       </Texto>
     </Animated.View>
@@ -1131,6 +1145,7 @@ function Caja({
   tarjetas,
   activa,
   conMontos,
+  fichasCortas,
   alTocar,
 }: {
   caja: AnimatedRef<View>;
@@ -1143,6 +1158,8 @@ function Caja({
   activa: boolean;
   /** Las tarjetas traen monto: la caja muestra su suma desde $0. */
   conMontos: boolean;
+  /** Las tarjetas son frases enteras: la ficha muestra dos renglones (la etiqueta de la caja las lee completas). */
+  fichasCortas?: boolean;
   alTocar(): void;
 }) {
   const tema = useTema();
@@ -1173,7 +1190,12 @@ function Caja({
               ) : (
                 <Animated.View key={t.id} entering={enWeb ? undefined : FICHA} style={[estilos.ficha, { backgroundColor: tema.verde }]}>
                   <Icono nombre="check" tamano={12} color={tema.sobreVerde} />
-                  <Texto tipo="pequeno" color={tema.sobreVerde} style={{ flexShrink: 1, fontSize: 12, lineHeight: 16 }}>
+                  <Texto
+                    tipo="pequeno"
+                    color={tema.sobreVerde}
+                    numberOfLines={fichasCortas ? 2 : undefined}
+                    ellipsizeMode="tail"
+                    style={{ flexShrink: 1, fontSize: 12, lineHeight: 16 }}>
                     {t.texto}
                   </Texto>
                 </Animated.View>
@@ -1338,6 +1360,7 @@ const estilos = StyleSheet.create({
   sello: { paddingHorizontal: Espacio.s, paddingVertical: 2, borderRadius: 6 },
   puntos: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   puntoMazo: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  avisoLargo: { alignSelf: 'stretch', justifyContent: 'flex-start', alignItems: 'flex-start', borderRadius: Forma.radio, paddingVertical: Espacio.s },
   aviso: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', minHeight: 32, paddingHorizontal: Espacio.m, paddingVertical: 6, borderRadius: 16, borderWidth: 2 },
   agarre: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: Espacio.xs },
   fichas: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },

@@ -239,6 +239,14 @@ test("estimar de predicción: textos por cercanía y revelación con gotas", () 
   // Las gotas tienen que cuadrar: 4.000.000 − 160.000 − 150.000 no es 3.680.000.
   expect(() => Paso.parse({ ...prediccion, caida: { ...caida, gotas: [caida.gotas[0], { texto: "Pensión", monto: 150_000 }] } })).toThrow();
   expect(() => Paso.parse({ ...prediccion, cercania: { ...cercania, margen: 0 } })).toThrow();
+  expect(Paso.parse({ ...prediccion, cercania: { ...cercania, exacto: "¡Le pegaste!" } })).toBeTruthy();
+  // caida tampoco va en un estimar calificado.
+  expect(() => Paso.parse({ ...base, caida })).toThrow();
+  // A lo sumo 3 gotas (cuadrando con la respuesta).
+  const cuatro = { desde: 4_000_000, gotas: [80_000, 80_000, 80_000, 80_000].map((monto, i) => ({ texto: `G${i}`, monto })) };
+  expect(() => Paso.parse({ ...prediccion, caida: cuatro })).toThrow();
+  const tres = { desde: 4_000_000, gotas: [160_000, 80_000, 80_000].map((monto, i) => ({ texto: `G${i}`, monto })) };
+  expect(Paso.parse({ ...prediccion, caida: tres })).toBeTruthy();
 });
 
 test("checklist (lección 4): ítems con ids únicos y un id que la API acepta en la ruta", () => {

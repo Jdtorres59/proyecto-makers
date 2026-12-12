@@ -152,6 +152,15 @@ export function umbralAvisoRetencion(fecha: string): Pesos {
  */
 export const UMBRAL_RETENCION_UVT = 95;
 
+/**
+ * Cifras que core usa sin ser normas verificadas de conocimiento (regla de IA 4). Un módulo que las muestre no se
+ * publica hasta que una persona las cargue como norma con su clave (`norma`): lo revisa contenido.test.ts. Issue #13.
+ */
+export const CIFRAS_SIN_VERIFICAR = [
+  { nombre: "COTIZACION_PENSION_TOTAL", valor: COTIZACION_PENSION_TOTAL, norma: "cotizacion_pension_total", modulos: ["desprendible"], issue: "#13" },
+  { nombre: "UMBRAL_RETENCION_UVT", valor: UMBRAL_RETENCION_UVT, norma: "retencion_umbral_uvt", modulos: ["desprendible"], issue: "#13" },
+] as const;
+
 /** 95 UVT en pesos para la fecha: donde empieza la retención sobre la base depurada (no sobre el bruto). */
 export function umbralRetencion(fecha: string): Pesos {
   return Math.round(UMBRAL_RETENCION_UVT * norma("uvt", fecha));
@@ -372,9 +381,12 @@ type PasoEstimar = Extract<Paso, { tipo: "estimar" }>;
 
 /**
  * Lo que Luca dice al revelar una predicción según qué tan cerca quedó (`cercania` del paso): `cerca` si quedó a
- * menos de `margen` pesos de la respuesta, `lejos` si no. null si el paso no trae `cercania`.
+ * menos de `margen` pesos de la respuesta, `lejos` si no, y `exacto` (o `cerca`) si es justo la respuesta.
+ * null si el paso no trae `cercania`.
  */
 export function textoDePrediccion(paso: PasoEstimar, predicho: Pesos): string | null {
   if (!paso.cercania) return null;
-  return Math.abs(pesos(predicho) - paso.respuesta) < paso.cercania.margen ? paso.cercania.cerca : paso.cercania.lejos;
+  const distancia = Math.abs(pesos(predicho) - paso.respuesta);
+  if (distancia === 0) return paso.cercania.exacto ?? paso.cercania.cerca;
+  return distancia < paso.cercania.margen ? paso.cercania.cerca : paso.cercania.lejos;
 }

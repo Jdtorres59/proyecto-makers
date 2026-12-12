@@ -6,6 +6,7 @@ import {
   type Leccion,
   type Modulo,
   netoConAuxilio,
+  netoDelMes,
   type Paso,
   type PreguntaDeReto,
   topeAuxilioDeTransporte,
@@ -135,6 +136,7 @@ function cuantoLlega(c: Cifras): Leccion {
         prediccion: true,
         cercania: {
           margen: MARGEN_BUEN_OJO,
+          exacto: "¡Le pegaste! Tenías buen ojo.",
           cerca: "¡Casi! Tenías buen ojo.",
           lejos: "Tranqui, a casi todos nos pasa. Justo para esto estamos aquí.",
         },
@@ -186,7 +188,7 @@ function cuantoLlega(c: Cifras): Leccion {
             id: "m1-devengado",
             texto: '"Devengado es lo que ganas y deducciones es lo que te quitan."',
             grupo: "realidad",
-            explicacion: "Así se lee un desprendible: primero lo que ganas, luego lo que se descuenta.",
+            explicacion: "Así se lee un desprendible. Primero lo que ganas, luego lo que se descuenta.",
           },
           {
             id: "m1-costo-empresa",
@@ -411,7 +413,8 @@ function excepciones(c: Cifras, hoy: string): Leccion {
           {
             id: "m1-gana-retencion",
             texto: `Ganas ${$(BRUTO_EJEMPLO)}. ¿Te aplican retención en la fuente?`,
-            grupo: "no",
+            // La base depurada es menor que el bruto menos aportes: si este no llega a 95 UVT, ella tampoco.
+            grupo: netoDelMes(BRUTO_EJEMPLO, hoy) < c.retencion ? "no" : "si",
             explicacion: `Tu base depurada queda muy por debajo de ${$(c.retencion)}. Todavía no la ves.`,
           },
         ],

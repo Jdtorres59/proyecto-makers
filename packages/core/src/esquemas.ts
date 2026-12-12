@@ -316,16 +316,25 @@ export const Paso = z.discriminatedUnion("tipo", [
      * Solo con `prediccion`: lo que Luca dice según qué tan cerca quedó. `cerca` si la predicción quedó a menos de
      * `margen` pesos de `respuesta`, `lejos` si no. Lo decide `textoDePrediccion` de core; la app no compara.
      */
-    cercania: z.object({ margen: Plata.positive(), cerca: z.string().min(1), lejos: z.string().min(1) }).optional(),
+    cercania: z
+      .object({
+        margen: Plata.positive(),
+        cerca: z.string().min(1),
+        lejos: z.string().min(1),
+        /** Si la predicción es justo la respuesta. Si falta, dice `cerca`. */
+        exacto: z.string().min(1).optional(),
+      })
+      .optional(),
     /**
-     * Revelación con gotas (lección 1 del Módulo 1): de `desde` (el bruto) caen las `gotas` (salud, pensión) y queda
-     * `respuesta`. `desde` menos la suma de las gotas es `respuesta`.
+     * Solo con `prediccion`. Revelación con gotas (lección 1 del Módulo 1): de `desde` (el bruto) caen las `gotas`
+     * (salud, pensión) y queda `respuesta`. `desde` menos la suma de las gotas es `respuesta`.
      */
     caida: z
       .object({ desde: Plata, gotas: z.array(z.object({ texto: z.string().min(1), monto: Plata.positive() })).min(1).max(3) })
       .optional(),
   })
     .refine((p) => !p.cercania || p.prediccion === true, "cercania solo va en un estimar de predicción")
+    .refine((p) => !p.caida || p.prediccion === true, "caida solo va en un estimar de predicción")
     .refine((p) => !p.caida || p.caida.desde - p.caida.gotas.reduce((t, g) => t + g.monto, 0) === p.respuesta, "desde menos las gotas es la respuesta"),
   z.object({
     tipo: z.literal("ordenar"),
