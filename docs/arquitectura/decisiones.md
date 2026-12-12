@@ -2,6 +2,26 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-12 · Reto final y cierre del Módulo 1 (issue #9)
+
+**La medalla del Módulo 1 llega al aprobar el reto final, no al terminar las lecciones.** `medallaAlTerminarLecciones` se quitó; `medallaConReto(modulo)` dice que un módulo con `reto` da su medalla al aprobarlo. Los módulos sin reto la siguen dando con su paso `accion`. Reemplaza a "Solo los módulos de `INSIGNIAS` dan su medalla al terminar sus lecciones" y a "Cómo convive con el reto" (#7).
+
+**El servidor califica el reto.** La app manda las respuestas de la ronda (`RondaDeReto`), no `aciertos`. La API busca el reto en el contenido, califica con `calificarReto` de core y exige todas las lecciones terminadas. Aprueba con `aprobarCon` (4 de 5 en el Módulo 1).
+
+**"A la primera" es la ronda 1 que cuenta el servidor.** Cada ronda queda en `challenge_rounds`; el +20 de perfecto va solo con 5 de 5 en la ronda 1. La ronda se guarda después de sumar las gotas, para que un reintento por un fallo de escritura no pase a ser la ronda 2. Equivocarse no quita gotas.
+
+**La segunda ronda repite las preguntas en otro orden, primero las falladas.** Rondas con otros números quedan para después.
+
+**La lista "5 cosas que reviso cada mes" es un paso nuevo `checklist`, no `accion`.** Guarda solo que la persona la guardó, en `saved_checklists`, que escribe solo la API (RLS de solo lectura para el dueño). No bloquea la lección ni da medalla.
+
+**El salario bruto vive en `financial_profiles.salary`; el neto no se guarda.** Se calcula con `netoDelPerfil` de core cuando se necesita, así no se desactualiza cuando cambian las normas.
+
+**El bonus premium es un paso `premium`**: tarjeta con candado y "Pronto", sin función detrás y sin bloquear la lección. `idea.opcional` marca las tarjetas opcionales (recargos) y `ordenar` puede mostrar la cuenta de cada tarjeta (`detalle`).
+
+**La tarjeta de recargos va sin porcentajes** hasta que estén en `packages/conocimiento` con fuente y verificación (regla 4 de IA). El texto con cifras quedó en `estado.md` para #13.
+
+**`modulo_terminado` sigue saliendo al terminar las lecciones.** Aprobar se mide con `reto_terminado` y la medalla. Cambiarlo es decisión del equipo.
+
 ## 2026-12-12 · Lecciones 1 a 3 del Módulo 1 (issue #8)
 
 **"Mito o realidad", "¿Pueden descontarme esto?" y "¿Y si ganaras…?" son `clasificar` de dos cajas con `explicacion` por tarjeta.** No hay paso nuevo: `clasificar` ya hacía que lo fallado volviera al final del mazo y ya daba gotas por pieza. El campo es opcional y sirve para cualquier quiz de verdadero o falso de otros módulos (el reto de #9 incluido). Con explicación, la app dice "Bien: Mito. [porqué]" al acertar y "Uy, casi. Fíjate: [porqué] Intenta con otra; esta vuelve al final." al fallar; la explicación de la última tarjeta se queda en la nota final. El cuarto escenario del quiz ("¿Cuál te deja más neto?", $3.500.000 o $3.600.000) no cabe en las cajas Sí/No de los otros tres, así que va como `opcion_multiple` justo después. Cambiaría si un quiz necesita cajas distintas por tarjeta.
@@ -44,11 +64,11 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **El saldo es una columna mantenida por trigger, la historia son los movimientos.** `wallets.drops_balance` sube en la misma transacción que el movimiento. `wallets.water_balance` queda en 0 para el freemium futuro.
 
-**Solo los módulos de `INSIGNIAS` dan su medalla al terminar sus lecciones.** Es una lista explícita en core (`medallaAlTerminarLecciones`), no "cualquier módulo sin paso `accion`": un módulo a medio escribir no regala su medalla. Hoy está solo el Módulo 1, que da "Desprendible desbloqueado" al terminar sus lecciones, sin una acción fuera de la app. Los demás la siguen dando con su paso `accion`. El nombre de la insignia vive ahí mientras `Modulo` no tenga un campo para eso. Al terminar un módulo del núcleo, Luca gana una hoja; la primera se celebra aparte.
+**Solo los módulos de `INSIGNIAS` dan su medalla al terminar sus lecciones.** (Reemplazado en #9: ahora llega al aprobar el reto.) Es una lista explícita en core (`medallaAlTerminarLecciones`), no "cualquier módulo sin paso `accion`": un módulo a medio escribir no regala su medalla. Hoy está solo el Módulo 1, que da "Desprendible desbloqueado" al terminar sus lecciones, sin una acción fuera de la app. Los demás la siguen dando con su paso `accion`. El nombre de la insignia vive ahí mientras `Modulo` no tenga un campo para eso. Al terminar un módulo del núcleo, Luca gana una hoja; la primera se celebra aparte.
 
-**Cómo convive con el reto (#9).** Hoy la medalla del Módulo 1 llega al terminar las lecciones. Si #9 agrega la lista "Guardar en mi perfil", no puede ser un paso `accion` mientras siga esta regla: con un `accion` la medalla llegaría por las dos vías y el módulo dejaría de ser "sin acción". Propuesta para cuando exista el reto: la medalla llega al aprobarlo (validado en el servidor), y el módulo sale de la lista de terminar lecciones. Lo decide #9 con el equipo.
+**Cómo convive con el reto (#9).** (Resuelto en #9: la medalla llega al aprobar el reto.) Hoy la medalla del Módulo 1 llega al terminar las lecciones. Si #9 agrega la lista "Guardar en mi perfil", no puede ser un paso `accion` mientras siga esta regla: con un `accion` la medalla llegaría por las dos vías y el módulo dejaría de ser "sin acción". Propuesta para cuando exista el reto: la medalla llega al aprobarlo (validado en el servidor), y el módulo sale de la lista de terminar lecciones. Lo decide #9 con el equipo.
 
-**El reto no tiene ruta hasta #9.** La que hubo confiaba en `aciertos` y `de` del teléfono. #9 la crea validando en el servidor el reto del contenido, el número de preguntas, las lecciones terminadas y el umbral.
+**El reto no tenía ruta hasta #9** (ya la tiene, ver arriba). La que hubo confiaba en `aciertos` y `de` del teléfono. #9 la crea validando en el servidor el reto del contenido, el número de preguntas, las lecciones terminadas y el umbral.
 
 ## 2026-12-11 · Fuente de acento y stickers del Módulo 0
 
