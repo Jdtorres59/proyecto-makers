@@ -113,6 +113,10 @@ describe("texto de una predicción", () => {
     expect(textoDePrediccion(paso, 3_780_000)).toBe("lejos");
     expect(textoDePrediccion(paso, 3_000_000)).toBe("lejos");
   });
+  test("justo la respuesta: exacto si lo trae, si no cerca", () => {
+    expect(textoDePrediccion({ ...paso, cercania: { ...paso.cercania, exacto: "exacto" } }, 3_680_000)).toBe("exacto");
+    expect(textoDePrediccion({ ...paso, cercania: { ...paso.cercania, exacto: "exacto" } }, 3_690_000)).toBe("cerca");
+  });
   test("sin cercania no hay texto", () => {
     expect(textoDePrediccion({ ...paso, cercania: undefined }, 3_680_000)).toBeNull();
   });
