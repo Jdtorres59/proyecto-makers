@@ -47,7 +47,7 @@ export type Aportes = { salud: Pesos; pension: Pesos; solidaridad: Pesos };
 export function aportesDelEmpleado(salario: Pesos, fecha: string): Aportes {
   const smmlv = norma("smmlv", fecha);
   // shortcut: desde 16 SMMLV hay un aporte escalonado que no está en conocimiento; cargarlo si llega alguien con ese salario.
-  if (salario >= 16 * smmlv) throw new RangeError("El neto por encima de 16 salarios mínimos no está implementado");
+  if (salario >= limiteDelNeto(fecha)) throw new RangeError("El neto por encima de 16 salarios mínimos no está implementado");
   return {
     salud: aplicarPorcentaje(salario, norma("aporte_salud_empleado", fecha)),
     pension: aplicarPorcentaje(salario, norma("aporte_pension_empleado", fecha)),
@@ -64,9 +64,22 @@ export function netoDelMes(salario: Pesos, fecha: string): Pesos {
   return pesos(salario) - salud - pension - solidaridad;
 }
 
+/**
+ * Primer salario que el neto ya no sabe calcular: 16 SMMLV, donde empieza el aporte escalonado al Fondo de
+ * Solidaridad que no está en conocimiento. Para validar un salario escrito antes de llamar a las cuentas.
+ */
+export function limiteDelNeto(fecha: string): Pesos {
+  return 16 * norma("smmlv", fecha);
+}
+
+/** Salario más alto que todavía recibe auxilio de transporte: 2 SMMLV (incluido). Es el escalón del neto. */
+export function topeAuxilioDeTransporte(fecha: string): Pesos {
+  return 2 * norma("smmlv", fecha);
+}
+
 /** true si el salario da derecho a auxilio de transporte (hasta 2 SMMLV): el auxilio cambia neto, prima y cesantías. */
 export function tieneAuxilioDeTransporte(salario: Pesos, fecha: string): boolean {
-  return salario <= 2 * norma("smmlv", fecha);
+  return salario <= topeAuxilioDeTransporte(fecha);
 }
 
 export type NetoConAuxilio = Aportes & { auxilio: Pesos; neto: Pesos };

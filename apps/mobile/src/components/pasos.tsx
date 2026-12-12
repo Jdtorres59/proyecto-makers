@@ -26,6 +26,7 @@ import { sticker } from '@/lib/assets';
 import { haptica } from '@/lib/haptica';
 
 import { Boton } from './boton';
+import { CalculadoraNeto } from './calculadora-neto';
 import { Cifra } from './cifra';
 import { Deslizador } from './deslizador';
 import { Entrada } from './entrada';
@@ -1105,6 +1106,12 @@ const ALTO_GRAFICA = 150;
  * deslizador o pasando el dedo por la gráfica. La cuenta es de core (`simular`), nunca de aquí.
  */
 function Simular({ paso, alListo }: De<'simular'>) {
+  // El neto (Módulo 1) tiene su propia pantalla: desglose, gráfico con el escalón y el modo "Tu neto".
+  if (paso.calculo === 'neto') return <CalculadoraNeto paso={paso} alListo={alListo} />;
+  return <SimularAños paso={paso} alListo={alListo} />;
+}
+
+function SimularAños({ paso, alListo }: De<'simular'>) {
   const tema = useTema();
   const letraGrande = useLetraGrande();
   const { variable, etiquetas } = paso;

@@ -55,6 +55,23 @@ export function leccionDePrueba(): Leccion {
         variable: { etiqueta: 'Años guardando', min: 1, max: 20, paso: 1, inicial: 5 },
         etiquetas: { base: 'Lo que puso', resultado: 'Lo que tiene' },
       },
+      {
+        tipo: 'simular',
+        pregunta: 'Mueve el salario bruto y mira qué pasa al cruzar dos salarios mínimos.',
+        calculo: 'neto',
+        parametros: {},
+        variable: { etiqueta: 'Salario bruto', min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 3_000_000 },
+        etiquetas: { base: 'Salario bruto', resultado: 'Te llega' },
+      },
+      {
+        tipo: 'simular',
+        pregunta: 'Tu neto: escribe tu salario bruto. Va uno de ejemplo.',
+        calculo: 'neto',
+        parametros: {},
+        entrada: 'campo',
+        variable: { etiqueta: 'Tu salario bruto', min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 4_000_000 },
+        etiquetas: { base: 'Salario bruto', resultado: 'Te llega' },
+      },
       // Módulo 1 (issue #5).
       { tipo: 'estimar', prediccion: true, pregunta: 'Predicción, sin nota: ¿cuánto te llega de un bruto de $3.500.000?', min: 2_500_000, max: 3_500_000, paso: 10_000, respuesta: n.neto, cuenta: 'Bruto menos salud y pensión, más el auxilio de transporte.' },
       {

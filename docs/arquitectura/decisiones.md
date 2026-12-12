@@ -2,6 +2,12 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-11 · Fuente de acento y stickers del Módulo 0
+
+**Fraunces como fuente de acento, solo en momentos de "estampa".** La pidió Juan David el 11 de diciembre para que las lecciones se sientan más vivas. Va en el sello de la regla, el título de cierre de la lección, el de la medalla y el sello "Tu apuesta" (700 y 600 itálica). Todo lo demás, cifras incluidas, sigue en Bricolage Grotesque. Se descartaron Alfa Slab One (un solo peso) y Caveat (manuscrita).
+
+**Stickers por id de tarjeta, sin tocar el esquema.** `clasificar` busca `assets/stickers/<id>.webp`; si no existe, la tarjeta va sin dibujo. Son 9, del mismo trazo que `objetos/`, generados con `modulo0.py`. Valentina dibujada quedó fuera: abriría personas en la biblioteca y es una decisión de marca aparte.
+
 ## 2026-12-11 · Arte del Módulo 1
 
 **Las 5 escenas del Módulo 1 son provisionales: se arman con piezas ya aprobadas (poses de Luca, objetos) más vectores, no se generan con IA.** La sesión que hizo el issue #4 no tenía Codex ni otro generador de imágenes. Armarlas así deja el trazo idéntico al de la biblioteca y no gasta cupo. Los prompts para generarlas como las del Módulo 0 quedan en `modulo1.py`; quien tenga Codex corre `generar` y `procesar` y los archivos se reemplazan con el mismo nombre, sin tocar la app. Lo haría cambiar que el equipo prefiera escenas nuevas para el demo day.
@@ -9,12 +15,6 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 **El desprendible de ejemplo es un componente de la app, no una imagen.** Lo pide el issue: las zonas se tocan y las cifras cambian en "Caza el error". Lo pinta `documento-zonas.tsx` (issue #5) con los colores de zona de `DESIGN.md`; diseño solo deja la guía y una maqueta.
 
 **Las gotas y la primera hoja son SVG por cuadros.** Así la app las anima con Reanimated (secuencia o escala y giro desde un punto fijo) sin Lottie, que sería una dependencia nueva.
-
-## 2026-12-11 · Fuente de acento y stickers del Módulo 0
-
-**Fraunces como fuente de acento, solo en momentos de "estampa".** La pidió Juan David el 11 de diciembre para que las lecciones se sientan más vivas. Va en el sello de la regla, el título de cierre de la lección, el de la medalla y el sello "Tu apuesta" (700 y 600 itálica). Todo lo demás, cifras incluidas, sigue en Bricolage Grotesque. Se descartaron Alfa Slab One (un solo peso) y Caveat (manuscrita).
-
-**Stickers por id de tarjeta, sin tocar el esquema.** `clasificar` busca `assets/stickers/<id>.webp`; si no existe, la tarjeta va sin dibujo. Son 9, del mismo trazo que `objetos/`, generados con `modulo0.py`. Valentina dibujada quedó fuera: abriría personas en la biblioteca y es una decisión de marca aparte.
 
 ## 2026-12-09 · Módulo 0 antes de pedir documentos
 

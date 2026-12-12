@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { netoConAuxilio, puedeTenerRetencion, tieneAuxilioDeTransporte, umbralAvisoRetencion } from "./cuentas";
+import { limiteDelNeto, netoConAuxilio, puedeTenerRetencion, tieneAuxilioDeTransporte, topeAuxilioDeTransporte, umbralAvisoRetencion } from "./cuentas";
 
 // Cifras de referencia del documento "Módulo 1: Tu desprendible" (v1, 19 nov 2026), issue #2.
 const HOY = "2026-12-11";
@@ -20,6 +20,13 @@ describe("neto con auxilio de transporte (2026)", () => {
     [3_900_000, 3_588_000],
   ])("%i da un neto de %i", (salario, neto) => {
     expect(netoConAuxilio(salario, HOY).neto).toBe(neto);
+  });
+
+  test("el tope del auxilio es $3.501.810 y el límite del cálculo, 16 salarios mínimos", () => {
+    expect(topeAuxilioDeTransporte(HOY)).toBe(3_501_810);
+    expect(limiteDelNeto(HOY)).toBe(16 * SMMLV);
+    expect(() => netoConAuxilio(limiteDelNeto(HOY) - 1, HOY)).not.toThrow();
+    expect(() => netoConAuxilio(limiteDelNeto(HOY), HOY)).toThrow(RangeError);
   });
 
   test("el auxilio va hasta 2 salarios mínimos, incluido el tope", () => {
