@@ -84,10 +84,20 @@ Capturas en `docs/arquitectura/capturas/issue-8/` (9, en webp). Se probó con `e
 
 No verificado:
 - Simulador de iOS y Android (no hay en la sesión), VoiceOver y TalkBack, letra grande del sistema.
-- Las tarjetas de Mito o realidad son frases largas: en la caja quedan fichas de 4 o 5 renglones. Se leen, pero el paso es largo en un teléfono pequeño.
 - Las cifras de 2026 y los textos de derechos (fondo social, libranza) esperan la revisión de #13; el 16 % de pensión y las 95 UVT, además, la verificación de una persona.
-- "Nequi" sale en la pregunta de la predicción porque el documento lo pone en su guía de tono como palabra de acá. No recomienda la entidad, pero si el equipo prefiere evitar marcas, se cambia por "a tu cuenta".
+- "Nequi": ver "Pendiente de decisión del equipo" abajo.
 - La API con estas lecciones contra Supabase real: las gotas se vieron con la fuente de muestra (mismas cuentas de core).
+
+### Ajustes de la revisión (12 de diciembre)
+
+- **Candado de publicación**: core exporta `CIFRAS_SIN_VERIFICAR` (`COTIZACION_PENSION_TOTAL` = 16 y `UMBRAL_RETENCION_UVT` = 95, con la clave de norma que les tocaría: `cotizacion_pension_total` y `retencion_umbral_uvt`). `contenido.test.ts` falla, nombrando #13, si `desprendible` pasa a `publicado: true` mientras alguna de esas claves no exista en `conocimiento`. Se comprobó con una copia temporal de la prueba con `publicado: true`: falla con el mensaje de #13. Cuando una persona cargue las normas, core debe leerlas de ahí y sacarlas de la lista.
+- **Mito o realidad y los Sí / No**: cuando las tarjetas traen `explicacion`, la ficha dentro de la caja muestra 2 renglones con puntos suspensivos (la etiqueta de la caja, para el lector de pantalla, sigue con la frase entera) y el aviso va a todo el ancho, alineado a la izquierda y en letra de cuerpo. Revisado en la web a 390 y 320 px, claro y oscuro (capturas 10 a 13). A 320 px una palabra larga ("Devengado") roza el borde de su ficha.
+- **Predicción exacta**: `cercania.exacto?`; con $3.680.000 justos Luca dice "¡Le pegaste! Tenías buen ojo." (antes, "justo eso. ¡Casi!"). `caida` también exige `prediccion: true`, y hay pruebas del máximo de 3 gotas.
+- **Contenido**: la tarjeta de retención del quiz calcula su caja (`netoDelMes` < `umbralRetencion` → "no"); la explicación de Realidad ya no lleva doble dos puntos. `GotaQueCae` usa la posición como `key`.
+
+**Para #9 y #13: limpiar la medalla y los eventos de prueba en `makers-dev`.** Con estas tres lecciones, la medalla "Desprendible desbloqueado" llega al terminar la lección 3 (regla de #7) y sale `modulo_terminado` con `{"modulo":"desprendible"}`. #9 mueve la medalla a "aprobar el reto" y agrega las lecciones 4 y 5, así que todo lo que se haya guardado antes en `makers-dev` queda mal: **borrar las filas de `medals` del módulo `desprendible` y los eventos `modulo_terminado` con `properties->>'modulo' = 'desprendible'`** (también los `drop_movements` de prueba, si los hay) antes de medir con la consulta del pitch. Lo hace quien cierre #9 o, a más tardar, #13 antes de publicar.
+
+**Pendiente de decisión del equipo: "Nequi".** La pregunta de la predicción dice "a Nequi", como el documento (lo pone en su guía de tono como palabra de acá). No recomienda la entidad, pero nombra una marca. Se le preguntó al usuario; mientras tanto queda igual. Si se quita, va "a tu cuenta".
 
 ## Módulo 1: eventos de uso (12 de diciembre de 2026, issue #10)
 

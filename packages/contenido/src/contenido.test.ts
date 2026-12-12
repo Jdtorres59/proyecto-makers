@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { consultarNorma } from "@makers/conocimiento";
 import {
   aportesDePension,
+  CIFRAS_SIN_VERIFICAR,
   cesantias,
   curvaDeSimular,
   eventosDePlata,
@@ -233,6 +234,16 @@ describe("módulo 1: tu desprendible (lecciones 1 a 3)", () => {
   const texto = JSON.stringify(m);
   const ejemplo = netoConAuxilio(BRUTO_EJEMPLO, HOY);
 
+  test("candado (#13): no se publica mientras use cifras de core sin verificar como norma", () => {
+    // Un módulo de la lista solo se publica cuando cada cifra existe como norma verificada en conocimiento.
+    const pendientes = CIFRAS_SIN_VERIFICAR.filter((c) => (c.modulos as readonly string[]).includes(m.id) && !consultarNorma(c.norma, HOY));
+    expect(pendientes.map((c) => c.nombre)).toEqual(["COTIZACION_PENSION_TOTAL", "UMBRAL_RETENCION_UVT"]);
+    expect(
+      !m.publicado || pendientes.length === 0,
+      `#13: "${m.id}" está publicado pero usa cifras sin verificar (${pendientes.map((c) => `${c.nombre} = ${c.valor}, falta la norma "${c.norma}"`).join("; ")}). Una persona las verifica y las carga en conocimiento antes de publicar.`,
+    ).toBe(true);
+  });
+
   test("datos del módulo: sin publicar hasta #13", () => {
     expect(m).toMatchObject({ id: "desprendible", orden: 1, portada: "01-desprendible", medalla: "01-desprendible", publicado: false });
   });
@@ -280,6 +291,7 @@ describe("módulo 1: tu desprendible (lecciones 1 a 3)", () => {
     expect((p.respuesta - p.min) % p.paso).toBe(0);
     expect(p.caida).toEqual({ desde: BRUTO_EJEMPLO, gotas: [{ texto: "Salud", monto: 160_000 }, { texto: "Pensión", monto: 160_000 }] });
     expect(textoDePrediccion(p, 3_600_000)).toBe("¡Casi! Tenías buen ojo.");
+    expect(textoDePrediccion(p, ejemplo.neto)).toBe("¡Le pegaste! Tenías buen ojo.");
     expect(textoDePrediccion(p, 3_500_000)).toBe("Tranqui, a casi todos nos pasa. Justo para esto estamos aquí.");
   });
 
