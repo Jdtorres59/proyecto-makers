@@ -8,7 +8,7 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **El 16 % de cotización a pensión y el umbral de retención de 95 UVT son normas de `conocimiento`.** Los verificó Juan José Gil el 12 de diciembre y ya no son constantes de core. Para el umbral, `Norma.unidad` acepta `"uvt"`: el valor se multiplica por la norma `uvt` del año.
 
-**El Módulo 1 se publica aunque falten verificaciones menores.** Quedan pendientes los porcentajes de recargos (la tarjeta sale sin ellos), el aviso de retención con un liquidador y la revisión legal ligera de los textos de descuentos. El equipo lo decidió el 12 de diciembre para el demo day. Lo haría cambiar que alguna de esas revisiones encuentre un error.
+**El Módulo 1 se publicó el 12 de diciembre a pedido de Juan José, con verificaciones pendientes.** Faltan los porcentajes de recargos (la tarjeta sale sin ellos), el aviso de retención con un liquidador y la revisión legal ligera de los textos de descuentos. Si alguna de esas revisiones encuentra un error, se corrige el texto o se vuelve a `publicado: false`.
 
 ## 2026-12-12 · Reto final y cierre del Módulo 1 (issue #9)
 

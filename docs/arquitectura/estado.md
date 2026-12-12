@@ -18,7 +18,7 @@ Rama `claude/m1-publicar-13`, cortada de `v1` después de fusionar #18, #20, #19
 - **Ya verificadas antes**: salario mínimo, auxilio y UVT 2026 (11 de diciembre).
 - **Reforma pensional**: la lección 2 no explica fondos ni regímenes. Según la nota de `conocimiento`, la Ley 2381 de 2024 mantiene el 16 % y rige desde el 1 de abril de 2027; revisar al cargar 2027.
 - **Comprobado en la web** ("Probar sin cuenta", con el interruptor de desarrollo apagado): en Aprender solo "Tu desprendible" se abre, con sus 5 lecciones. Los demás dicen "Lo estamos escribiendo". Como el Módulo 2 no está publicado, el cierre muestra "muy pronto" en vez de "Ir al módulo 2".
-- **Quedó sin hacer, con el visto bueno del equipo para publicar igual**:
+- **Quedó pendiente (se publicó a pedido de Juan José; si una revisión encuentra un error, se corrige o se vuelve a `publicado: false`)**:
   - Los porcentajes de recargos no están verificados; la tarjeta opcional de la lección 4 sale sin ellos.
   - El aviso de retención de la calculadora (137,5 UVT, unos $7.200.000) no se verificó con un liquidador.
   - No hubo revisión legal ligera de los textos de descuentos con autorización.
