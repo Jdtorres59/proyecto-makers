@@ -61,6 +61,9 @@ export const Fuente = {
   semi: 'BricolageGrotesque_600SemiBold',
   negrita: 'BricolageGrotesque_700Bold',
   titular: 'BricolageGrotesque_800ExtraBold',
+  /** Acento de "estampa": solo el sello de la regla, los cierres y "Tu apuesta". El cuerpo y las cifras no la usan. */
+  acento: 'Fraunces_700Bold',
+  acentoItalica: 'Fraunces_600SemiBold_Italic',
 } as const;
 
 /** Escala tipográfica. Titulares con tracking −0,04 em; cuerpo 16 con interlineado 1,4. */
@@ -74,6 +77,9 @@ export const Tipo = {
   pequeno: { fontFamily: Fuente.media, fontSize: 14, lineHeight: 19 },
   boton: { fontFamily: Fuente.negrita, fontSize: 17, lineHeight: 22 },
 } as const;
+
+/** Fraunces es serif: sin el tracking apretado de Bricolage. Se suma sobre un `tipo` de titular. */
+export const acento = { fontFamily: Fuente.acento, letterSpacing: -0.2 };
 
 /** Cifras de plata: 800 con números tabulares para que no bailen al rodar. */
 export const cifra = { fontFamily: Fuente.titular, fontVariant: ['tabular-nums' as const] };

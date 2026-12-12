@@ -124,7 +124,8 @@ const PasoClasificar = z
     tipo: z.literal("clasificar"),
     pregunta: z.string(),
     grupos: z.tuple([Opcion, Opcion]),
-    tarjetas: z.array(z.object({ id: z.string(), texto: z.string(), grupo: z.string() })).min(2),
+    // monto: si la tarjeta es un gasto, la caja muestra cuánto suma lo que va entrando.
+    tarjetas: z.array(z.object({ id: z.string(), texto: z.string(), grupo: z.string(), monto: z.number().int().positive().optional() })).min(2),
   })
   .refine((p) => p.tarjetas.every((t) => p.grupos.some((g) => g.id === t.grupo)), "cada tarjeta va a uno de los dos grupos")
   .refine((p) => p.grupos.every((g) => p.tarjetas.some((t) => t.grupo === g.id)), "cada grupo recibe al menos una tarjeta");

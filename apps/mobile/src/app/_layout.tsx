@@ -6,6 +6,7 @@ import {
   BricolageGrotesque_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/bricolage-grotesque';
+import { Fraunces_600SemiBold_Italic, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider, usePathname, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -37,6 +38,8 @@ export default function Layout() {
     BricolageGrotesque_600SemiBold,
     BricolageGrotesque_700Bold,
     BricolageGrotesque_800ExtraBold,
+    Fraunces_700Bold,
+    Fraunces_600SemiBold_Italic,
   });
   const base = tema.oscuro ? DarkTheme : DefaultTheme;
   // Los colores de navegación siguen el papel de Luca: sin destellos blancos entre pantallas.

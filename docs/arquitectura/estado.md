@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 10 de diciembre de 2026 (rama `claude/m0-app-a4a6ef`; app del Módulo 0).
+Última actualización: 11 de diciembre de 2026 (rama `v1`, sin commit; UX de las lecciones del Módulo 0).
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -65,8 +65,33 @@ No verificado:
 
 Límites conocidos:
 - Al volver a una lección se empieza en su primer paso, porque el avance dentro de la lección no se guarda.
-- En `clasificar`, con muchas tarjetas las fichas de las cajas ocupan 2 o 3 líneas y la pantalla necesita scroll.
 - En Expo Go, el botón flotante del menú de desarrollo tapa la mitad de "Saltar". En un build no aparece.
+
+## Módulo 0: UX de las lecciones (11 de diciembre de 2026)
+
+En `v1`, sin commit. Toca `apps/mobile` (pasos, pantalla, lección), `packages/core/src/esquemas.ts` y `packages/contenido` (módulo 0 y su prueba).
+
+- **Contrato**: la tarjeta de `clasificar` tiene `monto?` opcional. Si alguna lo trae, cada caja muestra la suma de lo que tiene. Lo usa la lección 1 (gastos de Valentina).
+- **Escena**: grande en `idea` y `regla`, y se encoge (0,42 de su tamaño) en los ejercicios para que quepan en una pantalla. En `regla` sale una sola vez Luca (la escena), con un sello que se estampa.
+- **Pasos**: las cifras de plata y los porcentajes van en negrilla en las burbujas (`conCifras`, sin partir "10 %"). Cada paso nuevo empieza arriba y la pantalla baja sola hasta la respuesta de Luca (`useAlFinal`).
+  - `clasificar`: se toca la caja o se arrastra la tarjeta; la tarjeta vuela a su caja, con puntos de avance y el aviso arriba de la tarjeta. Las cajas son botones con etiqueta para VoiceOver (reemplazan los botones de la tarjeta).
+  - `estimar`: el deslizador arranca en la mitad; la respuesta muestra una pista con "Tú" y "Real" y dice por cuánto te pasaste o te faltó.
+  - `comparar`: primero apuestas cuál sale más caro (solo se ven cuota y plazo); al tocar se revelan las barras una tras otra, el total, lo que cuesta de más y "Tu apuesta".
+  - `simular`: gráfica de columnas año a año (lo que puso y lo que ganó o perdió), que se toca o se recorre con el dedo; el deslizador sigue para accesibilidad.
+- **Final de lección**: "Lección N de 6, lista" y, si no hay medalla nueva, el camino de las 6 lecciones con la medalla del módulo al final.
+- **Contenido**: las preguntas de `simular` ya no dicen el resultado (la prueba ahora exige que no lo digan); `AÑOS_QUIETA` es 5 y es el punto de partida de la lección 5.
+
+Verificado el 11 de diciembre: typecheck limpio en los 6 paquetes, `vitest` 77 de 78 (la norma de usura), evals 7 de 7 y `expo lint` sin errores en los tres archivos. En el simulador (iPhone 17 Pro, Expo Go, claro): lección 1 completa, estimar y simular de la lección 3, opción múltiple y comparar de la lección 4, y el final de lección; simular también en oscuro. Capturas en `docs/entregas/modulo-0/capturas/v2` (sin seguimiento en git).
+
+No verificado: simular de la lección 5 (mismo componente), movimiento reducido, VoiceOver en un teléfono y la web.
+
+### Stickers y fuente de acento (11 de diciembre)
+
+- **Stickers**: 9 en `apps/mobile/assets/stickers/<id>.webp` (256 px), uno por tarjeta de `clasificar` de las lecciones 1 y 2. Se generaron con `modulo0.py` (Codex, 9 generaciones, todas al primer intento) con `objetos/tarro` y `objetos/sobre-prima` como referencia de trazo. `sticker(id)` en `lib/assets.ts` los busca por id; una tarjeta sin archivo va sin dibujo. Van en la tarjeta (52 pt) y pegados en la caja al acertar (34 pt, un poco torcidos). En oscuro van sobre el sello de papel claro que usa Luca pequeño.
+- **Fraunces** (`@expo-google-fonts/fraunces`, 700 y 600 itálica) solo en el sello de la regla, "Lección N de 6, lista", "Ganaste la medalla…" y "Tu apuesta". `Fuente.acento` y `acento` en `constants/tema.ts`. Anotado en `DESIGN.md` y `decisiones.md`.
+- **Contenido**: el segundo camino del comparar de la lección 2 se llama "Uno a la semana, y el resto para un viaje"; antes decía la cifra del viaje y chocaba con el total de $1.200.000 que muestra la barra.
+
+Verificado: typecheck, `vitest` 77 de 78 (la usura), evals 7 de 7 y lint. En el simulador: las clasificaciones completas de las lecciones 1 y 2, la regla, el final de la lección y el comparar de la lección 2 en claro; los stickers en oscuro. Falta ver el comparar de la lección 2 con el título nuevo y "Ganaste la medalla" (sale solo al cumplir la acción de la lección 6).
 
 ## Luca 1.0: en qué paso va
 

@@ -96,7 +96,7 @@ describe("módulo 0: lo básico", () => {
     }
   });
 
-  test("cada simular es válido y da las cifras que dice su pregunta", () => {
+  test("cada simular es válido y su pregunta no adelanta el resultado", () => {
     const sims = pasos.filter((p) => p.tipo === "simular");
     expect(sims).toHaveLength(2);
     for (const p of sims) {
@@ -107,10 +107,10 @@ describe("módulo 0: lo básico", () => {
     }
     const [ahorro, colchon] = sims;
     expect(simular(ahorro!, 20)).toEqual({ base: 24_000_000, resultado: 71_825_923 });
-    expect(ahorro!.pregunta).toContain("$71.825.923");
+    expect(ahorro!.pregunta).not.toContain("$71.825.923");
     expect(simular(colchon!, 5).resultado).toBe(783_526);
     expect(simular(colchon!, 10).resultado).toBe(613_913);
-    expect(colchon!.pregunta).toContain("$613.913");
+    expect(colchon!.pregunta).not.toMatch(/\$613\.913|\$783\.526/);
   });
 
   test("las cifras del documento salen de core", () => {
