@@ -10,6 +10,7 @@ import {
   gotasMaximasDeLeccion,
   gotasPorIntento,
   INSIGNIAS,
+  medallaAlTerminarLecciones,
   pasoSeCalifica,
 } from "./gamificacion";
 
@@ -38,6 +39,12 @@ test("la tabla de gotas del issue #7", () => {
   expect(GOTAS).toEqual({ primerIntento: 10, segundoIntento: 5, leccion: 20, reto: 50, retoPerfecto: 20 });
   expect(AGUA_INICIAL).toBe(0);
   expect(INSIGNIAS.desprendible).toBe("Desprendible desbloqueado");
+});
+
+test("solo los módulos de la lista dan medalla al terminar sus lecciones", () => {
+  expect(medallaAlTerminarLecciones("desprendible")).toBe(true);
+  expect(medallaAlTerminarLecciones("plan-del-mes")).toBe(false);
+  expect(medallaAlTerminarLecciones("toString")).toBe(false);
 });
 
 test("qué pasos se califican", () => {

@@ -7,7 +7,6 @@ import {
   formatearCOP,
   type Gamificacion,
   gotasDeLeccion,
-  gotasDelReto,
   netoDelMes,
   type PerfilFinanciero,
   type Progreso,
@@ -182,14 +181,8 @@ export const fuenteDeMuestra: FuenteDeDatos = {
     const ganadas = gotasDeLeccion(leccion, respuestas);
     const primeraVez = sumarGotas(`leccion|${id}`, ganadas.total);
     if (!diasActivos.includes(HOY)) diasActivos = [...diasActivos, HOY];
-    await fuenteDeMuestra.sumarProgreso({ leccionesTerminadas: [id], medallas: [] });
-    return { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado: estadoDeGotas() };
-  },
-  aprobarReto: async (modulo, r) => {
-    const todas = gotasDelReto(r);
-    const reto = sumarGotas(`reto|${modulo}`, todas.reto) ? todas.reto : 0;
-    const perfecto = todas.perfecto > 0 && sumarGotas(`reto_perfecto|${modulo}`, todas.perfecto) ? todas.perfecto : 0;
-    return { ganadas: { reto, perfecto, total: reto + perfecto }, estado: estadoDeGotas() };
+    const progreso = await fuenteDeMuestra.sumarProgreso({ leccionesTerminadas: [id], medallas: [] });
+    return { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado: estadoDeGotas(), progreso };
   },
   crearDecision: async (pregunta) => ({ id: `demo-${Date.now()}`, pregunta, documentos: [], caminoElegido: null, motivos: [], nota: null, creadaEn: new Date().toISOString() }),
   conversar: async (_id, _mensaje, _historial, _docs, alEvento) => {

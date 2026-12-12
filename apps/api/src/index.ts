@@ -20,6 +20,8 @@ const lista = <T>(r: { data: T[] | null; error: unknown }): T[] => o(r) ?? [];
 
 // Postgres devuelve "2026-11-15 15:00:00.123+00"; el contrato pide ISO con Z.
 const iso = (fecha: string) => new Date(fecha).toISOString();
+/** Unos dos años de días con lección: de sobra para la racha actual. */
+const DIAS_ACTIVOS_LEIDOS = 730;
 const MIMES = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const;
 
 type FilaDecision = { id: string; question: string; document_ids: string[]; chosen_path: string | null; reasons: string[]; note: string | null; created_at: string };
@@ -208,8 +210,11 @@ const datos: Datos = {
   },
 
   async leerDiasActivos(usuarioId) {
-    // shortcut: trae todos los días para la mejor racha. Si pesa, guardar la mejor racha en wallets.
-    return lista(await supabase.from("activity_days").select("day").eq("user_id", usuarioId).order("day")).map((f) => f.day);
+    // Los más recientes primero y con tope: la racha actual siempre cabe (son días seguidos hasta hoy). La mejor racha
+    // se calcula solo con estos días, así que es aproximada para quien tenga más de DIAS_ACTIVOS_LEIDOS días con lección.
+    return lista(
+      await supabase.from("activity_days").select("day").eq("user_id", usuarioId).order("day", { ascending: false }).limit(DIAS_ACTIVOS_LEIDOS),
+    ).map((f) => f.day);
   },
 
   async marcarDiaActivo(usuarioId, dia) {

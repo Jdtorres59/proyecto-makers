@@ -387,7 +387,7 @@ export type EventoDeUso = z.infer<typeof EventoDeUso>;
 
 /*
  * Gamificación (issue #7): gotas, racha y primera hoja. Las cuentas están en gamificacion.ts.
- * La API suma las gotas (POST /lecciones/:id/terminar y POST /retos/:modulo/aprobar); la app no escribe en las tablas.
+ * La API suma las gotas (POST /lecciones/:id/terminar; la ruta del reto llega con #9); la app no escribe en las tablas.
  */
 
 /**
@@ -417,11 +417,17 @@ export type Gamificacion = z.infer<typeof Gamificacion>;
 export const GotasDeLeccion = z.object({ pasos: z.number().int().nonnegative(), leccion: z.number().int().nonnegative(), total: z.number().int().nonnegative() });
 export type GotasDeLeccion = z.infer<typeof GotasDeLeccion>;
 
-/** Respuesta de POST /lecciones/:id/terminar. */
-export const ResultadoDeLeccion = z.object({ ganadas: GotasDeLeccion, primeraVez: z.boolean(), estado: Gamificacion });
+/**
+ * Respuesta de POST /lecciones/:id/terminar. `progreso` es el progreso completo ya con esta lección: la app lo une
+ * al suyo, así una respuesta que llegue antes no deja la lección como pendiente.
+ */
+export const ResultadoDeLeccion = z.object({ ganadas: GotasDeLeccion, primeraVez: z.boolean(), estado: Gamificacion, progreso: Progreso });
 export type ResultadoDeLeccion = z.infer<typeof ResultadoDeLeccion>;
 
-/** Cuerpo de POST /retos/:modulo/aprobar: se llama solo cuando la persona aprobó el reto final del módulo (issue #9). */
+/**
+ * Lo que manda el reto final de un módulo al aprobarse (issue #9). Todavía no hay ruta: la crea #9 y valida en el
+ * servidor que el módulo tenga reto, que `de` sea su número de preguntas, que las lecciones estén terminadas y el umbral.
+ */
 export const RetoAprobado = z
   .object({ aciertos: z.number().int().nonnegative(), de: z.number().int().positive().max(50) })
   .refine((r) => r.aciertos <= r.de, "no hay más aciertos que preguntas");
@@ -431,6 +437,6 @@ export type RetoAprobado = z.infer<typeof RetoAprobado>;
 export const GotasDeReto = z.object({ reto: z.number().int().nonnegative(), perfecto: z.number().int().nonnegative(), total: z.number().int().nonnegative() });
 export type GotasDeReto = z.infer<typeof GotasDeReto>;
 
-/** Respuesta de POST /retos/:modulo/aprobar. */
+/** Respuesta de la ruta del reto (issue #9). */
 export const ResultadoDeReto = z.object({ ganadas: GotasDeReto, estado: Gamificacion });
 export type ResultadoDeReto = z.infer<typeof ResultadoDeReto>;

@@ -10,8 +10,6 @@ import type {
   Progreso,
   RespuestaDePaso,
   ResultadoDeLeccion,
-  ResultadoDeReto,
-  RetoAprobado,
   TipoDocumento,
 } from '@makers/core';
 
@@ -47,8 +45,6 @@ export interface FuenteDeDatos {
   gotas(): Promise<Gamificacion>;
   /** Termina una lección (POST /lecciones/:id/terminar): la deja en el progreso, cuenta para la racha y da sus gotas la primera vez. */
   terminarLeccion(id: string, respuestas: RespuestaDePaso[]): Promise<ResultadoDeLeccion>;
-  /** El reto final de un módulo, aprobado (POST /retos/:modulo/aprobar). Lo llama el reto del issue #9. */
-  aprobarReto(modulo: string, reto: RetoAprobado): Promise<ResultadoDeReto>;
   crearDecision(pregunta: string): Promise<Decision>;
   /** Conversa con Luca sobre la decisión; avisa cada evento a medida que llega. */
   conversar(decisionId: string, mensaje: string, historial: Turno[], documentos: string[], alEvento: (e: EventoIA) => void): Promise<void>;

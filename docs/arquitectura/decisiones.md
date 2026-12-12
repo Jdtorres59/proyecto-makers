@@ -24,7 +24,11 @@ Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nu
 
 **El saldo es una columna mantenida por trigger, la historia son los movimientos.** `wallets.drops_balance` sube en la misma transacción que el movimiento. `wallets.water_balance` queda en 0 para el freemium futuro.
 
-**Un módulo sin paso de acción da su medalla al terminar sus lecciones.** El Módulo 1 da "Desprendible desbloqueado" al terminarlo, sin una acción fuera de la app. El nombre de la insignia vive en `INSIGNIAS` de core mientras `Modulo` no tenga un campo para eso. Al terminar un módulo del núcleo, Luca gana una hoja; la primera se celebra aparte.
+**Solo los módulos de `INSIGNIAS` dan su medalla al terminar sus lecciones.** Es una lista explícita en core (`medallaAlTerminarLecciones`), no "cualquier módulo sin paso `accion`": un módulo a medio escribir no regala su medalla. Hoy está solo el Módulo 1, que da "Desprendible desbloqueado" al terminar sus lecciones, sin una acción fuera de la app. Los demás la siguen dando con su paso `accion`. El nombre de la insignia vive ahí mientras `Modulo` no tenga un campo para eso. Al terminar un módulo del núcleo, Luca gana una hoja; la primera se celebra aparte.
+
+**Cómo convive con el reto (#9).** Hoy la medalla del Módulo 1 llega al terminar las lecciones. Si #9 agrega la lista "Guardar en mi perfil", no puede ser un paso `accion` mientras siga esta regla: con un `accion` la medalla llegaría por las dos vías y el módulo dejaría de ser "sin acción". Propuesta para cuando exista el reto: la medalla llega al aprobarlo (validado en el servidor), y el módulo sale de la lista de terminar lecciones. Lo decide #9 con el equipo.
+
+**El reto no tiene ruta hasta #9.** La que hubo confiaba en `aciertos` y `de` del teléfono. #9 la crea validando en el servidor el reto del contenido, el número de preguntas, las lecciones terminadas y el umbral.
 
 ## 2026-12-11 · Fuente de acento y stickers del Módulo 0
 
