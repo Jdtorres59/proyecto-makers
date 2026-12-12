@@ -202,12 +202,38 @@ const datos: Datos = {
     return terminadaEn;
   },
 
+  async leerSaldos(usuarioId) {
+    const fila = o(await supabase.from("wallets").select("drops_balance, water_balance").eq("user_id", usuarioId).maybeSingle());
+    return { gotas: fila?.drops_balance ?? 0, agua: fila?.water_balance ?? 0 };
+  },
+
+  async leerDiasActivos(usuarioId) {
+    // shortcut: trae todos los días para la mejor racha. Si pesa, guardar la mejor racha en wallets.
+    return lista(await supabase.from("activity_days").select("day").eq("user_id", usuarioId).order("day")).map((f) => f.day);
+  },
+
+  async marcarDiaActivo(usuarioId, dia) {
+    o(await supabase.from("activity_days").upsert({ user_id: usuarioId, day: dia }, { onConflict: "user_id,day", ignoreDuplicates: true }));
+  },
+
+  async sumarGotas(usuarioId, { tipo, ref, gotas, detalle }) {
+    // ON CONFLICT DO NOTHING ... RETURNING: solo devuelve la fila si se insertó. El trigger suma al saldo en la misma transacción.
+    const filas = lista(
+      await supabase
+        .from("drop_movements")
+        .upsert({ user_id: usuarioId, kind: tipo, ref, amount: gotas, detail: detalle }, { onConflict: "user_id,kind,ref", ignoreDuplicates: true })
+        .select("id"),
+    );
+    return filas.length > 0;
+  },
+
   async borrarTodo(usuarioId) {
     // Primero los archivos: si se borrara antes la fila de documents, se perdería la ruta del archivo.
     const archivos = lista(await supabase.from("documents").select("storage_path").eq("user_id", usuarioId));
     if (archivos.length) o(await supabase.storage.from("documentos").remove(archivos.map((a) => a.storage_path)));
     // documents arrastra document_readings; ai_runs arrastra ai_feedback. Se conservan la cuenta y las autorizaciones (consents).
-    for (const tabla of ["documents", "debts", "financial_profiles", "lesson_progress", "medals", "decisions", "ai_runs", "events"]) {
+    // Las gotas también: drop_movements, activity_days y wallets (el saldo se borra con sus movimientos).
+    for (const tabla of ["documents", "debts", "financial_profiles", "lesson_progress", "medals", "drop_movements", "activity_days", "wallets", "decisions", "ai_runs", "events"]) {
       o(await supabase.from(tabla).delete().eq("user_id", usuarioId));
     }
     // Sin datos, la persona vuelve a empezar por la bienvenida.
@@ -225,6 +251,9 @@ export default crearApp({
   topeDiarioUsd: Number(TOPE_DIARIO_USD ?? 0.5),
   datos,
   hoy: hoyEnColombia,
+  // Import perezoso: el contenido calcula cifras con las normas de hoy al cargarse, y si faltara una norma vigente
+  // fallarían solo las rutas de lecciones, no toda la API.
+  modulos: async () => (await import("@makers/contenido")).modulosPara(null, hoyEnColombia()),
   // Lista separada por comas, por ejemplo "https://luca.vercel.app,http://localhost:8081".
   origenesPermitidos: ORIGENES_PERMITIDOS?.trim() ? ORIGENES_PERMITIDOS.split(",").map((o) => o.trim()).filter(Boolean) : undefined,
 

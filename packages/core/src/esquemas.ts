@@ -340,3 +340,53 @@ export const EventoDeUso = z.discriminatedUnion("name", [
   z.object({ name: z.literal("inicio_numeros_descartado"), properties: z.object({}) }),
 ]);
 export type EventoDeUso = z.infer<typeof EventoDeUso>;
+
+/*
+ * Gamificación (issue #7): gotas, racha y primera hoja. Las cuentas están en gamificacion.ts.
+ * La API suma las gotas (POST /lecciones/:id/terminar y POST /retos/:modulo/aprobar); la app no escribe en las tablas.
+ */
+
+/**
+ * Una respuesta de la persona en un paso calificado. `paso` es la posición del paso en la lección (desde 0) e
+ * `intento` el número de esta respuesta dentro del paso (1 la primera). En pasos con varias piezas (clasificar,
+ * emparejar, ubicar) cada pieza que se suelta es una respuesta. Los pasos que no se califican no mandan respuestas.
+ */
+export const RespuestaDePaso = z.object({ paso: z.number().int().nonnegative(), bien: z.boolean(), intento: z.number().int().positive() });
+export type RespuestaDePaso = z.infer<typeof RespuestaDePaso>;
+
+/** Cuerpo de POST /lecciones/:id/terminar. */
+export const LeccionTerminada = z.object({ respuestas: z.array(RespuestaDePaso).max(500) });
+export type LeccionTerminada = z.infer<typeof LeccionTerminada>;
+
+/**
+ * Días seguidos con al menos una lección terminada, en hora de Colombia. `hoy`: ya hay una hoy. Si no hay de hoy
+ * pero sí de ayer, la racha sigue viva (`actual` cuenta hasta ayer); un día entero sin lección la deja en 0.
+ */
+export const Racha = z.object({ actual: z.number().int().nonnegative(), mejor: z.number().int().nonnegative(), hoy: z.boolean() });
+export type Racha = z.infer<typeof Racha>;
+
+/** GET /gotas. `agua` es el saldo de agua del freemium futuro: hoy siempre 0 (la monetización está apagada). */
+export const Gamificacion = z.object({ gotas: z.number().int().nonnegative(), agua: z.number().int().nonnegative(), racha: Racha });
+export type Gamificacion = z.infer<typeof Gamificacion>;
+
+/** Gotas que ganó una lección terminada. Todo en 0 si la lección ya había dado sus gotas antes (`primeraVez: false`). */
+export const GotasDeLeccion = z.object({ pasos: z.number().int().nonnegative(), leccion: z.number().int().nonnegative(), total: z.number().int().nonnegative() });
+export type GotasDeLeccion = z.infer<typeof GotasDeLeccion>;
+
+/** Respuesta de POST /lecciones/:id/terminar. */
+export const ResultadoDeLeccion = z.object({ ganadas: GotasDeLeccion, primeraVez: z.boolean(), estado: Gamificacion });
+export type ResultadoDeLeccion = z.infer<typeof ResultadoDeLeccion>;
+
+/** Cuerpo de POST /retos/:modulo/aprobar: se llama solo cuando la persona aprobó el reto final del módulo (issue #9). */
+export const RetoAprobado = z
+  .object({ aciertos: z.number().int().nonnegative(), de: z.number().int().positive().max(50) })
+  .refine((r) => r.aciertos <= r.de, "no hay más aciertos que preguntas");
+export type RetoAprobado = z.infer<typeof RetoAprobado>;
+
+/** Gotas de un reto aprobado: `reto` la primera vez que se aprueba, `perfecto` la primera vez que sale perfecto. */
+export const GotasDeReto = z.object({ reto: z.number().int().nonnegative(), perfecto: z.number().int().nonnegative(), total: z.number().int().nonnegative() });
+export type GotasDeReto = z.infer<typeof GotasDeReto>;
+
+/** Respuesta de POST /retos/:modulo/aprobar. */
+export const ResultadoDeReto = z.object({ ganadas: GotasDeReto, estado: Gamificacion });
+export type ResultadoDeReto = z.infer<typeof ResultadoDeReto>;
