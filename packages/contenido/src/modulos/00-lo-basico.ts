@@ -1,4 +1,4 @@
-import { ahorroMensual, costoPrestamo, formatearCOP, type Leccion, type Modulo, type Paso, netoDelMes, poderDeCompra, valorFuturo } from "@makers/core";
+import { ahorroMensual, costoPrestamo, formatearCOP, type Leccion, type Modulo, type Paso, netoDelMes, valorFuturo } from "@makers/core";
 import { SALARIO_EJEMPLO } from "./02-prima-cesantias";
 
 /*
@@ -14,7 +14,7 @@ import { SALARIO_EJEMPLO } from "./02-prima-cesantias";
 export const GASTOS_VALENTINA = [
   { id: "arriendo", texto: "Arriendo", monto: 1_200_000, grupo: "fijo" },
   { id: "celular", texto: "Celular e internet", monto: 150_000, grupo: "fijo" },
-  { id: "transporte", texto: "Transporte", monto: 250_000, grupo: "fijo" },
+  { id: "transporte", texto: "Transporte al trabajo", monto: 250_000, grupo: "fijo" },
   { id: "mercado", texto: "Mercado", monto: 600_000, grupo: "cambia" },
   { id: "salidas", texto: "Salidas", monto: 400_000, grupo: "cambia" },
   { id: "domicilios", texto: "Domicilios", monto: 300_000, grupo: "cambia" },
@@ -44,7 +44,7 @@ export const INFLACION_EJEMPLO = 5;
 const PRECIO_ALMUERZO = 18_000;
 const AÑOS_ALMUERZO = 5;
 const PLATA_QUIETA = 1_000_000;
-const AÑOS_QUIETA = [5, 10] as const;
+const AÑOS_QUIETA = 5;
 
 /** El múltiplo de `paso` igual o mayor que `valor`: el techo de un deslizador. */
 const techo = (valor: number, paso: number) => Math.ceil(valor / paso) * paso;
@@ -79,7 +79,7 @@ function flujo(neto: number): Leccion {
           { id: "fijo", texto: "Fijo" },
           { id: "cambia", texto: "Cambia" },
         ],
-        tarjetas: GASTOS_VALENTINA.map((g) => ({ id: g.id, texto: `${g.texto}: ${formatearCOP(g.monto)}`, grupo: g.grupo })),
+        tarjetas: GASTOS_VALENTINA.map((g) => ({ id: g.id, texto: g.texto, grupo: g.grupo, monto: g.monto })),
       },
       {
         tipo: "estimar",
@@ -151,7 +151,7 @@ function necesidadGusto(): Leccion {
           { id: "igual", titulo: `Seguir igual: ${DOMICILIOS_AL_MES} domicilios al mes`, total: alAño, cuotaMensual: alMes, meses: MESES_AL_AÑO },
           {
             id: "viaje",
-            titulo: `Uno a la semana, y ${formatearCOP(alAño - unoPorSemanaAlAño)} para un viaje`,
+            titulo: "Uno a la semana, y el resto para un viaje",
             total: unoPorSemanaAlAño,
             cuotaMensual: unoPorSemanaAlMes,
             meses: MESES_AL_AÑO,
@@ -172,7 +172,6 @@ function crece(): Leccion {
   const laura = diezAños.total;
   const empiezaLaura = EDAD_EMPIEZA_VALENTINA + AÑOS_AHORRANDO;
   const final = empiezaLaura + AÑOS_AHORRANDO;
-  const veinte = ahorroMensual(AHORRO_MENSUAL, TASA_AHORRO_EJEMPLO, AÑOS_SIMULADOR * MESES_AL_AÑO);
 
   return {
     id: "m0-crece",
@@ -201,7 +200,7 @@ function crece(): Leccion {
       },
       {
         tipo: "simular",
-        pregunta: `Mueve los años. A los ${AÑOS_SIMULADOR} habrá puesto ${formatearCOP(veinte.puesto)} y tendrá ${formatearCOP(veinte.total)}: mira cuándo empieza a crecer más rápido.`,
+        pregunta: "Mueve los años, o pasa el dedo por las barras, y mira en qué momento lo que tiene se despega de lo que puso.",
         calculo: "ahorro_compuesto",
         parametros: { aporteMensual: AHORRO_MENSUAL, tasaEA: TASA_AHORRO_EJEMPLO },
         variable: { etiqueta: "Años guardando", min: 1, max: AÑOS_SIMULADOR, paso: 1, inicial: AÑOS_AHORRANDO },
@@ -280,7 +279,6 @@ function cobra(): Leccion {
 
 function precios(): Leccion {
   const almuerzoDespues = valorFuturo(PRECIO_ALMUERZO, INFLACION_EJEMPLO, AÑOS_ALMUERZO);
-  const [corto, largo] = AÑOS_QUIETA;
   return {
     id: "m0-precios",
     titulo: "Los precios suben",
@@ -307,12 +305,10 @@ function precios(): Leccion {
       {
         tipo: "simular",
         pregunta:
-          `Un ${formatearCOP(PLATA_QUIETA)} guardado debajo del colchón no cambia, pero los precios sí. ` +
-          `En ${corto} años compra lo que hoy compran ${formatearCOP(poderDeCompra(PLATA_QUIETA, INFLACION_EJEMPLO, corto))}; ` +
-          `en ${largo}, lo que hoy compran ${formatearCOP(poderDeCompra(PLATA_QUIETA, INFLACION_EJEMPLO, largo))}. Mueve los años.`,
+          `Un ${formatearCOP(PLATA_QUIETA)} guardado debajo del colchón no cambia, pero los precios sí. Mueve los años y mira cuánto alcanza a comprar.`,
         calculo: "poder_de_compra",
         parametros: { monto: PLATA_QUIETA, inflacionAnual: INFLACION_EJEMPLO },
-        variable: { etiqueta: "Años guardado", min: 0, max: AÑOS_SIMULADOR, paso: 1, inicial: corto },
+        variable: { etiqueta: "Años guardado", min: 0, max: AÑOS_SIMULADOR, paso: 1, inicial: AÑOS_QUIETA },
         etiquetas: { base: "Lo que tiene guardado", resultado: "Lo que alcanza a comprar, en plata de hoy" },
       },
       {

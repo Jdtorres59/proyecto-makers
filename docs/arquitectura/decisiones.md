@@ -2,6 +2,12 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-11 · Fuente de acento y stickers del Módulo 0
+
+**Fraunces como fuente de acento, solo en momentos de "estampa".** La pidió Juan David el 11 de diciembre para que las lecciones se sientan más vivas. Va en el sello de la regla, el título de cierre de la lección, el de la medalla y el sello "Tu apuesta" (700 y 600 itálica). Todo lo demás, cifras incluidas, sigue en Bricolage Grotesque. Se descartaron Alfa Slab One (un solo peso) y Caveat (manuscrita).
+
+**Stickers por id de tarjeta, sin tocar el esquema.** `clasificar` busca `assets/stickers/<id>.webp`; si no existe, la tarjeta va sin dibujo. Son 9, del mismo trazo que `objetos/`, generados con `modulo0.py`. Valentina dibujada quedó fuera: abriría personas en la biblioteca y es una decisión de marca aparte.
+
 ## 2026-12-09 · Módulo 0 antes de pedir documentos
 
 **La primera experiencia deja de pedir el desprendible. Antes va un Módulo 0 ("Lo básico"): seis lecciones deterministas, sin IA y sin datos de la persona, con un personaje ficticio (Valentina).** Lo decidió Juan David. Pedir documentos desde el primer minuto genera fricción y desconfianza, y el equipo ya lo marcaba como el supuesto más riesgoso (`docs/ideas/04`). Al final, una transición invita a subir el desprendible, a contar los números o a seguir sin ellos. Se aparta de la recomendación de `docs/ideas/10` §2 ("no propongo un módulo cero de teoría al inicio") porque no es teoría: es práctica con predicción y revelación, y los conceptos se siguen presentando justo a tiempo en sus módulos. El contenido y el límite con el Módulo 1 están en `docs/ideas/11 - Modulo 0.md`, que espera el visto bueno de Juan David y la revisión de Juanjo antes de construirse. Lo haría cambiar que la medición (terminar, saltar, camino escogido) muestre que menos gente llega a dar sus números.

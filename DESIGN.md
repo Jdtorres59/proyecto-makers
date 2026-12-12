@@ -41,6 +41,8 @@ Contrastes medidos (WCAG): texto sobre fondo 13,6:1 claro y 15,3:1 oscuro; texto
 
 Bricolage Grotesque. Titulares 800, tracking −0,04 em, eje óptico 96. Cifras de plata 800 con números tabulares. Cuerpo 400 a 16 px, interlineado 1,4. Sin etiquetas en mayúsculas.
 
+Acento: Fraunces 700 (y 600 itálica para notas cortas), solo en momentos de estampa: el sello de la regla, los títulos de cierre de lección y de medalla, y "Tu apuesta". Nunca en cuerpo, botones ni cifras. Tracking casi neutro (−0,2 px).
+
 ## Forma
 
 Se ve impreso a mano: contornos de tinta de 2,5 px, radios cortos (8 a 10 px), bloques planos. Los botones principales llevan una sombra sólida de 3 px hacia abajo en el color del contorno, y al presionarlos bajan 3 px. Los paneles ilustrados pueden tener el borde levemente irregular. Textura de grano sobre la pantalla al 14 %.
