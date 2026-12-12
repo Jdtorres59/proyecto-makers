@@ -1,7 +1,7 @@
 import { formatearCOP, type Paso, simular } from '@makers/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, type ImageSource } from 'expo-image';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   type AnimatedRef,
@@ -31,7 +31,8 @@ import { Deslizador } from './deslizador';
 import { Entrada } from './entrada';
 import { Icono } from './icono';
 import { BurbujaLuca, Luca } from './luca';
-import { useAlFinal } from './pantalla';
+import { conCifras, Nota, textoCasi, useAnunciar } from './nota';
+import { Emparejar, TocarZona, Voltear } from './pasos-modulo1';
 import { Tarjeta } from './tarjeta';
 import { Texto } from './texto';
 
@@ -68,16 +69,23 @@ export function PasoVista({ paso, alListo, alCumplirAccion, conEscena }: Props) 
       return <Clasificar paso={paso} alListo={alListo} />;
     case 'simular':
       return <Simular paso={paso} alListo={alListo} />;
+    case 'voltear':
+      return <Voltear paso={paso} alListo={alListo} />;
+    case 'emparejar':
+      return <Emparejar paso={paso} alListo={alListo} />;
+    case 'tocar_zona':
+      return <TocarZona paso={paso} alListo={alListo} />;
+    default: {
+      // Un tipo nuevo en core sin caso aquí no compila.
+      const sinPintar: never = paso;
+      return sinPintar;
+    }
   }
 }
 
 type De<T extends Paso['tipo']> = { paso: Extract<Paso, { tipo: T }>; alListo(): void };
 
-/** Las cifras de plata y los porcentajes van en negrita: el ojo las encuentra sin leer todo el párrafo. */
-export function conCifras(texto: string): (string | { fuerte: string })[] {
-  // split con un grupo deja las coincidencias en los índices impares; "10 %" no se parte entre líneas.
-  return texto.split(/(\$[\d.]+\d|\d+(?:,\d+)? ?%)/).map((t, i) => (i % 2 ? { fuerte: t.replace(' ', '\u00a0') } : t)).filter((t) => t !== '');
-}
+export { conCifras };
 
 /** Llama alListo una vez al montar: pasos que no piden nada para seguir. */
 function useListoAlMontar(alListo: () => void) {
@@ -180,23 +188,6 @@ function OpcionMultiple({ paso, alListo }: De<'opcion_multiple'>) {
   );
 }
 
-/** Lo que Luca responde a una respuesta: celebra en verde si acierta, se ve atento si no. Al aparecer, la pantalla baja hasta ella. */
-function Nota({ texto, bien }: { texto: string; bien: boolean }) {
-  const tema = useTema();
-  const alFinal = useAlFinal();
-  useEffect(() => {
-    alFinal();
-  }, [alFinal]);
-  return (
-    <View style={[estilos.nota, { backgroundColor: bien ? tema.verde : tema.superficie, borderColor: tema.linea }]} accessibilityLiveRegion="polite">
-      <Luca pose={bien ? 'pulgar' : 'atento'} tamano={60} gesto={bien ? 'celebra' : 'quieto'} />
-      <Texto style={{ flex: 1 }} color={bien ? tema.sobreVerde : tema.texto}>
-        {conCifras(texto).map((t, i) => (typeof t === 'string' ? t : <Texto key={i} tipo="cuerpoFuerte" color={bien ? tema.sobreVerde : tema.texto}>{t.fuerte}</Texto>))}
-      </Texto>
-    </View>
-  );
-}
-
 /** Qué tan cerca quedó la apuesta: dentro del 10 % de la respuesta cuenta como acierto. */
 function veredicto(apuesta: number, respuesta: number) {
   const diferencia = respuesta - apuesta;
@@ -207,13 +198,21 @@ function veredicto(apuesta: number, respuesta: number) {
   return { bien: false, texto: diferencia > 0 ? `Te quedaste corto por ${cuanto}.` : `Te pasaste por ${cuanto}.` };
 }
 
+/** Una predicción no se califica: solo se dice dónde quedó frente a la respuesta. */
+function comparacion(apuesta: number, respuesta: number) {
+  const diferencia = respuesta - apuesta;
+  if (diferencia === 0) return `Predijiste ${formatearCOP(apuesta)}: justo eso.`;
+  return `Predijiste ${formatearCOP(apuesta)}: es ${formatearCOP(Math.abs(diferencia))} ${diferencia > 0 ? 'más' : 'menos'} de lo que pensabas.`;
+}
+
 function Estimar({ paso, alListo }: De<'estimar'>) {
   const tema = useTema();
   // Arranca en la mitad: no le sugiere a nadie una respuesta.
   const medio = paso.min + Math.round((paso.max - paso.min) / 2 / paso.paso) * paso.paso;
   const [apuesta, setApuesta] = useState(medio);
   const [revelado, setRevelado] = useState(false);
-  const juicio = veredicto(apuesta, paso.respuesta);
+  const prediccion = paso.prediccion === true;
+  const juicio = prediccion ? { bien: false, texto: comparacion(apuesta, paso.respuesta) } : veredicto(apuesta, paso.respuesta);
   return (
     <View style={estilos.columna}>
       <Entrada indice={0}>
@@ -222,7 +221,7 @@ function Estimar({ paso, alListo }: De<'estimar'>) {
       {!revelado ? (
         <Entrada indice={1} style={{ gap: Espacio.m }}>
           <Texto tipo="pequeno" suave style={{ textAlign: 'center' }}>
-            Lo que crees
+            {prediccion ? 'Tu predicción' : 'Lo que crees'}
           </Texto>
           <Texto tipo="gigante" esCifra style={{ textAlign: 'center', marginTop: -Espacio.s }} accessibilityElementsHidden aria-hidden>
             {formatearCOP(apuesta)}
@@ -233,7 +232,7 @@ function Estimar({ paso, alListo }: De<'estimar'>) {
             paso={paso.paso}
             valor={apuesta}
             alCambiar={setApuesta}
-            etiqueta="Lo que crees"
+            etiqueta={prediccion ? 'Tu predicción' : 'Lo que crees'}
             textoValor={formatearCOP(apuesta)}
           />
           <View style={estilos.extremos}>
@@ -245,7 +244,7 @@ function Estimar({ paso, alListo }: De<'estimar'>) {
             </Texto>
           </View>
           <Boton
-            titulo="Ver la respuesta"
+            titulo={prediccion ? 'Guardar mi predicción' : 'Ver la respuesta'}
             variante="secundario"
             onPress={() => {
               haptica.firme();
@@ -256,6 +255,17 @@ function Estimar({ paso, alListo }: De<'estimar'>) {
         </Entrada>
       ) : (
         <Animated.View entering={FadeIn.duration(Movimiento.medio)} style={{ gap: Espacio.m }}>
+          {prediccion ? (
+            // Una predicción no se califica: se pone junto a la respuesta, sin visto ni equis.
+            <Tarjeta variante="superficie" style={{ gap: Espacio.xs }}>
+              <Texto tipo="pequeno" suave style={{ fontFamily: Fuente.negrita }}>
+                Tu predicción
+              </Texto>
+              <Texto tipo="titulo2" esCifra>
+                {formatearCOP(apuesta)}
+              </Texto>
+            </Tarjeta>
+          ) : null}
           <Tarjeta variante="maiz" style={{ gap: Espacio.m }}>
             <Texto tipo="pequeno" color={tema.sobreMaiz} style={{ fontFamily: Fuente.negrita }}>
               La respuesta
@@ -264,7 +274,8 @@ function Estimar({ paso, alListo }: De<'estimar'>) {
             <ReglaRevelada min={paso.min} max={paso.max} apuesta={apuesta} respuesta={paso.respuesta} />
             <Texto color={tema.sobreMaiz}>{paso.cuenta}</Texto>
           </Tarjeta>
-          <Nota bien={juicio.bien} texto={juicio.texto} />
+          {/* Sin calificar, Luca no celebra ni se pone atento: solo explica. */}
+          <Nota bien={juicio.bien} neutra={prediccion} texto={juicio.texto} />
         </Animated.View>
       )}
     </View>
@@ -680,7 +691,7 @@ function Accion({ paso, alListo, alCumplir }: De<'accion'> & { alCumplir?: () =>
   );
 }
 
-/** La caja bajo el dedo (0 o 1), o -1 si no hay ninguna. Corre en el hilo de la interfaz. */
+/** La caja bajo el dedo (su índice), o -1 si no hay ninguna. Corre en el hilo de la interfaz. */
 function cajaBajo(cajas: AnimatedRef<View>[], x: number, y: number) {
   'worklet';
   for (let i = 0; i < cajas.length; i++) {
@@ -700,24 +711,41 @@ const FICHA = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.6 }] },
   100: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.out(Easing.back(1.6)) },
 }).duration(280);
+/**
+ * En la web, Reanimated deja la vista con `position: absolute` al terminar un Keyframe de entrada: la tarjeta deja de
+ * ocupar su lugar y tapa las cajas (pasaba también en el Módulo 0). Allá entran sin animación.
+ */
+const enWeb = Platform.OS === 'web';
+
+/** Un nombre a mitad de frase: "Tu empresa" pasa a "tu empresa", pero las siglas ("ARL", "EPS") se quedan. */
+function enFrase(texto: string) {
+  return /^\p{Lu}\p{Ll}/u.test(texto) ? texto[0].toLowerCase() + texto.slice(1) : texto;
+}
 
 type TarjetaDeClasificar = Extract<Paso, { tipo: 'clasificar' }>['tarjetas'][number];
 
 /**
- * Mazo de tarjetas y dos cajas. La de arriba se arrastra a una caja, o se toca la caja: si es la suya vuela
- * hasta ella y la caja suma; si no, vuelve con una sacudida. Las cajas son botones, así que VoiceOver y quien
- * no arrastra hacen lo mismo con un toque.
+ * Mazo de tarjetas y dos o tres cajas. La de arriba se arrastra a una caja, o se toca la caja: si es la suya vuela
+ * hasta ella y la caja suma; si no, tiembla, Luca dice "Uy, casi." con la explicación y la tarjeta se va al fondo
+ * del mazo para intentarla otra vez. Las cajas son botones, así que VoiceOver y quien no arrastra hacen lo mismo
+ * con un toque (también cuando son tres y van apiladas).
  */
 function Clasificar({ paso, alListo }: De<'clasificar'>) {
+  // Tres cajas no caben a lo ancho de un teléfono (las fichas se cortan): van una debajo de otra, a todo el ancho.
+  const apiladas = paso.grupos.length > 2;
+  // Siempre tres refs (los hooks no cambian de número); se usan tantas como cajas.
   const cajaA = useAnimatedRef<View>();
   const cajaB = useAnimatedRef<View>();
-  const cajas = [cajaA, cajaB];
+  const cajaC = useAnimatedRef<View>();
+  const cajas = [cajaA, cajaB, cajaC].slice(0, paso.grupos.length);
   const encima = useSharedValue(-1);
   const [ubicadas, setUbicadas] = useState<string[]>([]);
+  /** Orden del mazo: lo fallado pasa al fondo. */
+  const [mazo, setMazo] = useState(() => paso.tarjetas.map((t) => t.id));
   const [aviso, setAviso] = useState<{ texto: string; bien: boolean; n: number } | null>(null);
   // La tarjeta de arriba registra aquí cómo responder, para que el toque en una caja haga lo mismo que soltarla.
   const responderRef = useRef<(i: number) => void>(() => {});
-  const pendientes = paso.tarjetas.filter((t) => !ubicadas.includes(t.id));
+  const pendientes = mazo.filter((id) => !ubicadas.includes(id)).map((id) => paso.tarjetas.find((t) => t.id === id)!);
   const actual = pendientes[0];
   const terminado = !actual;
 
@@ -734,9 +762,18 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
     const caja = paso.grupos.find((g) => g.id === grupo)!.texto;
     if (bien) haptica.eleccion();
     else haptica.firme();
-    setAviso((a) => ({ texto: bien ? `Bien: ${actual.texto.toLowerCase()} va en ${caja.toLowerCase()}.` : `No va en ${caja.toLowerCase()}. Prueba la otra caja.`, bien, n: (a?.n ?? 0) + 1 }));
+    const otra = pendientes.length > 1 ? 'Vuelve al final del mazo.' : 'Inténtalo otra vez.';
+    const suya = paso.grupos.find((g) => g.id === actual.grupo)!.texto;
+    setAviso((a) => ({
+      texto: bien ? `Bien: ${enFrase(actual.texto)} va en ${enFrase(caja)}.` : textoCasi(`${actual.texto} no va en ${enFrase(caja)}.`, `Va en ${enFrase(suya)}.`, otra),
+      bien,
+      n: (a?.n ?? 0) + 1,
+    }));
     return bien;
   };
+
+  /** Después de fallar: la tarjeta de arriba pasa al fondo del mazo. */
+  const alFondo = () => setMazo((m) => [...m.filter((id) => id !== actual.id), actual.id]);
 
   return (
     <View style={estilos.columnaJunta}>
@@ -753,7 +790,7 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
             <View style={{ paddingBottom: Espacio.m }}>
               {pendientes.length > 2 ? <CapaMazo nivel={2} /> : null}
               {pendientes.length > 1 ? <CapaMazo nivel={1} /> : null}
-              <Animated.View key={actual.id} entering={SIGUIENTE}>
+              <Animated.View key={actual.id} entering={enWeb ? undefined : SIGUIENTE}>
                 <TarjetaClasificable
                   tarjeta={actual}
                   cajas={cajas}
@@ -761,6 +798,7 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
                   encima={encima}
                   responderRef={responderRef}
                   alElegir={elegir}
+                  alDevolver={alFondo}
                   alUbicar={() => setUbicadas((u) => (u.includes(actual.id) ? u : [...u, actual.id]))}
                 />
               </Animated.View>
@@ -773,10 +811,11 @@ function Clasificar({ paso, alListo }: De<'clasificar'>) {
         )}
       </Entrada>
       <Entrada indice={2} style={{ gap: Espacio.s, zIndex: 1 }}>
-        <View style={estilos.cajas}>
+        <View style={[estilos.cajas, apiladas && { flexDirection: 'column' }]}>
           {paso.grupos.map((g, i) => (
             <Caja
               key={g.id}
+              apilada={apiladas}
               caja={cajas[i]}
               indice={i}
               encima={encima}
@@ -808,11 +847,12 @@ function Puntos({ total, hechas }: { total: number; hechas: number }) {
 /** La respuesta a cada intento: una pastilla que entra con un saltico, verde si acertó. */
 function Aviso({ texto, tono }: { texto: string; tono: 'bien' | 'mal' | 'neutro' }) {
   const tema = useTema();
+  useAnunciar(tono === 'neutro' ? null : texto);
   const fondo = tono === 'bien' ? tema.verde : tono === 'mal' ? tema.superficie : 'transparent';
   const color = tono === 'bien' ? tema.sobreVerde : tono === 'mal' ? tema.texto : tema.textoSuave;
   return (
     <Animated.View
-      entering={tono === 'neutro' ? undefined : FICHA}
+      entering={tono === 'neutro' || enWeb ? undefined : FICHA}
       style={[estilos.aviso, { backgroundColor: fondo, borderColor: tono === 'neutro' ? 'transparent' : tema.linea }]}
       accessibilityLiveRegion="polite">
       {tono === 'bien' ? <Icono nombre="check" tamano={16} color={color} /> : null}
@@ -836,6 +876,7 @@ function TarjetaClasificable({
   encima,
   responderRef,
   alElegir,
+  alDevolver,
   alUbicar,
 }: {
   tarjeta: TarjetaDeClasificar;
@@ -845,6 +886,8 @@ function TarjetaClasificable({
   responderRef: { current: (i: number) => void };
   /** true si acertó. */
   alElegir(grupo: string): boolean;
+  /** Terminó de temblar después de fallar: va al fondo del mazo. */
+  alDevolver(): void;
   /** Terminó de entrar en su caja. */
   alUbicar(): void;
 }) {
@@ -856,6 +899,8 @@ function TarjetaClasificable({
   const alzada = useSharedValue(0);
   const salida = useSharedValue(0);
   const ubicada = useRef(false);
+  /** 1 mientras la tarjeta tiembla o sale: el arrastre no la mueve ni la cuenta. */
+  const bloqueada = useSharedValue(0);
 
   /** Vuela del lugar donde está hasta el centro de la caja y se encoge al entrar. Corre en el hilo de la interfaz. */
   const volar = (i: number) => {
@@ -875,15 +920,31 @@ function TarjetaClasificable({
   };
 
   const responder = (i: number) => {
-    // Mientras sale, un segundo toque o arrastre no cuenta otra vez.
+    // Mientras sale o tiembla, un segundo toque o arrastre no cuenta otra vez.
     if (ubicada.current) return;
+    bloqueada.set(1);
     if (alElegir(grupos[i].id)) {
       ubicada.current = true;
       scheduleOnUI(volar, i);
       return;
     }
+    // Mientras tiembla tampoco: al terminar se suelta y pasa al fondo del mazo.
+    ubicada.current = true;
+    const soltar = () => {
+      ubicada.current = false;
+      bloqueada.set(0);
+      alDevolver();
+    };
     y.set(withSpring(0, Movimiento.resorte));
-    x.set(withSequence(withTiming(0, { duration: 180 }), withTiming(-10, { duration: 50 }), withTiming(10, { duration: 70 }), withTiming(-6, { duration: 60 }), withSpring(0, Movimiento.resorte)));
+    x.set(
+      withSequence(
+        withTiming(0, { duration: 180 }),
+        withTiming(-10, { duration: 50 }),
+        withTiming(10, { duration: 70 }),
+        withTiming(-6, { duration: 60 }),
+        withSpring(0, Movimiento.resorte, () => scheduleOnRN(soltar)),
+      ),
+    );
   };
   useEffect(() => {
     responderRef.current = responder;
@@ -893,17 +954,20 @@ function TarjetaClasificable({
     minDistance: 6,
     onActivate: () => {
       'worklet';
+      if (bloqueada.value) return;
       alzada.set(withSpring(1, Movimiento.resorteVivo));
       scheduleOnRN(haptica.toque);
     },
     onUpdate: (e) => {
       'worklet';
+      if (bloqueada.value) return;
       x.set(e.translationX);
       y.set(e.translationY);
       encima.set(cajaBajo(cajas, e.absoluteX, e.absoluteY));
     },
     onDeactivate: (e) => {
       'worklet';
+      if (bloqueada.value) return;
       const i = e.canceled ? -1 : cajaBajo(cajas, e.absoluteX, e.absoluteY);
       encima.set(-1);
       alzada.set(withSpring(0, Movimiento.resorte));
@@ -970,6 +1034,7 @@ function Sticker({ fuente, lado }: { fuente: ImageSource; lado: number }) {
 /** Caja de destino y botón: se ilumina y crece cuando la tarjeta pasa por encima, y suma lo que va entrando. */
 function Caja({
   caja,
+  apilada,
   indice,
   encima,
   titulo,
@@ -979,6 +1044,8 @@ function Caja({
   alTocar,
 }: {
   caja: AnimatedRef<View>;
+  /** Son tres: van una debajo de otra, a todo el ancho. */
+  apilada?: boolean;
   indice: number;
   encima: SharedValue<number>;
   titulo: string;
@@ -1001,20 +1068,20 @@ function Caja({
       accessibilityRole="button"
       accessibilityLabel={`Caja ${titulo}${conMontos ? `, ${formatearCOP(total)}` : ''}: ${tarjetas.length ? tarjetas.map((t) => t.texto).join(', ') : 'vacía'}`}
       accessibilityHint={activa ? `Pone la tarjeta en ${titulo}` : undefined}
-      style={{ flex: 1 }}>
+      style={apilada ? undefined : { flex: 1 }}>
       {({ pressed }) => (
-        <Animated.View ref={caja} style={[estilos.caja, { borderColor: tema.linea, borderStyle: tarjetas.length ? 'solid' : 'dashed', opacity: pressed ? 0.85 : 1 }, viva]}>
+        <Animated.View ref={caja} style={[apilada ? estilos.cajaApilada : estilos.caja, { borderColor: tema.linea, borderStyle: tarjetas.length ? 'solid' : 'dashed', opacity: pressed ? 0.85 : 1 }, viva]}>
           <Texto tipo="titulo3">{titulo}</Texto>
           {conMontos ? <Cifra valor={total} tamano={20} /> : null}
           <View style={estilos.fichas}>
             {tarjetas.map((t, i) =>
               // Con sticker, queda pegado en la caja, un poco torcido; el nombre ya va en la etiqueta de la caja.
               sticker(t.id) ? (
-                <Animated.View key={t.id} entering={FICHA} style={{ transform: [{ rotate: i % 2 ? '6deg' : '-5deg' }] }}>
+                <Animated.View key={t.id} entering={enWeb ? undefined : FICHA} style={{ transform: [{ rotate: i % 2 ? '6deg' : '-5deg' }] }}>
                   <Sticker fuente={sticker(t.id)!} lado={34} />
                 </Animated.View>
               ) : (
-                <Animated.View key={t.id} entering={FICHA} style={[estilos.ficha, { backgroundColor: tema.verde }]}>
+                <Animated.View key={t.id} entering={enWeb ? undefined : FICHA} style={[estilos.ficha, { backgroundColor: tema.verde }]}>
                   <Icono nombre="check" tamano={12} color={tema.sobreVerde} />
                   <Texto tipo="pequeno" color={tema.sobreVerde} style={{ flexShrink: 1, fontSize: 12, lineHeight: 16 }}>
                     {t.texto}
@@ -1190,7 +1257,6 @@ const estilos = StyleSheet.create({
   fila: { flexDirection: 'row', alignItems: 'center', gap: Espacio.s },
   filaEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Espacio.m },
   opcion: { minHeight: 56, borderWidth: Forma.contorno, borderRadius: Forma.radio, paddingHorizontal: Espacio.l, paddingVertical: Espacio.m, flexDirection: 'row', alignItems: 'center', gap: Espacio.m },
-  nota: { flexDirection: 'row', alignItems: 'center', gap: Espacio.m, borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.m },
   extremos: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -Espacio.s },
   numero: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   barra: { flexDirection: 'row', height: 22, borderRadius: 6, borderWidth: Forma.contorno, overflow: 'hidden' },
@@ -1204,5 +1270,7 @@ const estilos = StyleSheet.create({
   tarjetaClasificar: { borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.m, gap: Espacio.xs },
   cajas: { flexDirection: 'row', gap: Espacio.m },
   caja: { minHeight: 104, borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.m, gap: 4 },
+  /** Apilada: crece con su contenido; el título, la suma y las fichas en fila, y si no caben bajan. */
+  cajaApilada: { minHeight: 64, borderWidth: Forma.contorno, borderRadius: Forma.radio, padding: Espacio.m, gap: Espacio.s, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   ficha: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1, maxWidth: '100%' },
 });

@@ -70,7 +70,7 @@ export default function Aprender() {
             />
           </View>
           <Boton
-            titulo="Desarrollo: ver los diez tipos de paso"
+            titulo="Desarrollo: ver todos los tipos de paso"
             variante="texto"
             onPress={() => router.push({ pathname: '/leccion/[modulo]/[leccion]', params: { modulo: 'prueba', leccion: 'todos' } })}
           />
