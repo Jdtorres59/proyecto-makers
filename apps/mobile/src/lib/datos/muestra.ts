@@ -2,11 +2,14 @@ import {
   AGUA_INICIAL,
   aportesDelEmpleado,
   calcularRacha,
+  calificarReto,
+  type ChecklistGuardada,
   type DocumentoLeido,
   eventosDePlata,
   formatearCOP,
   type Gamificacion,
   gotasDeLeccion,
+  gotasDelReto,
   netoDelMes,
   type PerfilFinanciero,
   type Progreso,
@@ -132,6 +135,9 @@ let eventosRegistrados: string[] = [];
 /** Como drop_movements y activity_days: gotas por clave "tipo|ref" (una vez cada una) y días con lección. */
 let movimientosDeGotas = new Map<string, number>();
 let diasActivos: string[] = [];
+/** Como challenge_rounds y saved_checklists. */
+let rondasDeReto: Record<string, number> = {};
+let checklistsGuardadas: ChecklistGuardada[] = [];
 
 /** Suma un movimiento si su clave no estaba, como la clave única de la tabla. Devuelve si se sumó. */
 function sumarGotas(clave: string, gotas: number) {
@@ -184,6 +190,32 @@ export const fuenteDeMuestra: FuenteDeDatos = {
     const progreso = await fuenteDeMuestra.sumarProgreso({ leccionesTerminadas: [id], medallas: [] });
     return { ganadas: primeraVez ? ganadas : { pasos: 0, leccion: 0, total: 0 }, primeraVez, estado: estadoDeGotas(), progreso };
   },
+  // Las mismas validaciones y cuentas que POST /retos/:id/aprobar: califica con el contenido y suma una sola vez.
+  aprobarReto: async (moduloId, ronda) => {
+    const modulo = modulosPara(guardado, HOY).find((m) => m.id === moduloId);
+    if (!modulo?.reto) throw new Error(`El módulo ${moduloId} no tiene reto`);
+    const nota = calificarReto(modulo.reto, ronda);
+    if (!nota) throw new Error('Responde cada pregunta del reto una vez');
+    if (!modulo.lecciones.every((l) => progresoGuardado.leccionesTerminadas.includes(l.id))) throw new Error('Faltan lecciones del módulo');
+    const numero = (rondasDeReto[moduloId] ?? 0) + 1;
+    let ganadas = { reto: 0, perfecto: 0, total: 0 };
+    if (nota.aprobado) {
+      await fuenteDeMuestra.sumarProgreso({ leccionesTerminadas: [], medallas: [moduloId] });
+      const posibles = gotasDelReto(nota, numero);
+      const reto = sumarGotas(`reto|${moduloId}`, posibles.reto) ? posibles.reto : 0;
+      const perfecto = posibles.perfecto > 0 && sumarGotas(`reto_perfecto|${moduloId}`, posibles.perfecto) ? posibles.perfecto : 0;
+      ganadas = { reto, perfecto, total: reto + perfecto };
+    }
+    rondasDeReto = { ...rondasDeReto, [moduloId]: numero };
+    const refs = [moduloId, ...modulo.lecciones.map((l) => l.id)];
+    const gotasDelModulo = [...movimientosDeGotas.entries()].filter(([clave]) => refs.includes(clave.split('|')[1]!)).reduce((t, [, g]) => t + g, 0);
+    return { ...nota, ronda: numero, ganadas, gotasDelModulo, estado: estadoDeGotas(), progreso: progresoGuardado };
+  },
+  checklists: async () => checklistsGuardadas,
+  guardarChecklist: async (id) => {
+    if (!checklistsGuardadas.some((c) => c.id === id)) checklistsGuardadas = [...checklistsGuardadas, { id, guardadaEn: new Date().toISOString() }];
+    return checklistsGuardadas;
+  },
   crearDecision: async (pregunta) => ({ id: `demo-${Date.now()}`, pregunta, documentos: [], caminoElegido: null, motivos: [], nota: null, creadaEn: new Date().toISOString() }),
   conversar: async (_id, _mensaje, _historial, _docs, alEvento) => {
     for (const palabra of RESPUESTA_DEMO.split(/(?<= )/)) {
@@ -215,6 +247,8 @@ export function reiniciarMuestra() {
   eventosRegistrados = [];
   movimientosDeGotas = new Map();
   diasActivos = [];
+  rondasDeReto = {};
+  checklistsGuardadas = [];
 }
 
 /** Lo que el desprendible le enseña a Luca del perfil. */

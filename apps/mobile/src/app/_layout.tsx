@@ -159,6 +159,8 @@ function Pantallas() {
       <Stack.Screen name="(pestanas)" options={{ animation: 'fade' }} />
       <Stack.Screen name="modulo/[id]" />
       <Stack.Screen name="leccion/[modulo]/[leccion]" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+      <Stack.Screen name="reto/[modulo]" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+      <Stack.Screen name="cierre/[modulo]" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="prima" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
       <Stack.Screen name="documento/[id]" />
       <Stack.Screen name="decision/index" />
