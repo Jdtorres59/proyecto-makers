@@ -2,7 +2,15 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 13 de diciembre de 2026 (Módulo 0 publicado y arreglo de enero).
+Última actualización: 13 de diciembre de 2026 (Módulo 0 sin preguntas de memoria).
+
+## Módulo 0 sin preguntas de memoria (13 de diciembre de 2026)
+
+- Lección 1: se quitó "¿cuánto le queda?"; después de clasificar, una idea muestra la cuenta ($964.000 en el ejemplo de hoy).
+- Lección 2: la pregunta de domicilios trae cantidad y precio, y va antes de clasificar.
+- Lección 5: la pregunta del almuerzo repite el precio de hoy.
+- La lección 1 ahora da menos gotas (un ejercicio calificado en vez de dos). Las pruebas de gotas de la API usan la lección 2.
+- Verificado en el simulador (lecciones 1 y 2). Llega a los teléfonos con actualización OTA, sin build nuevo.
 
 ## Política de datos y prueba abierta de TestFlight (13 de diciembre de 2026)
 

@@ -2,6 +2,10 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-13 · Preguntas sin memoria en las lecciones
+
+**Una pregunta de estimar trae en su texto todas las cifras que necesita; una cuenta que es solo sumar o restar lo ya mostrado se revela, no se pregunta.** Juan David revisó el Módulo 0 y vio que "¿cuánto le queda?" (lección 1) y "¿cuánto suman sus domicilios en un año?" (lección 2) pedían recordar montos de pantallas anteriores. La lección 1 ahora muestra la cuenta (entra, se va en lo fijo y en lo que cambia, queda) después de clasificar. La pregunta de la lección 2 dice cuántos domicilios y cuánto cuesta cada uno, y va antes de clasificar. La de la lección 5 repite el precio de hoy. El modelo es la lección 3 (interés compuesto): la pregunta tiene sus datos y lo que se predice es una intuición. `contenido.test.ts` exige que cada estimar del Módulo 0 lleve una cifra en la pregunta. Lo haría cambiar que las pruebas con personas muestren que recordar sí ayuda.
+
 ## 2026-12-13 · Enero sin salario mínimo cargado
 
 **Si falta el salario mínimo del año, la app no se cae: las cifras de ejemplo usan el último año cargado y las cifras de la persona salen sin monto.** El 1 de enero de 2027 `modulosPara` lanzaba al importar, porque las cifras de Valentina leen el salario mínimo y el de 2027 sale por decreto a fin de diciembre. `fechaConNormas` (conocimiento) da la última fecha con salario mínimo, y solo la usan los ejemplos de los módulos 0 y 1. `eventosDePlata` da las fechas sin montos y el aviso de auxilio del módulo 2 no aparece. Ningún cálculo de la persona usa una norma de otro año (regla 4). La prueba de `normas.test.ts` sigue rompiendo el CI cuando una norma vence, así que el equipo se entera igual; esto solo evita que la app publicada se caiga mientras alguien verifica el decreto. Lo haría cambiar tener un proceso que cargue las normas antes del 1 de enero.
