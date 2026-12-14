@@ -123,13 +123,17 @@ describe("módulo 0: lo básico", () => {
   test("estimar dentro del rango y con extremos sobre la grilla del paso", () => {
     const estimar = pasos.filter((p) => p.tipo === "estimar");
     // Las respuestas de interés compuesto e inflación no son redondas: la app dice cuánto se alejó la apuesta.
-    expect(estimar.map((p) => p.respuesta)).toEqual([964_000, 3_600_000, 19_986_386, 22_973]);
+    expect(estimar.map((p) => p.respuesta)).toEqual([3_600_000, 19_986_386, 22_973]);
     for (const p of estimar) {
       expect(p.respuesta).toBeGreaterThanOrEqual(p.min);
       expect(p.respuesta).toBeLessThanOrEqual(p.max);
       expect(p.min % p.paso).toBe(0);
       expect(p.max % p.paso).toBe(0);
     }
+  });
+
+  test("cada estimar trae sus cifras: no pide recordar montos de pasos anteriores", () => {
+    for (const p of pasos) if (p.tipo === "estimar") expect(p.pregunta).toMatch(/\$\d/);
   });
 
   test("cada simular es válido y su pregunta no adelanta el resultado", () => {
