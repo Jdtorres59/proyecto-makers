@@ -23,7 +23,7 @@ Rama `claude/m1-publicar-13`, cortada de `v1` después de fusionar #18, #20, #19
   - El aviso de retención de la calculadora (137,5 UVT, unos $7.200.000) no se verificó con un liquidador.
   - No hubo revisión legal ligera de los textos de descuentos con autorización.
   - No se probó el tono con personas del perfil.
-- **`makers-dev`, antes de desplegar la API o publicar una actualización de la app**: aplicar `20261212000000_gamificacion.sql` y `20261213000000_reto_y_checklists.sql`, revisar los avisos de seguridad y limpiar los datos de prueba de `desprendible`. Esta sesión no tiene acceso a Supabase. El plan está en el PR #27.
+- **`makers-dev`, hecho el 14 de diciembre**: aplicadas `20261212000000_gamificacion.sql`, `20261213000000_reto_y_checklists.sql` y `20261214000000_sin_truncate.sql` (quita TRUNCATE a `anon` y `authenticated` en las 11 tablas de antes). No había datos de prueba de `desprendible` que limpiar (0 medallas, 0 eventos, 0 `drop_movements`). Avisos que quedan: la protección de contraseñas filtradas de Auth está apagada (se prende en el panel de Supabase) y 9 índices sin uso (normal sin tráfico). Falta desplegar la API nueva.
 
 Verificado: `pnpm typecheck` limpio, `pnpm test` 188 de 188, `pnpm eval` 7 de 7 y `expo lint` sin errores.
 
