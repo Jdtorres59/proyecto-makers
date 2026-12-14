@@ -327,7 +327,7 @@ test("CORS: solo los orígenes permitidos, y la consulta previa no exige sesión
   expect(r.headers.get("Access-Control-Allow-Origin")).toBe("https://luca.example");
 });
 
-// m0-flujo: 0 idea, 1 clasificar (2 o más tarjetas), 2 estimar, 3 idea, 4 regla. Se califican el 1 y el 2.
+// m0-necesidad-gusto: 0 idea, 1 estimar, 2 clasificar (2 o más tarjetas), 3 comparar, 4 regla. Se califican el 1 y el 2.
 const terminar = (pedir: ReturnType<typeof preparar>["pedir"], leccion: string, respuestas: unknown[], token = "bueno") =>
   pedir(`/lecciones/${leccion}/terminar`, "POST", { respuestas }, token);
 
@@ -339,27 +339,27 @@ test("gotas: en 0 al empezar, con el agua en 0", async () => {
 test("terminar una lección: suma las gotas de core, la marca terminada y cuenta para la racha de hoy", async () => {
   const { pedir } = preparar();
   const respuestas = [
-    { paso: 1, bien: true, intento: 1 },
-    { paso: 1, bien: false, intento: 2 }, // un fallo en clasificar: ese paso da 5
-    { paso: 1, bien: true, intento: 3 },
-    { paso: 2, bien: true, intento: 1 }, // estimar a la primera: 10
-    { paso: 3, bien: true, intento: 1 }, // una idea no se califica: no cuenta
+    { paso: 2, bien: true, intento: 1 },
+    { paso: 2, bien: false, intento: 2 }, // un fallo en clasificar: ese paso da 5
+    { paso: 2, bien: true, intento: 3 },
+    { paso: 1, bien: true, intento: 1 }, // estimar a la primera: 10
+    { paso: 3, bien: true, intento: 1 }, // comparar no se califica: no cuenta
   ];
-  const r = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", respuestas)).json());
+  const r = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-necesidad-gusto", respuestas)).json());
   expect(r).toEqual({
     ganadas: { pasos: 15, leccion: 20, total: 35 },
     primeraVez: true,
     estado: { gotas: 35, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } },
-    progreso: { leccionesTerminadas: ["m0-flujo"], medallas: [] },
+    progreso: { leccionesTerminadas: ["m0-necesidad-gusto"], medallas: [] },
   });
-  expect(await (await pedir("/progreso")).json()).toEqual({ leccionesTerminadas: ["m0-flujo"], medallas: [] });
+  expect(await (await pedir("/progreso")).json()).toEqual({ leccionesTerminadas: ["m0-necesidad-gusto"], medallas: [] });
 });
 
 test("repetir una lección o reintentar la llamada no suma dos veces; la racha del día cuenta una vez", async () => {
   const { pedir } = preparar();
   const todoBien = [{ paso: 1, bien: true, intento: 1 }, { paso: 2, bien: true, intento: 1 }];
-  expect((await (await terminar(pedir, "m0-flujo", todoBien)).json()).ganadas.total).toBe(40);
-  const otra = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", todoBien)).json());
+  expect((await (await terminar(pedir, "m0-necesidad-gusto", todoBien)).json()).ganadas.total).toBe(40);
+  const otra = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-necesidad-gusto", todoBien)).json());
   expect(otra).toMatchObject({ ganadas: { pasos: 0, leccion: 0, total: 0 }, primeraVez: false, estado: { gotas: 40, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } } });
   // Otra lección el mismo día: más gotas, la misma racha.
   const segunda = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-cobra", [{ paso: 1, bien: true, intento: 1 }])).json());
@@ -368,16 +368,16 @@ test("repetir una lección o reintentar la llamada no suma dos veces; la racha d
 
 test("equivocarse no cuesta gotas: con todo fallado la lección igual da las suyas", async () => {
   const { pedir } = preparar();
-  const r = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-flujo", [{ paso: 2, bien: false, intento: 1 }, { paso: 1, bien: false, intento: 1 }, { paso: 1, bien: false, intento: 2 }, { paso: 1, bien: true, intento: 3 }])).json());
+  const r = ResultadoDeLeccion.parse(await (await terminar(pedir, "m0-necesidad-gusto", [{ paso: 1, bien: false, intento: 1 }, { paso: 2, bien: false, intento: 1 }, { paso: 2, bien: false, intento: 2 }, { paso: 2, bien: true, intento: 3 }])).json());
   expect(r.ganadas).toEqual({ pasos: 0, leccion: 20, total: 20 });
 });
 
 test("no se pueden inventar gotas: lo más es 10 por paso calificado y la lección debe existir", async () => {
   const { pedir } = preparar();
   const inventadas = Array.from({ length: 50 }, (_, i) => ({ paso: i % 5, bien: true, intento: 1 }));
-  expect((await (await terminar(pedir, "m0-flujo", inventadas)).json()).ganadas.total).toBe(40);
+  expect((await (await terminar(pedir, "m0-necesidad-gusto", inventadas)).json()).ganadas.total).toBe(40);
   expect((await terminar(pedir, "no-existe", [])).status).toBe(404);
-  expect((await terminar(pedir, "M0 FLUJO", [])).status).toBe(400);
+  expect((await terminar(pedir, "M0 NECESIDAD", [])).status).toBe(400);
   expect((await terminar(pedir, "m0-cobra", [{ paso: 1, bien: "si", intento: 1 }])).status).toBe(400);
   expect((await pedir("/lecciones/m0-cobra/terminar", "POST", {})).status).toBe(400);
 });

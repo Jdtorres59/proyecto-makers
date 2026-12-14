@@ -82,20 +82,17 @@ function flujo(neto: number): Leccion {
         tarjetas: GASTOS_VALENTINA.map((g) => ({ id: g.id, texto: g.texto, grupo: g.grupo, monto: g.monto })),
       },
       {
-        tipo: "estimar",
-        pregunta: `Le llegan ${formatearCOP(neto)} y paga todos esos gastos. ¿Cuánto le queda al final del mes?`,
-        min: 0,
-        max: neto,
-        paso: 1_000,
-        respuesta: queda,
-        cuenta: `Sus gastos suman ${formatearCOP(fijos + cambian)}: ${formatearCOP(fijos)} fijos y ${formatearCOP(cambian)} que cambian. ${formatearCOP(neto)} menos ${formatearCOP(fijos + cambian)} da ${formatearCOP(queda)}.`,
+        tipo: "idea",
+        titulo: `Le quedan ${formatearCOP(queda)}`,
+        texto: `Entran ${formatearCOP(neto)}. Se van ${formatearCOP(fijos)} en lo fijo y ${formatearCOP(cambian)} en lo que cambia. Al final del mes le quedan ${formatearCOP(queda)}.`,
+        tuyo: null,
       },
       {
         tipo: "idea",
         titulo: "La decisión está en lo que cambia",
         texto:
-          `Los gastos fijos suman ${formatearCOP(fijos)} y casi no se mueven de un mes a otro. Los que cambian suman ${formatearCOP(cambian)}, ` +
-          `y ahí está la decisión: cada peso que Valentina no gasta en mercado, salidas o domicilios se suma a los ${formatearCOP(queda)} que le quedan.`,
+          `Lo fijo casi no se mueve de un mes a otro. En lo que cambia está la decisión: ` +
+          `cada peso que Valentina no gasta en mercado, salidas o domicilios se suma a lo que le queda.`,
         tuyo: null,
       },
       { tipo: "regla", texto: "Lo que queda no es lo que sobra: es lo que decides." },
@@ -121,6 +118,15 @@ function necesidadGusto(): Leccion {
         tuyo: null,
       },
       {
+        tipo: "estimar",
+        pregunta: `${DOMICILIOS_AL_MES} domicilios al mes, de ${formatearCOP(PRECIO_DOMICILIO)} cada uno. ¿Cuánto crees que suman en un año?`,
+        min: 0,
+        max: techo(alAño * 1.5, 100_000),
+        paso: 100_000,
+        respuesta: alAño,
+        cuenta: `${DOMICILIOS_AL_MES} domicilios por ${formatearCOP(PRECIO_DOMICILIO)} son ${formatearCOP(alMes)} al mes. Por ${MESES_AL_AÑO} meses, ${formatearCOP(alAño)} al año.`,
+      },
+      {
         tipo: "clasificar",
         pregunta: "¿Valentina lo necesita o lo quiere?",
         grupos: [
@@ -134,15 +140,6 @@ function necesidadGusto(): Leccion {
           { id: "zapatos", texto: "Zapatos para el trabajo", grupo: "necesito" },
           { id: "suscripcion", texto: "Una suscripción que no usa", grupo: "quiero" },
         ],
-      },
-      {
-        tipo: "estimar",
-        pregunta: "¿Cuánto suman sus domicilios en un año?",
-        min: 0,
-        max: techo(alAño * 1.5, 100_000),
-        paso: 100_000,
-        respuesta: alAño,
-        cuenta: `${DOMICILIOS_AL_MES} domicilios por ${formatearCOP(PRECIO_DOMICILIO)} son ${formatearCOP(alMes)} al mes. Por ${MESES_AL_AÑO} meses, ${formatearCOP(alAño)} al año.`,
       },
       {
         tipo: "comparar",
@@ -295,7 +292,7 @@ function precios(): Leccion {
       },
       {
         tipo: "estimar",
-        pregunta: `¿Cuánto costará el mismo almuerzo en ${AÑOS_ALMUERZO} años?`,
+        pregunta: `El almuerzo que hoy cuesta ${formatearCOP(PRECIO_ALMUERZO)}, ¿cuánto costará en ${AÑOS_ALMUERZO} años?`,
         min: PRECIO_ALMUERZO,
         max: techo(almuerzoDespues * 1.3, 500),
         paso: 500,
