@@ -287,14 +287,15 @@ export function curvaDeSimular(paso: PasoSimular, fecha?: string): ({ valor: num
  * Lo próximo que le pasa a la plata de la persona desde hoy (incluido): el siguiente sueldo, prima,
  * intereses de cesantías, cesantías y la siguiente cuota de cada deuda con día de pago. Ordenado por fecha.
  * Prima y cesantías se proyectan al final del periodo, suponiendo que sigue en el mismo trabajo.
- * Si el salario da derecho a auxilio de transporte, los montos van en null: sin la norma del auxilio no se pueden calcular bien.
+ * Si el salario da derecho a auxilio de transporte, o si falta el salario mínimo del año, los montos van en null.
  */
 export function eventosDePlata(perfil: PerfilFinanciero, hoy: string): EventoDePlata[] {
   const eventos: EventoDePlata[] = [];
   const [año] = partes(hoy);
   const { salario, fechaIngreso, diaDePago } = perfil;
   // shortcut: sin la norma del auxilio de transporte no hay montos para salarios hasta 2 SMMLV; cargarla y sumarla.
-  const conMonto = salario !== null && !tieneAuxilioDeTransporte(salario, hoy);
+  // Sin salario mínimo del año (enero antes del decreto) tampoco hay montos: las fechas sí.
+  const conMonto = salario !== null && consultarNorma("smmlv", hoy) !== undefined && !tieneAuxilioDeTransporte(salario, hoy);
   const monto = (calcular: (s: Pesos) => Pesos) => (conMonto ? calcular(salario!) : null);
 
   /** La primera fecha con ese día del mes que cae en `desde` o después (este mes o el siguiente). */

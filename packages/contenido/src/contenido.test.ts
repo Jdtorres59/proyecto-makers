@@ -49,6 +49,11 @@ const perfil: PerfilFinanciero = {
   vivienda: "familia",
 };
 
+test("en enero, antes de cargar el salario mínimo del año, los módulos no se caen", () => {
+  expect(() => modulosPara(null, "2027-01-02")).not.toThrow();
+  expect(() => modulosPara(perfil, "2027-01-02")).not.toThrow();
+});
+
 describe("núcleo", () => {
   const modulos = modulosPara(null, HOY);
 
@@ -66,8 +71,9 @@ describe("núcleo", () => {
     }
   });
 
-  test("solo el Módulo 1 está publicado: lo revisó Juan José Gil el 12 de diciembre de 2026 (#13)", () => {
-    expect(modulos.filter((m) => m.publicado).map((m) => m.id)).toEqual(["desprendible"]);
+  // Módulo 1: lo revisó Juan José Gil el 12 de diciembre de 2026 (#13). Módulo 0: lo publicó Juan David el 14 de diciembre.
+  test("están publicados los módulos 0 y 1", () => {
+    expect(modulos.filter((m) => m.publicado).map((m) => m.id)).toEqual(["lo-basico", "desprendible"]);
   });
 
   test("MODULOS se arma con la fecha de hoy", () => {
@@ -90,7 +96,7 @@ describe("módulo 0: lo básico", () => {
   const pasos = m.lecciones.flatMap((l) => l.pasos);
 
   test("datos del módulo", () => {
-    expect(m).toMatchObject({ id: "lo-basico", orden: 0, portada: "00-lo-basico", medalla: "00-lo-basico", publicado: false });
+    expect(m).toMatchObject({ id: "lo-basico", orden: 0, portada: "00-lo-basico", medalla: "00-lo-basico", publicado: true });
   });
 
   test("seis lecciones con ids definitivos y su escena", () => {

@@ -1,10 +1,15 @@
 import { expect, test } from "vitest";
-import { consultarNorma, hoyEnColombia, NORMAS } from "./normas";
+import { consultarNorma, fechaConNormas, hoyEnColombia, NORMAS } from "./normas";
 
 test("consulta por clave y fecha", () => {
   expect(consultarNorma("smmlv", "2026-06-15")?.valor).toBe(1_750_905);
   expect(consultarNorma("smmlv", "2025-06-15")).toBeUndefined();
   expect(consultarNorma("no_existe")).toBeUndefined();
+});
+
+test("fechaConNormas: la misma fecha si hay salario mínimo, o el último día con uno", () => {
+  expect(fechaConNormas("2026-06-15")).toBe("2026-06-15");
+  expect(fechaConNormas("2027-01-02")).toBe("2026-12-31");
 });
 
 // Esta prueba falla a propósito cuando una norma se vence (por ejemplo, cada 1 de enero con el

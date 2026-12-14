@@ -2,6 +2,12 @@
 
 Una entrada corta por decisión: qué, por qué y qué la haría cambiar. Las nuevas van arriba.
 
+## 2026-12-13 · Enero sin salario mínimo cargado
+
+**Si falta el salario mínimo del año, la app no se cae: las cifras de ejemplo usan el último año cargado y las cifras de la persona salen sin monto.** El 1 de enero de 2027 `modulosPara` lanzaba al importar, porque las cifras de Valentina leen el salario mínimo y el de 2027 sale por decreto a fin de diciembre. `fechaConNormas` (conocimiento) da la última fecha con salario mínimo, y solo la usan los ejemplos de los módulos 0 y 1. `eventosDePlata` da las fechas sin montos y el aviso de auxilio del módulo 2 no aparece. Ningún cálculo de la persona usa una norma de otro año (regla 4). La prueba de `normas.test.ts` sigue rompiendo el CI cuando una norma vence, así que el equipo se entera igual; esto solo evita que la app publicada se caiga mientras alguien verifica el decreto. Lo haría cambiar tener un proceso que cargue las normas antes del 1 de enero.
+
+**El Módulo 0 se publicó el 13 de diciembre.** Lo pidió Juan David después de revisarlo en el simulador (las 6 lecciones, clasificar con movimiento reducido y el simulador de la lección 5). Falta probar el tono con personas del perfil.
+
 ## 2026-12-12 · Validación del Módulo 1 (#13)
 
 **La lección 1 dice "a tu cuenta" y no "a Nequi".** El documento usaba la marca como palabra local, pero la app no nombra entidades ni da por hecho a dónde llega la nómina (regla de IA 8, en espíritu). Lo decidió el equipo el 12 de diciembre.
