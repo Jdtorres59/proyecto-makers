@@ -4,6 +4,11 @@ Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente 
 
 Última actualización: 13 de diciembre de 2026 (Módulo 0 publicado y arreglo de enero).
 
+## Política de datos y prueba abierta de TestFlight (13 de diciembre de 2026)
+
+- **Política de datos** en `apps/mobile/public/privacidad.html`, servida en https://luca-demo-delta.vercel.app/privacidad. Responsable: Juan David Torres Casas. Es un borrador escrito con Claude y aprobado por Juan David, sin revisión legal. Si cambia lo que la app guarda o con quién lo comparte (Supabase, Vercel, Anthropic), hay que actualizarla.
+- **Build 6 de iPhone** (`production`, mismo fingerprint `fc875ff`) para la prueba externa de TestFlight con enlace público. El build 5 no existe: un intento falló al entrar a Apple después de subir el número.
+
 ## Módulo 0 publicado y arreglo de enero (13 de diciembre de 2026, PR #31)
 
 - **Módulo 0 "Lo básico" con `publicado: true`.** Revisado en el simulador: las 6 lecciones, clasificar con movimiento reducido (las tarjetas avanzan y las cajas suman), estimar y simular en la lección 5. La frase del colchón de la lección 5 ahora dice $1.000.000, la misma cifra del simulador.
