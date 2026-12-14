@@ -2,7 +2,7 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 12 de diciembre de 2026 (issue #13: Módulo 1 publicado tras la revisión de Juan José Gil).
+Última actualización: 13 de diciembre de 2026 (web y API publicadas desde `d0ae8bd`, con el Módulo 1).
 
 ## Módulo 1: validación y publicación (12 de diciembre de 2026, issue #13)
 
@@ -717,6 +717,8 @@ vercel link --yes --scope juan-david-torres-casas-projects --project luca-api &&
 **20 de noviembre de 2026:** web (`luca-demo`) publicada de nuevo desde `4e179c3` con la pasada final; la API no cambió. Verificado en https://luca-demo-delta.vercel.app a 375 px: favicon de Luca (no el de Expo), estilo de foco visible (`#luca-foco`) cargado, recorrido con "Probar sin cuenta" de login a inicio con "Lo que viene", consola sin errores y ninguna petición a la API ni a Supabase. Sin llamadas al modelo ni cuentas nuevas.
 
 **20 de noviembre de 2026, más tarde:** API (`luca-api`) publicada de nuevo desde `d11cf34`, que trae `DELETE /cuenta`. Juan David la autorizó en la sesión de despliegue, porque el clasificador de permisos la había bloqueado. El despliegue quedó en Ready, el alias `luca-api-flax.vercel.app` apunta a él y `/health` da 200. La ruta está en el `app.ts` de la copia que se subió. No se probó con un token real: sin sesión, cualquier ruta responde 401, así que esa prueba queda para el build 4. La web no se volvió a publicar y no tiene la pantalla de Configuración.
+
+**13 de diciembre de 2026:** web (`luca-demo`) y API (`luca-api`) publicadas de nuevo desde `d0ae8bd` (`v1` con las PR #23 a #28 de Juan José). Antes: 188 pruebas y 7 evals en verde, y las 6 migraciones del repo aplicadas en `makers-dev`. Verificado: `/health` da 200 con `anthropic`, `/perfil` sin token da 401, y en la web Aprender muestra el Módulo 1 "Tu desprendible" con 5 lecciones e Inicio las gotas y la racha, sin errores de consola. El Módulo 0 sigue sin publicar. No se recorrieron las lecciones del Módulo 1 en producción ni el ingreso con cuenta real. Las PR de quien no es dueño del espacio de Vercel solo generan vistas previas: producción la publica Juan David.
 
 **Gasto real en modelo:** dos llamadas, unos US$0,0013 en total.
 
