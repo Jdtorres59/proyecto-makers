@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { EventoDeUso, Leccion, Modulo, Paso, PerfilFinanciero } from "./esquemas";
+import { ChecklistGuardada, EventoDeUso, Leccion, Modulo, Paso, PerfilFinanciero, ResultadoDeReto, RetoSinLecciones, RondaDeReto, RondaEmpezada } from "./esquemas";
 
 test("un perfil vacío es válido: Luca empieza sin saber nada", () => {
   const vacio = { nombre: null, empresa: null, cargo: null, salario: null, diaDePago: null, fechaIngreso: null, deudas: [], meta: null, vivienda: null };
@@ -56,6 +56,38 @@ test("los eventos de uso que registra la app son válidos y los desconocidos no"
   }
   expect(() => EventoDeUso.parse({ name: "transicion_camino", properties: { camino: "otro" } })).toThrow();
   expect(() => EventoDeUso.parse({ name: "evento_inventado", properties: {} })).toThrow();
+});
+
+test("los eventos de medición del issue #10 validan su forma", () => {
+  const validos = [
+    { name: "leccion_terminada", properties: { modulo: "desprendible", leccion: "m1-neto", aciertos: 7, intentos: 9, segundos: 184, repetida: false } },
+    { name: "prediccion_neto", properties: { modulo: "desprendible", leccion: "m1-neto", predicho: 3_100_000, real: 3_312_000 } },
+    { name: "modulo_terminado", properties: { modulo: "lo-basico" } },
+    { name: "reto_terminado", properties: { modulo: "desprendible", aciertos: 4, de: 5, ronda: 1 } },
+    { name: "recomendacion_vista", properties: { modulo: "prima" } },
+    { name: "recomendacion_abierta", properties: { modulo: "prima" } },
+    { name: "microleccion_terminada", properties: { microleccion: "repaso-neto", modulo: "desprendible", aciertos: 2, intentos: 3, segundos: 40 } },
+  ];
+  for (const evento of validos) expect(EventoDeUso.parse(evento)).toEqual(evento);
+
+  const leccion = validos[0]!.properties;
+  for (const malo of [
+    { name: "leccion_terminada", properties: { ...leccion, aciertos: 10 } }, // más aciertos que intentos
+    { name: "leccion_terminada", properties: { ...leccion, segundos: -1 } },
+    { name: "leccion_terminada", properties: { ...leccion, intentos: 2.5 } },
+    { name: "leccion_terminada", properties: { modulo: "desprendible", leccion: "m1-neto", aciertos: 1, intentos: 1, segundos: 3 } }, // sin repetida
+    { name: "prediccion_neto", properties: { modulo: "desprendible", leccion: "m1-neto", predicho: "3100000", real: 3_312_000 } },
+    { name: "prediccion_neto", properties: { modulo: "desprendible", leccion: "m1-neto", predicho: 3_100_000.5, real: 3_312_000 } },
+    { name: "prediccion_neto", properties: { predicho: 3_100_000, real: 3_312_000 } },
+    { name: "modulo_terminado", properties: {} },
+    { name: "modulo_terminado", properties: { modulo: "" } },
+    { name: "reto_terminado", properties: { modulo: "desprendible", aciertos: 6, de: 5, ronda: 1 } },
+    { name: "reto_terminado", properties: { modulo: "desprendible", aciertos: 3, de: 5, ronda: 0 } },
+    { name: "recomendacion_abierta", properties: {} },
+    { name: "microleccion_terminada", properties: { microleccion: "repaso-neto", modulo: "desprendible", aciertos: 4, intentos: 3, segundos: 40 } },
+  ]) {
+    expect(() => EventoDeUso.parse(malo), JSON.stringify(malo)).toThrow();
+  }
 });
 
 test("clasificar acepta tres cajas (Tú / Tu empresa / Ambos) y no cuatro", () => {
@@ -160,9 +192,121 @@ test("simular con cálculo neto: deslizador en pesos de $1.500.000 a $8.000.000"
   expect(() => Paso.parse({ ...neto, parametros: { monto: 5 } })).toThrow();
 });
 
+test("simular neto con campo: la persona escribe su salario (lección 5, Tu neto)", () => {
+  const tuNeto = {
+    tipo: "simular",
+    pregunta: "Escribe tu salario bruto",
+    calculo: "neto",
+    parametros: {},
+    entrada: "campo",
+    variable: { etiqueta: "Tu salario bruto", min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 4_000_000 },
+    etiquetas: { base: "Bruto", resultado: "Te llega" },
+  };
+  expect(Paso.parse(tuNeto)).toEqual(tuNeto);
+  expect(Paso.parse({ ...tuNeto, entrada: "deslizador" })).toEqual({ ...tuNeto, entrada: "deslizador" });
+  expect(() => Paso.parse({ ...tuNeto, entrada: "teclado" })).toThrow();
+});
+
 test("una lección no cobra agua: costoAgua es 0 o no viene", () => {
   const leccion = { id: "m1-1", titulo: "Tu sueldo no es lo que te llega", minutos: 3, pasos: [{ tipo: "regla", texto: "El neto es lo que llega." }] };
   expect(Leccion.parse(leccion)).toEqual(leccion);
   expect(Leccion.parse({ ...leccion, costoAgua: 0 }).costoAgua).toBe(0);
   expect(() => Leccion.parse({ ...leccion, costoAgua: 5 })).toThrow();
+});
+
+test("clasificar acepta una explicación por tarjeta (Mito o realidad, Sí o No)", () => {
+  const mito = {
+    tipo: "clasificar",
+    pregunta: "¿Mito o realidad?",
+    grupos: [{ id: "mito", texto: "Mito" }, { id: "realidad", texto: "Realidad" }],
+    tarjetas: [
+      { id: "bruto", texto: "Lo del contrato es lo que me llega.", grupo: "mito", explicacion: "Eso es el bruto." },
+      { id: "devengado", texto: "Devengado es lo que ganas.", grupo: "realidad", explicacion: "Así se lee un desprendible." },
+    ],
+  };
+  expect(Paso.parse(mito)).toEqual(mito);
+  expect(() => Paso.parse({ ...mito, tarjetas: [{ ...mito.tarjetas[0], explicacion: "" }, mito.tarjetas[1]] })).toThrow();
+});
+
+test("estimar de predicción: textos por cercanía y revelación con gotas", () => {
+  const base = { tipo: "estimar", pregunta: "¿Cuánto te llega?", min: 3_000_000, max: 4_000_000, paso: 10_000, respuesta: 3_680_000, cuenta: "Te llegan $3.680.000." };
+  const cercania = { margen: 100_000, cerca: "¡Casi!", lejos: "Tranqui." };
+  const caida = { desde: 4_000_000, gotas: [{ texto: "Salud", monto: 160_000 }, { texto: "Pensión", monto: 160_000 }] };
+  const prediccion = { ...base, prediccion: true, cercania, caida };
+  expect(Paso.parse(prediccion)).toEqual(prediccion);
+  // cercania sin predicción no tiene sentido: un estimar calificado ya dice qué tan cerca quedó.
+  expect(() => Paso.parse({ ...base, cercania })).toThrow();
+  // Las gotas tienen que cuadrar: 4.000.000 − 160.000 − 150.000 no es 3.680.000.
+  expect(() => Paso.parse({ ...prediccion, caida: { ...caida, gotas: [caida.gotas[0], { texto: "Pensión", monto: 150_000 }] } })).toThrow();
+  expect(() => Paso.parse({ ...prediccion, cercania: { ...cercania, margen: 0 } })).toThrow();
+  expect(Paso.parse({ ...prediccion, cercania: { ...cercania, exacto: "¡Le pegaste!" } })).toBeTruthy();
+  // caida tampoco va en un estimar calificado.
+  expect(() => Paso.parse({ ...base, caida })).toThrow();
+  // A lo sumo 3 gotas (cuadrando con la respuesta).
+  const cuatro = { desde: 4_000_000, gotas: [80_000, 80_000, 80_000, 80_000].map((monto, i) => ({ texto: `G${i}`, monto })) };
+  expect(() => Paso.parse({ ...prediccion, caida: cuatro })).toThrow();
+  const tres = { desde: 4_000_000, gotas: [160_000, 80_000, 80_000].map((monto, i) => ({ texto: `G${i}`, monto })) };
+  expect(Paso.parse({ ...prediccion, caida: tres })).toBeTruthy();
+});
+
+test("checklist (lección 4): ítems con ids únicos y un id que la API acepta en la ruta", () => {
+  const lista = { tipo: "checklist", id: "m1-reviso-cada-mes", titulo: "5 cosas que reviso cada mes", texto: "Guárdala", items: [{ id: "dias", texto: "Los días pagados" }, { id: "neto", texto: "El neto" }] };
+  expect(Paso.parse(lista)).toEqual(lista);
+  expect(Paso.safeParse({ ...lista, items: [] }).success).toBe(false);
+  expect(Paso.safeParse({ ...lista, items: [lista.items[0], lista.items[0]] }).success).toBe(false);
+  expect(Paso.safeParse({ ...lista, id: "Con espacios" }).success).toBe(false);
+  expect(ChecklistGuardada.safeParse({ id: "m1-reviso-cada-mes", guardadaEn: "2026-12-12T15:00:00.000Z" }).success).toBe(true);
+});
+
+test("premium (lección 5): una tarjeta con título, texto y botón, que no hace nada", () => {
+  expect(Paso.safeParse({ tipo: "premium", titulo: "Sube tu desprendible", texto: "Lo leo contigo", boton: "Subir mi desprendible" }).success).toBe(true);
+  expect(Paso.safeParse({ tipo: "premium", titulo: "Sube tu desprendible", texto: "", boton: "Subir" }).success).toBe(false);
+});
+
+test("idea opcional, ordenar con cálculo al revelar y Tu neto que guarda el bruto", () => {
+  expect(Paso.safeParse({ tipo: "idea", titulo: "Recargos", texto: "…", tuyo: null, opcional: "Si trabajas en turnos" }).success).toBe(true);
+  const ordenar = {
+    tipo: "ordenar",
+    pregunta: "Ordena",
+    tarjetas: [{ id: "a", texto: "A", detalle: "A − 8 %" }, { id: "b", texto: "B" }],
+    ordenCorrecto: ["a", "b"],
+    siAcierta: "Eso",
+    siFalla: "Uy, casi.",
+  };
+  expect(Paso.parse(ordenar)).toEqual(ordenar);
+  const neto = {
+    tipo: "simular", pregunta: "Tu neto", calculo: "neto", parametros: {}, entrada: "campo", guardaEnPerfil: true,
+    variable: { etiqueta: "Salario bruto", min: 1_500_000, max: 8_000_000, paso: 50_000, inicial: 4_000_000 },
+    etiquetas: { base: "Salario bruto", resultado: "Te llega" },
+  };
+  expect(Paso.safeParse(neto).success).toBe(true);
+  // Solo el modo campo guarda: el deslizador de la lección 3 es para explorar.
+  expect(Paso.safeParse({ ...neto, entrada: "deslizador" }).success).toBe(false);
+  expect(Paso.safeParse({ ...neto, entrada: undefined }).success).toBe(false);
+});
+
+test("módulo con reto: preguntas de opción múltiple o Caza el error, y la ronda que manda la app", () => {
+  const om = { tipo: "opcion_multiple", pregunta: "¿?", opciones: [{ id: "a", texto: "A" }, { id: "b", texto: "B" }], correcta: "a", siAcierta: "Eso", siFalla: "Uy, casi." };
+  const modulo = {
+    id: "desprendible", orden: 1, capacidad: "E", titulo: "Tu desprendible", promesa: "…", portada: "01-desprendible", medalla: "01-desprendible", publicado: false,
+    lecciones: [{ id: "m1-a", titulo: "A", minutos: 3, pasos: [{ tipo: "regla", texto: "x" }] }],
+    reto: { titulo: "Tu primer desprendible", minutos: 3, aprobarCon: 1, preguntas: [{ id: "q1", paso: om }] },
+    cierre: "¡Mira!",
+  };
+  expect(Modulo.parse(modulo).reto!.preguntas).toHaveLength(1);
+  expect(Modulo.safeParse({ ...modulo, reto: { ...modulo.reto, aprobarCon: 2 } }).success).toBe(false);
+  expect(Modulo.safeParse({ ...modulo, reto: { ...modulo.reto, preguntas: [{ id: "q1", paso: { tipo: "idea", titulo: "x", texto: "y", tuyo: null } }] } }).success).toBe(false);
+  expect(RondaDeReto.safeParse({ respuestas: [{ pregunta: "q1", respuesta: "a" }] }).success).toBe(true);
+  // La app ya no manda cuántos acertó: solo las respuestas.
+  expect(RondaDeReto.safeParse({ aciertos: 5, de: 5 }).success).toBe(false);
+  expect(RondaDeReto.safeParse({ respuestas: [] }).success).toBe(false);
+  expect(RondaEmpezada.safeParse({ ronda: 1 }).success).toBe(true);
+  expect(RondaEmpezada.safeParse({ ronda: 0 }).success).toBe(false);
+  expect(RetoSinLecciones.safeParse({ error: "x", faltan: ["m1-tu-neto"] }).success).toBe(true);
+  expect(RetoSinLecciones.safeParse({ error: "x", faltan: [] }).success).toBe(false);
+  const resultado = {
+    aprobado: true, aciertos: 4, de: 5, ronda: 1, falladas: ["q3"], ganadas: { reto: 50, perfecto: 0, total: 50 }, gotasDelModulo: 170,
+    estado: { gotas: 170, agua: 0, racha: { actual: 1, mejor: 1, hoy: true } }, progreso: { leccionesTerminadas: [], medallas: ["desprendible"] },
+  };
+  expect(ResultadoDeReto.parse(resultado)).toEqual(resultado);
 });

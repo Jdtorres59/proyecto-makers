@@ -2,7 +2,30 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 11 de diciembre de 2026 (issue #3: ejercicios nuevos del Módulo 1 en core; UX, stickers y fuente de acento del Módulo 0).
+Última actualización: 13 de diciembre de 2026 (web y API publicadas desde `d0ae8bd`, con el Módulo 1).
+
+## Módulo 1: validación y publicación (12 de diciembre de 2026, issue #13)
+
+Rama `claude/m1-publicar-13`, cortada de `v1` después de fusionar #18, #20, #19, #23, #24, #25 y #26.
+
+**Publicado: `desprendible` tiene `publicado: true`.** Lo revisó Juan José Gil (JuanJo) el 12 de diciembre de 2026.
+
+- **"Nequi"**: la pregunta de la lección 1 dice "¿Cuánto crees que te llega de verdad a tu cuenta cada mes?". Decisión del equipo.
+- **Normas verificadas por Juan José Gil el 12 de diciembre**:
+  - `cotizacion_pension_total` (16 %): `aportesDePension` la lee de ahí.
+  - `retencion_umbral_uvt` (95 UVT, art. 383 del Estatuto Tributario): `umbralRetencion` y el texto de la lección 3 la leen de ahí. `Norma.unidad` acepta ahora `"uvt"`.
+  - `CIFRAS_SIN_VERIFICAR` queda vacía. La prueba sigue en `contenido.test.ts` para las cifras que vengan.
+- **Ya verificadas antes**: salario mínimo, auxilio y UVT 2026 (11 de diciembre).
+- **Reforma pensional**: la lección 2 no explica fondos ni regímenes. Según la nota de `conocimiento`, la Ley 2381 de 2024 mantiene el 16 % y rige desde el 1 de abril de 2027; revisar al cargar 2027.
+- **Comprobado en la web** ("Probar sin cuenta", con el interruptor de desarrollo apagado): en Aprender solo "Tu desprendible" se abre, con sus 5 lecciones. Los demás dicen "Lo estamos escribiendo". Como el Módulo 2 no está publicado, el cierre muestra "muy pronto" en vez de "Ir al módulo 2".
+- **Quedó pendiente (se publicó a pedido de Juan José; si una revisión encuentra un error, se corrige o se vuelve a `publicado: false`)**:
+  - Los porcentajes de recargos no están verificados; la tarjeta opcional de la lección 4 sale sin ellos.
+  - El aviso de retención de la calculadora (137,5 UVT, unos $7.200.000) no se verificó con un liquidador.
+  - No hubo revisión legal ligera de los textos de descuentos con autorización.
+  - No se probó el tono con personas del perfil.
+- **`makers-dev`, hecho el 14 de diciembre**: aplicadas `20261212000000_gamificacion.sql`, `20261213000000_reto_y_checklists.sql` y `20261214000000_sin_truncate.sql` (quita TRUNCATE a `anon` y `authenticated` en las 11 tablas de antes). No había datos de prueba de `desprendible` que limpiar (0 medallas, 0 eventos, 0 `drop_movements`). Avisos que quedan: la protección de contraseñas filtradas de Auth está apagada (se prende en el panel de Supabase) y 9 índices sin uso (normal sin tráfico). Falta desplegar la API nueva.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 188 de 188, `pnpm eval` 7 de 7 y `expo lint` sin errores.
 
 ## Pendiente al 16 de noviembre de 2026
 
@@ -20,6 +43,308 @@ Módulo 0, 9 de diciembre: la propuesta está en `docs/ideas/11 - Modulo 0.md` (
 Módulo 0, diseño, 10 de diciembre (fusionado en `v1`): las 8 ilustraciones están en `apps/mobile/assets` (`escenas/m0-*`, `portadas/00-lo-basico`, `medallas/00-lo-basico`), con prompts en `docs/marca/direccion-1.0/fuente/modulo0.py` y hoja de contacto en `docs/marca/direccion-1.0/modulo0-hoja.webp`. La app ya los tenía en `assets.ts`. Como las escenas salieron casi cuadradas, la franja de la escena en la lección pasó de 0,42 a 0,6 del ancho y el panel solo tapa su borde de abajo (revisado en el simulador, claro y oscuro).
 
 Contenido: 1 de 12 módulos escrito (prima y cesantías). Los otros 11 se escriben en `packages/contenido`, cada persona en su rama desde `v1` y con PR hacia `v1`, tocando solo `packages/contenido` y `packages/conocimiento`. No se edita `packages/core/src/esquemas.ts` desde esas ramas.
+
+## Módulo 1: lecciones 4 y 5, reto final y cierre (12 de diciembre de 2026, issue #9)
+
+Rama `claude/m1-reto-cierre-9`, cortada de `claude/m1-lecciones-1-3-8` y con su último estado fusionado (candado `CIFRAS_SIN_VERIFICAR`, fichas cortas de Mito, `cercania.exacto`). Toca `packages/core`, `packages/contenido`, `apps/api`, `supabase/migrations`, `apps/mobile` (sin `assets`) y estos documentos. Fuente: `docs/ideas/12 - Modulo 1.md`, lecciones 4 y 5 y secciones 6 (reto) y 7 (cierre). El módulo sigue con `publicado: false` y ninguna lección tiene paso `accion`.
+
+**Pantallas**
+
+| Pantalla del documento | Qué quedó |
+|---|---|
+| L4 gancho | `idea` con la escena `escenas/m1-linea-por-linea` |
+| L4 desprendible ilustrado + "Toca dónde está…" | `tocar_zona` modo `ubicar`: Empresa Ejemplo S.A.S., zonas A (encabezado, período 1 al 30), B (devengados), C (deducciones), D (totales), 4 preguntas. La que falla vuelve al final de la ronda |
+| Tarjeta del IBC | `idea` |
+| Caza el error (3 desprendibles) | Intro + 3 `tocar_zona` modo `error`: salud al 5 % ($200.000, total $360.000, neto $3.640.000); $2.800.000 sin auxilio ($224.000, neto $2.576.000); fondo social que no aplica ($370.000, neto $3.630.000). Los totales cuadran con el error |
+| Bonus horas extras y recargos | `idea` con el chip "Opcional · Si trabajas en turnos". **Sin porcentajes** (regla 4 de IA): el texto con cifras espera la norma (ver "Para #13") |
+| "5 cosas que reviso cada mes" | Paso nuevo `checklist` (`m1-reviso-cada-mes`) con "Guardar en mi perfil". Los porcentajes salen de core. Guardar nunca bloquea la lección: si falla, se puede reintentar o seguir. Al guardar: "Quedó guardada en tu perfil." (no promete recordatorios) |
+| L4 cierre | `idea` |
+| L5 gancho | `idea` con la escena `escenas/m1-tu-neto` |
+| Ordena 3 ofertas por neto | `ordenar` A $3.500.000, B $3.600.000, C $3.900.000; orden correcto C, A, B. Al acertar, cada tarjeta muestra su cuenta (`detalle`) y Luca da las diferencias ($157.095 y $118.905) |
+| "Tu neto" | `simular` neto con `entrada: "campo"` y `guardaEnPerfil`, empieza en el salario del perfil o en $4.000.000. Burbuja "Este es tu punto de partida…" y, al seguir, `actualizarPerfil({ salario })`. Si ya había un salario y se escribe otro, pregunta "¿Cambio tu salario de $X a $Y?" ("Sí, cámbialo" / "No, déjalo") y solo lo cambia con el sí |
+| Bonus "Sube tu desprendible y lo leo contigo" | Paso nuevo `premium`: candado, sello "Premium · Pronto", botón punteado que no hace nada (sin opacidad, para no bajar el contraste). No bloquea |
+| L5 cierre | `idea`; al terminar, "Ir al reto final" |
+| Reto final (sección 6) | Pantalla `app/reto/[modulo].tsx`: intro, 5 preguntas (neto de $4.000.000, retención, auxilio con $3.000.000, caza el error de pensión, ofertas $3.450.000 contra $3.550.000), una respuesta por pregunta. Aprueba con 4. "Empezar el reto" abre la ronda en la API: salir a la mitad la gasta. Errores distintos: faltan lecciones ("Te falta terminar la lección N", con botón a ella), ronda ya cerrada o respuestas que no calzan ("Empezar otra ronda") y sin conexión ("Reintentar") |
+| Segunda ronda | "Uy, casi." con aciertos y umbral; "Otra ronda" con las mismas preguntas, primero las falladas (`ordenDeOtraRonda`). No quita gotas |
+| Cierre del módulo (sección 7) | Pantalla `app/cierre/[modulo].tsx`: la hoja (primera hoja si es el primer módulo del núcleo), "Aprobaste el reto con X de Y", el texto de cierre, resumen (gotas del módulo, insignia con su medalla y el neto: "Tu neto quedó guardado" solo si hay; "Sin guardar" sin salario; "Sin calcular" con un salario desde el límite del fondo de solidaridad), "Ir al módulo 2" solo si `moduloAbierto` (si no, "Lo que viene: prima y cesantías, muy pronto.") y "Volver al inicio". Sin la medalla redirige al módulo |
+
+En la pantalla del módulo, el reto aparece después de las lecciones: con borde punteado y candado hasta terminarlas; ganado, lleva al cierre. La medalla dice "Se gana al aprobar el reto final."
+
+**Cifras.** Nada a mano: constantes con nombre (`PERIODO`, `SALARIO_SIN_AUXILIO` $2.800.000, `OFERTA_C` $3.900.000, `SALARIO_RETO_AUXILIO` $3.000.000, `OFERTAS_RETO`, `APROBAR_RETO_CON` 4, `PUNTO_DE_ERROR` 1) y todo lo demás de core y conocimiento con la fecha. Los distractores del reto son expresiones comentadas: $3.840.000 = bruto − solo salud, $3.360.000 = bruto − el doble de descuentos, $4.000.000 = el bruto. La pensión equivocada del reto es `pctPension − PUNTO_DE_ERROR`. No hay cifras legales nuevas sin norma: `CIFRAS_SIN_VERIFICAR` queda igual (las lecciones nuevas usan 4 %, 8 %, el tope y el auxilio, que tienen norma).
+
+**Contratos** (`esquemas.ts`): `PasoChecklist`, `PasoPremium`, `idea.opcional`, `detalle` en las tarjetas de `ordenar` y `siAcierta`/`siFalla` en el paso, `guardaEnPerfil` en `simular` neto (solo con `campo`), `PreguntaDeReto` (opción múltiple o caza el error), `Reto { titulo, minutos, aprobarCon, preguntas }` con ids únicos y `aprobarCon` ≤ preguntas, `Modulo.reto` y `Modulo.cierre`, `RondaDeReto { respuestas }` (reemplaza a `RetoAprobado`), `ResultadoDeReto { aprobado, aciertos, de, ronda, falladas, ganadas, gotasDelModulo, estado, progreso }` y `ChecklistGuardada`. Todo con prueba en `esquemas.test.ts`.
+
+**Core**: `medallaConReto(modulo)` reemplaza a `medallaAlTerminarLecciones`; `calificarReto(reto, ronda)` (null si falta, sobra o se repite una respuesta); `respuestaDeRetoEsCorrecta`; `gotasDelReto(..., ronda)` (perfecto solo en la ronda 1); `ordenDeOtraRonda`; `netoDelPerfil(salario, fecha)` en cuentas.
+
+**API** (`apps/api/src/app.ts`):
+- `POST /retos/:id/empezar` (revisión): abre la ronda siguiente en `challenge_rounds` y devuelve `RondaEmpezada { ronda }`. La app la llama en "Empezar el reto" y "Otra ronda". Desde ahí la ronda cuenta: salir a la mitad la gasta.
+- `POST /retos/:id/aprobar` con `RondaDeReto`: 404 si el módulo no tiene reto; 400 si las respuestas no calzan con las preguntas; 409 sin ronda abierta (sin `/empezar`, o la última ya cerrada sin aprobar). **El servidor califica** con el contenido la última ronda abierta. Si aprueba: medalla, +50 (`reto`) y +20 (`reto_perfecto`) solo con 5 de 5 en la ronda 1, la primera que existe; idempotente por `drop_movements`. La ronda se cierra **antes** de sumar (update solo si `passed is null`): dos llamadas a la vez la califican una vez. Si la suma falla, el reintento encuentra la ronda cerrada y aprobada y suma lo que faltó con la calificación guardada.
+- Las dos exigen que **cada lección del módulo tenga su `drop_movements` de tipo `leccion`** (solo la API lo escribe, en `/lecciones/:id/terminar`), no `lesson_progress`, que se puede llenar con `POST /progreso`. El 409 trae `RetoSinLecciones { error, faltan }`. Caso borde: quien terminó lecciones antes de la migración de gotas (o cuando la suma falló y la app cayó a `POST /progreso`) no tiene esos movimientos; el reto le dice qué lección le falta y al repetirla se crean. Ningún usuario real hizo lecciones del Módulo 1 con la API vieja (el módulo no está publicado).
+- `POST /progreso` ignora las medallas de los módulos con reto (`medallaConReto`): solo las da `aprobar`.
+- `GET /checklists` y `POST /checklists/:id/guardar` (404 si el id no es un paso `checklist` del contenido; repetir no duplica).
+- `DELETE /yo` y `DELETE /cuenta` borran también `challenge_rounds` y `saved_checklists`.
+
+**Base** (`supabase/migrations/20261213000000_reto_y_checklists.sql`, **sin aplicar en `makers-dev`**; en la revisión se editó en lugar de crear otra porque no está aplicada en ningún entorno): `challenge_rounds` (user_id, module_id, round ≥ 1, total, required, correct y passed en null mientras está abierta, started_at, finished_at; `unique (user_id, module_id, round)`; un check exige "todo en null" o "cerrada con passed = (correct >= required)" y correct ≤ total) y `saved_checklists` (user_id, checklist_id con formato de id, saved_at; llave (user_id, checklist_id)). RLS activo, solo lectura del dueño (`(select auth.uid()) = user_id`), sin insert/update/delete/truncate/references/trigger para `anon` ni `authenticated`: escribe solo la API. **`medals`**: se quita la política "registrar mis medallas" y se revoca insert, update, truncate, references y trigger a `anon` y `authenticated`. La API escribe `medals` y `lesson_progress` con la llave secreta (salta RLS) y la app nunca inserta directo, así que nada se rompe. Probada en Postgres 16 local con copias de los scripts de prueba: las 5 migraciones aplican; la llave única rechaza otra ronda 1; los checks rechazan passed que no calza con correct, correct > total, cerrada a medias, ronda 0, umbral mayor que el total y un id de lista malo; cerrar dos veces la misma ronda actualiza 0 filas; cada usuario ve solo lo suyo y `anon` nada; insertar, actualizar y borrar rondas o listas y darse una medalla como `authenticated` o `anon` da "permission denied" (leer y borrar las medallas propias sigue); borrar el usuario de `auth.users` deja 0 filas. Hallazgo para el equipo: en las tablas de antes (`lesson_progress`, `decisions`, etc.) `anon` y `authenticated` conservan TRUNCATE, que salta RLS; aquí solo se quitó en `medals`.
+
+**App**: `pasos-checklist.tsx` (`Checklist`, `Premium`), `pregunta-reto.tsx`, `reto/[modulo].tsx`, `cierre/[modulo].tsx`; `calculadora-neto.tsx` con `inicial` y `alBruto`; la fuente de datos (`api.ts`, `muestra.ts`, `contexto.tsx`) con `empezarReto`, `aprobarReto` (devuelven `ok` o una `FallaDeReto`: lecciones, ronda, inválido o red, leída del código HTTP que ahora guarda `ProblemaLuca`), `checklists` y `guardarChecklist`. En modo demo todo se guarda en la muestra, que replica las rutas (rondas abiertas y cerradas, lecciones por gotas, medallas de `/progreso`, ids de lista, mismos códigos de error). Si la persona ya salió de la pantalla del reto cuando responde la API, no se la lleva al cierre. `retoTerminado(modulo, { aciertos, de, ronda })` se llama al terminar cada ronda, apruebe o no (si la API falla, con la ronda y la calificación locales).
+
+**Pruebas**: core (reto, rondas, `netoDelPerfil`, contratos), contenido (describe "lecciones 4 y 5, reto y cierre": cifras del documento y de los 3 desprendibles, recargos sin dígitos ni porcentajes, la lista, el orden y los netos de las ofertas, el reto contra core con `calificarReto` 5 de 5 y 3 de 5, el cierre y el módulo siguiente; las pruebas de tono ahora recorren también el reto), API (404/400/409 con `faltan`, lecciones marcadas con `/progreso` que no cuentan, aprobar sin empezar 409, `/progreso` sin la medalla, 5 de 5 a la primera +70 y repetir 0, 4 de 5 +50 y luego 5 de 5 0, 3 de 5 y ronda 2 sin perfecto, salir a la mitad y volver sin el extra, dos rondas a la vez y dos envíos a la vez que suman una vez, aislamiento y `DELETE /yo`, la suma que falla y el reintento que completa, listas y 401).
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 184 de 184 (12 archivos), `pnpm eval` 7 de 7, `expo lint` sin errores. En la web (`expo start --web` con variables ficticias, "Probar sin cuenta", Chromium a 390×844 ×2): el módulo entero en claro (L1 a L5 con fallas a propósito en ubicar, Caza el error y ordenar; reto con 3 de 5, "Uy, casi.", ronda 2 con las falladas primero y 5 de 5; cierre con 245 💧 y "50 de ellas por el reto"; "Ir al módulo 2" abre Prima y cesantías) y en oscuro (todo bien a la primera: 5 de 5 en la ronda 1, "70 de ellas por el reto", neto guardado $3.193.095 con $3.200.000). Consola sin errores ni avisos; eventos: `leccion_terminada` de las 5 lecciones, `modulo_terminado` al terminar la L5, `reto_terminado` con `{"aciertos":3,"de":5,"ronda":1}` y `{"aciertos":5,"de":5,"ronda":2}` en claro y `{"aciertos":5,"de":5,"ronda":1}` en oscuro. Capturas en `docs/arquitectura/capturas/issue-9/`.
+
+Verificado después de la revisión: `pnpm typecheck` limpio, `pnpm test` 188 de 188, `pnpm eval` 7 de 7, `expo lint` sin errores, migración en Postgres 16 local (arriba). En la web: claro, módulo entero sin fallas, reto con dos respuestas y salida por la X; al volver, "Ronda 2 · Pregunta 1 de 5", 5 de 5 con "50 de ellas por el reto" (sin el extra) y `reto_terminado` `{"aciertos":5,"de":5,"ronda":2}`; cierre con "Tu neto quedó guardado $3.680.000"; al rehacer la lección 5 con $3.200.000, "¿Cambio tu salario de $4.000.000 a $3.200.000?" y con "No, déjalo" el cierre sigue en $3.680.000. Oscuro, sin neto (campo vacío): 5 de 5 en la ronda 1, "70 de ellas por el reto", "Tu neto · Sin guardar" y la burbuja sin "Tu neto quedó guardado". Consola sin errores. Sin verificar en la web: "Sin calcular" (salario desde el límite del fondo de solidaridad), "muy pronto" sin el botón al módulo 2 (la demo ve borradores) y los avisos de 409/400/red del reto (cubiertos por las pruebas de API y la muestra).
+
+**Para #13 y el equipo**
+- **Recargos con porcentajes**, cuando haya norma verificada (nocturno, dominical y festivo, con su vigencia). Texto propuesto: "El recargo nocturno es del 35 % (de 7 p. m. a 6 a. m.). El trabajo en domingo o festivo se recarga 90 % desde el 1 de julio de 2026 y la ley lo sube al 100 % en 2027." Hoy la tarjeta lo dice sin cifras.
+- **Rondas con otros números**: la segunda ronda repite las mismas preguntas en otro orden. Variar las cifras queda para después.
+- **Aplicar la migración `20261213000000_reto_y_checklists.sql` en `makers-dev`** y revisar los avisos de seguridad, antes de desplegar la API nueva (sin las tablas, el reto y las listas fallan).
+- **Limpiar `makers-dev`** antes de medir: las filas de `medals` del módulo `desprendible`, los eventos `modulo_terminado` con `properties->>'modulo' = 'desprendible'` y los `drop_movements` de prueba guardados con la regla vieja (medalla al terminar las lecciones).
+- **`modulo_terminado` sigue significando "terminó las lecciones"**, no "aprobó el reto". Para medir quién aprueba está `reto_terminado` (y la medalla). Si el equipo quiere que `modulo_terminado` llegue con el reto, se cambia en la pantalla de lección y en el reto.
+- **Desbloquear el Módulo 2** no está modelado: "Ir al módulo 2" abre su pantalla, que hoy ya se puede abrir.
+- **Límite que queda: las respuestas correctas viajan en el bundle** (el contenido entero va en la app). Con `/empezar` ya no se puede repetir la ronda 1 saliendo antes del resultado, pero una app modificada puede leer las respuestas y sacar 5 de 5 en la ronda 1. Corregirlo exige servir el reto sin respuestas desde la API (y que la app pida la explicación de cada una después de responder). Queda para después.
+- **El 409 por lecciones mira `drop_movements`**, que escribe solo la API, pero `/lecciones/:id/terminar` lo llama la app con las respuestas que quiera: terminar una lección "a mano" sigue siendo posible, solo que ya no con `POST /progreso`.
+- **Reintento con `ganadas: 0`**: si la suma de gotas falla y el reintento completa, la respuesta de un tercer envío muestra `ganadas` en 0 aunque la persona sí las ganó antes. Se deja así.
+- **Medalla de la regla vieja**: quien la tenga sin ronda aprobada ve "Ya tienes la medalla. Termina las lecciones para completar el módulo." (ya no "Ya cumpliste la acción") y el reto como aprobado. Se arregla limpiando `makers-dev` (abajo).
+- Premium "Sube tu desprendible" es solo la tarjeta: la función no existe.
+
+## Módulo 1: lecciones 1 a 3 (12 de diciembre de 2026, issue #8)
+
+Rama `claude/m1-lecciones-1-3-8`, cortada de `claude/m1-eventos-10` (trae #4, #5, #6, #7 y #10). Toca `packages/contenido`, `packages/core` (contrato y cuentas), `apps/mobile` (pasos, sin `assets`) y estos documentos. Fuente: `docs/ideas/12 - Modulo 1.md`, el documento de Juan José (v1, 19 de noviembre de 2026) copiado tal cual. Las lecciones 4 y 5, el reto y el cierre del módulo son de #9.
+
+**Contenido** (`packages/contenido/src/modulos/01-desprendible.ts`). `desprendible(hoy)` arma el módulo con la fecha, como el Módulo 0; `modulosPara` lo llama con `hoy`. Sigue con `publicado: false` hasta #13 y sin paso `accion` (la medalla llega al terminar las lecciones, #7). Constantes con nombre: `BRUTO_EJEMPLO` ($4.000.000), el deslizador de la predicción ($3.000.000 a $4.000.000 de a $10.000), `MARGEN_BUEN_OJO` ($100.000), `FONDO_SOCIAL` ($50.000), la calculadora ($1.500.000 a $8.000.000 de a $50.000, empieza en $3.000.000), `SALARIO_CON_AUXILIO` ($2.600.000), `SALARIO_CON_SOLIDARIDAD` ($8.000.000) y `OFERTAS_COMPARADAS` ($3.500.000 y $3.600.000). Todo lo demás (neto, salud, pensión, 8 %, 12 %, 16 %, $480.000, $640.000, tope del auxilio, auxilio, 2 y 4 salarios mínimos, solidaridad, 95 UVT, el año, la regla del 92) sale de core y de conocimiento con la fecha.
+
+| Pantalla del documento | Paso |
+|---|---|
+| **`m1-cuanto-llega`** (escena `escenas/m1-cuanto-llega`, 4 min) | |
+| 1.1 Gancho | `idea` "Te ofrecen un trabajo" (con 💧) |
+| 1.2 Predicción y 1.3 Revelación | `estimar` con `prediccion: true`, `cercania` (¡Casi! / Tranqui) y `caida` (Salud y Pensión de $160.000 caen de $4.000.000). `cuenta`: "Te llegan $3.680.000. Por el camino se quedaron $320.000." |
+| 1.4 Bruto y neto | `idea` |
+| 1.5 La regla del 92 | `idea` "La regla del 92" |
+| 1.6 Mito o realidad (4) | `clasificar` Mito / Realidad con `explicacion` |
+| 1.7 Cierre | `idea` "Siguiente pregunta" (🌱, sin gotas ni raíz) |
+| **`m1-a-donde-van`** (escena `escenas/m1-a-donde-van`, 5 min) | |
+| 2.1 Gancho | `idea` "Sigamos la plata" |
+| 2.2 Salud, 2.3 Pensión, 2.4 Lo que pone la empresa | tres `idea` |
+| 2.5 Emparejar | `emparejar` de 3 columnas (Aporte, Destino, Para qué te sirve) |
+| 2.6 ¿Quién lo paga? | `clasificar` de 3 cajas |
+| 2.7 ¿Pueden descontarme esto? (3) | `clasificar` Sí / No con `explicacion` |
+| 2.8 Cierre | `idea` "Hay excepciones" |
+| **`m1-excepciones`** (escena `escenas/m1-excepciones`, 5 min) | |
+| 3.1 Gancho | `idea` "Tres excepciones" |
+| 3.2 Tarjetas que se voltean (3) | `voltear` (auxilio, solidaridad, retención) |
+| 3.3 Calculadora | `simular` con `calculo: "neto"` (el mensaje del escalón y el aviso de retención son de #6) |
+| 3.4 ¿Y si ganaras…? (4) | `clasificar` Sí / No con `explicacion` para los tres primeros y `opcion_multiple` para el de $3.500.000 frente a $3.600.000 |
+| 3.5 Cierre | `idea` "El bruto engaña" |
+
+La lección 2 no explica fondos ni regímenes: "Tu fondo de pensión" sale solo como destino del emparejar. Los cierres no dicen cuántas gotas (las pone el cierre de la app) ni hablan de raíces.
+
+**Contrato** (`packages/core/src/esquemas.ts`, pruebas en `esquemas.test.ts`):
+- `clasificar.tarjetas[].explicacion?`: el porqué, que la app dice al acertar y al fallar.
+- `estimar.cercania?: { margen, cerca, lejos }`, solo con `prediccion: true`.
+- `estimar.caida?: { desde, gotas: { texto, monto }[] }` (1 a 3 gotas); `desde` menos las gotas tiene que ser `respuesta`.
+
+**Core** (`cuentas.ts`, pruebas en `neto.test.ts`): `umbralSolidaridad` (4 SMMLV, ahora lo usa `aportesDelEmpleado`), `COTIZACION_PENSION_TOTAL` (16) y `aportesDePension` (trabajador, empresa, total y sus porcentajes), `UMBRAL_RETENCION_UVT` (95) y `umbralRetencion` ($4.975.530 en 2026), `textoDePrediccion`. **El 16 % y las 95 UVT no son normas de conocimiento y les falta verificación humana** (regla de IA 4): quedan para #13 con el resto de cifras antes de publicar. No se agregaron normas.
+
+**App** (`apps/mobile`, sin `assets`):
+- `clasificar` con `explicacion`: "Bien: Mito. [porqué]" al acertar; "Uy, casi. Fíjate: [porqué] Intenta con otra; esta vuelve al final." al fallar, y la tarjeta vuelve al fondo del mazo. La nota final conserva la explicación de la última tarjeta.
+- `estimar` de predicción: la nota suma el texto de `textoDePrediccion`. Con `caida`, antes de la respuesta va una tarjeta con "Lo que dice tu contrato", el bruto y las gotas que caen una tras otra (`gota-cae-1..3`, `useCuadros` y `CAE` de `gotas.tsx`, ahora exportados); el monto de cada gota aparece cuando toca el piso. La nota de Luca espera a que caigan, para que la pantalla no baje antes de verlas. Con "Reducir movimiento" se ve todo quieto y la nota sale de una. El lector de pantalla lee la tarjeta entera en una frase.
+- `emparejar`: elementos de una columna con el mismo texto son la misma respuesta (un solo botón; vale para cualquiera de las dos parejas).
+
+**Pruebas del módulo** (`contenido.test.ts`): ids, escenas y tipos de paso en el orden del documento; sin `accion` y con `medallaAlTerminarLecciones`; sin cifras escritas a mano (`textosConDigitos`); las cifras clave contra core; la predicción (rango, gotas, textos por cercanía); las respuestas de los quices contra core; emparejar y las 3 cajas; la calculadora (131 posiciones, $3.469.095 y $3.266.000 a cada lado del escalón); tono (nunca "incorrect", sin "usted" ni "vos", solo 💧 y 🌱 y máximo 2 por pantalla, pesos con puntos de miles, sin "+N gotas" ni "raíz", "Uy, casi." en `siFalla`); la lección 2 sin regímenes. La prueba de `simular` del Módulo 0 ahora deja fuera los de neto.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 156 de 156 (19 nuevas: 6 en core y 13 del Módulo 1 en contenido), `pnpm eval` 7 de 7 y `expo lint` sin errores (con Node 22 en la sesión; el repo pide 24 o 26). En la web (Chromium 390 × 844, escala 2, "Probar sin cuenta", Módulo 1 abierto con el interruptor de desarrollo), claro y oscuro: las tres lecciones seguidas, con la predicción en $3.600.000 ("¡Casi! Tenías buen ojo.") en claro y en $3.300.000 ("Tranqui…") en oscuro, un fallo a propósito en cada ejercicio (Mito o realidad, emparejar con la pareja gemela de "Tu fondo de pensión", las 3 cajas, Sí / No, el quiz y las ofertas), la calculadora cruzando el tope y el cierre del módulo con +25, +35 y +30 gotas, la primera hoja y "Desprendible desbloqueado". La consola, sin errores ni avisos:
+
+```
+[evento de muestra] modulo0_saltado {"leccion":"m0-flujo"}
+[evento de muestra] transicion_camino {"camino":"despues"}
+[evento de muestra] prediccion_neto {"modulo":"desprendible","leccion":"m1-cuanto-llega","predicho":3600000,"real":3680000}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"m1-cuanto-llega","aciertos":4,"intentos":5,"segundos":20,"repetida":false}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"m1-a-donde-van","aciertos":10,"intentos":13,"segundos":32,"repetida":false}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"m1-excepciones","aciertos":4,"intentos":6,"segundos":21,"repetida":false}
+[evento de muestra] modulo_terminado {"modulo":"desprendible"}
+```
+
+En oscuro, lo mismo con `"predicho":3300000`. Con movimiento reducido (oscuro, lección 1), las gotas aparecen quietas con su monto y la nota sale de una.
+
+Capturas en `docs/arquitectura/capturas/issue-8/` (9, en webp). Se probó con `expo start --web` y variables `EXPO_PUBLIC_*` ficticias; el servidor se detuvo al terminar.
+
+No verificado:
+- Simulador de iOS y Android (no hay en la sesión), VoiceOver y TalkBack, letra grande del sistema.
+- Las cifras de 2026 y los textos de derechos (fondo social, libranza) esperan la revisión de #13; el 16 % de pensión y las 95 UVT, además, la verificación de una persona.
+- "Nequi": resuelto en #13, ahora dice "a tu cuenta".
+- La API con estas lecciones contra Supabase real: las gotas se vieron con la fuente de muestra (mismas cuentas de core).
+
+### Ajustes de la revisión (12 de diciembre)
+
+- **Candado de publicación**: core exporta `CIFRAS_SIN_VERIFICAR` (`COTIZACION_PENSION_TOTAL` = 16 y `UMBRAL_RETENCION_UVT` = 95, con la clave de norma que les tocaría: `cotizacion_pension_total` y `retencion_umbral_uvt`). `contenido.test.ts` falla, nombrando #13, si `desprendible` pasa a `publicado: true` mientras alguna de esas claves no exista en `conocimiento`. Se comprobó con una copia temporal de la prueba con `publicado: true`: falla con el mensaje de #13. Cuando una persona cargue las normas, core debe leerlas de ahí y sacarlas de la lista.
+- **Mito o realidad y los Sí / No**: cuando las tarjetas traen `explicacion`, la ficha dentro de la caja muestra 2 renglones con puntos suspensivos (la etiqueta de la caja, para el lector de pantalla, sigue con la frase entera) y el aviso va a todo el ancho, alineado a la izquierda y en letra de cuerpo. Revisado en la web a 390 y 320 px, claro y oscuro (capturas 10 a 13). A 320 px una palabra larga ("Devengado") roza el borde de su ficha.
+- **Predicción exacta**: `cercania.exacto?`; con $3.680.000 justos Luca dice "¡Le pegaste! Tenías buen ojo." (antes, "justo eso. ¡Casi!"). `caida` también exige `prediccion: true`, y hay pruebas del máximo de 3 gotas.
+- **Contenido**: la tarjeta de retención del quiz calcula su caja (`netoDelMes` < `umbralRetencion` → "no"); la explicación de Realidad ya no lleva doble dos puntos. `GotaQueCae` usa la posición como `key`.
+
+**Para #9 y #13: limpiar la medalla y los eventos de prueba en `makers-dev`** (#9 cerró sin acceso a `makers-dev`: queda para #13, ver su sección). Con estas tres lecciones, la medalla "Desprendible desbloqueado" llega al terminar la lección 3 (regla de #7) y sale `modulo_terminado` con `{"modulo":"desprendible"}`. #9 mueve la medalla a "aprobar el reto" y agrega las lecciones 4 y 5, así que todo lo que se haya guardado antes en `makers-dev` queda mal: **borrar las filas de `medals` del módulo `desprendible` y los eventos `modulo_terminado` con `properties->>'modulo' = 'desprendible'`** (también los `drop_movements` de prueba, si los hay) antes de medir con la consulta del pitch. Lo hace quien cierre #9 o, a más tardar, #13 antes de publicar.
+
+**"Nequi" (resuelto el 12 de diciembre en #13).** El equipo decidió no nombrar la marca: la pregunta dice "a tu cuenta".
+
+## Módulo 1: eventos de uso (12 de diciembre de 2026, issue #10)
+
+Rama `claude/m1-eventos-10`, cortada de `claude/m1-gamificacion-7` (issue #7). Toca `packages/core`, `apps/mobile` (menos `assets`), `supabase/consultas` (carpeta nueva, sin migraciones) y estos documentos. No toca `packages/contenido`, `apps/mobile/assets` ni la API.
+
+**Contrato** (`EventoDeUso` en `packages/core/src/esquemas.ts`, prueba en `esquemas.test.ts` con válidos e inválidos). Todos van a `events` (name, properties). Plata en pesos enteros; conteos enteros no negativos.
+
+| Evento | Propiedades | Cuándo se dispara |
+|---|---|---|
+| `leccion_terminada` | `modulo`, `leccion`, `aciertos`, `intentos`, `segundos`, `repetida` | Cada vez que se toca "Terminar" en el último paso de cualquier lección, también al repasarla (`repetida: true`). En la lección de prueba de desarrollo, `modulo` es `prueba` |
+| `prediccion_neto` | `modulo`, `leccion`, `predicho`, `real` | Al tocar "Guardar mi predicción" en cualquier `estimar` con `prediccion: true` (no en los estimar calificados). `real` = `paso.respuesta`: el neto del ejemplo de la lección, no el de la persona. Un doble toque no lo manda dos veces (guarda con `useRef` en `pasos.tsx`) |
+| `modulo_terminado` | `modulo` | La primera vez que quedan terminadas todas las lecciones de un módulo, incluido el Módulo 0 (que además manda `modulo0_terminado`, que sigue igual). No depende de la medalla: en el Módulo 0, quien saltó lecciones no lo manda al terminar la sexta |
+| `reto_terminado` | `modulo`, `aciertos`, `de`, `ronda` | Lo llama el reto del issue #9 con `retoTerminado(modulo, { aciertos, de, ronda })` de `useLuca()`, al terminar cada ronda, apruebe o no. `ronda` es 1 la primera vez. Solo mide: no depende de la ruta del reto (que #7 quitó) y no suma gotas |
+| `recomendacion_vista` / `recomendacion_abierta` | `modulo` | Solo contrato (issue #11): se mostró / se tocó la recomendación de ese módulo |
+| `microleccion_terminada` | `microleccion`, `modulo`, `aciertos`, `intentos`, `segundos` | Solo contrato (issue #12): como `leccion_terminada`, para una microlección de repaso; `modulo` es el que repasa |
+
+Qué significa cada cifra de `leccion_terminada` (`medicionDeLeccion` y `segundosEntre` en `packages/core/src/medicion.ts`, con prueba):
+- `intentos`: todas las respuestas a pasos calificados (`pasoSeCalifica`), las mismas que la lección guarda para las gotas. En clasificar, emparejar y tocar zona cada pieza es una respuesta; en ordenar, cada orden completo.
+- `aciertos`: cuántas de esas respuestas fueron correctas (siempre ≤ `intentos`, el contrato lo exige).
+- `segundos`: desde que se abrió la pantalla de la lección hasta "Terminar", redondeado. Incluye el tiempo con la app en segundo plano.
+
+**App**:
+- `pasos.tsx`: `PasoVista` recibe `alPredecir(predicho)`, que el `estimar` de predicción llama al revelar. La lección arma `prediccion_neto`.
+- `leccion/[modulo]/[leccion].tsx`: guarda la hora de apertura y, al terminar, manda `leccion_terminada` y, si toca, `modulo_terminado`. Salen una sola vez, en el efecto de `terminada`, al tocar "Terminar": no esperan a `terminarLeccion` ni a `ganarMedalla` (que desde `581af0b` van en orden en `enviarCierre`), y reintentar el cierre tras un error no los repite. Si la API falla, el evento ya salió aunque la lección no quede guardada: mide lo que hizo la persona, no lo que guardó el servidor.
+- `contexto.tsx`: `registrarEvento` valida contra `EventoDeUso` antes de mandar (fuera de contrato: aviso en consola y no se manda) y no espera ni deja subir errores. `retoTerminado` para #9.
+- `lib/supabase.ts` (fuente real): inserta en `events` sin `user_id`, que sale de `auth.uid()` con la política "registrar mis eventos" de la migración base. Un error de Supabase o de red queda en `console.warn`; nunca lanza.
+- Fuente de muestra: escribe `[evento de muestra] nombre {propiedades}` en la consola (solo en desarrollo).
+
+**Consulta del pitch**: `supabase/consultas/pitch-modulo1.sql`, archivo para el editor SQL de Supabase (rol postgres), no vista ni migración (ver `decisiones.md`). Parámetros en el CTE `parametros`: `modulo` (por defecto `desprendible`), `desde` (fecha, null = todo), `excluir` (lista de `user_id`, p. ej. las cuentas del equipo; vacía por defecto) y `leccion_prediccion` (null = todas). Devuelve una fila:
+- `empezaron`: personas con al menos un `leccion_terminada` válido del módulo (no hay evento de abrir y `lesson_progress` no guarda el módulo). `terminaron`: personas con `modulo_terminado`. `pct_terminaron`: de las que empezaron, cuántas terminaron.
+- `lecciones_primera_vez`, `aciertos_por_leccion` (promedio), `pct_aciertos` (suma de aciertos ÷ suma de intentos), `minutos_mediana` y `minutos_promedio_hasta_1h`. Se toma el primer `leccion_terminada` con `repetida: false` por persona y lección (`distinct on`), porque dos teléfonos o un fallo de red seguido de volver a abrir pueden mandar dos.
+- `lecciones_con_prediccion`, `predicciones` (la primera de cada persona en cada lección), `diferencia_pesos` y `diferencia_pct` (promedio de predicho − real, con signo: negativo es que creían que el neto era menor), `desfase_pesos` y `desfase_pct` (sin signo) y `predijeron_menos`. **`real` es la respuesta del paso, el neto del ejemplo de la lección, no el neto de la persona**: la cifra dice qué tan lejos está la intuición de la gente del neto de un caso dado. Si `lecciones_con_prediccion` es mayor que 1, se fija `leccion_prediccion` para no mezclar preguntas distintas.
+- Las propiedades vienen del teléfono y cualquiera puede escribir lo que quiera en sus propias filas. Cada valor se lee con `jsonb_typeof` dentro de un `case` antes de convertir (`::numeric`, `::boolean`), así que un tipo raro, un negativo o más aciertos que intentos se ignoran en vez de tumbar la consulta.
+
+Corrida con datos FICTICIOS en Postgres 16 local, con el esquema `auth` mínimo y las cuatro migraciones:
+- `supabase/consultas/pitch-modulo1-datos-de-prueba.sql`: 5 personas inventadas. Una tiene solo Módulo 0 y la lección de prueba; además hay un repaso y una segunda predicción, que no deben contar.
+- Después, `pitch-modulo1-datos-raros.sql`: tipos raros (`"aciertos":"seis"`, `"repetida":"no"`, `segundos` negativo, más aciertos que intentos, `leccion` como lista, `predicho` como texto, `real` nulo o 0) y un `leccion_terminada` duplicado con `repetida: false`.
+
+La salida es la misma antes y después de los datos raros:
+
+```
+modulo                    | desprendible
+empezaron                 | 4
+terminaron                | 3
+pct_terminaron            | 75.0
+lecciones_primera_vez     | 7
+aciertos_por_leccion      | 5.9
+pct_aciertos              | 83.7
+minutos_mediana           | 3.5
+minutos_promedio_hasta_1h | 4.0
+lecciones_con_prediccion  | 1
+predicciones              | 4
+diferencia_pesos          | -262000
+diferencia_pct            | -7.9
+desfase_pesos             | 356000
+desfase_pct               | 10.7
+predijeron_menos          | 3
+```
+
+Coincide con lo calculado a mano en el encabezado del archivo de datos. Con `desde` = 2026-12-03 y Ana en `excluir`: empezaron 3, terminaron 2, 66,7 %, 5 lecciones, 83,3 % de aciertos, 3 predicciones con diferencia −212.000 (−6,4 %).
+
+En la misma corrida, como `authenticated` (Ana):
+- insertar un evento propio sin `user_id` funciona;
+- insertarlo a nombre de otra persona lo rechaza RLS;
+- la consulta solo la ve a ella (empezaron 1).
+
+`anon` ve 0 filas.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 137 de 137 (4 nuevas en core para #10; las otras 2 vienen de #7), `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web (Chromium 390 × 844, "Probar sin cuenta"), con un parche local de dos lecciones en `desprendible` que no se subió (el Módulo 1 no tiene lecciones en contenido), la consola mostró:
+
+```
+[evento de muestra] modulo0_saltado {"leccion":"m0-flujo"}
+[evento de muestra] transicion_camino {"camino":"despues"}
+[evento de muestra] prediccion_neto {"modulo":"desprendible","leccion":"parche-m1-a","predicho":2700000,"real":3312000}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"parche-m1-a","aciertos":1,"intentos":2,"segundos":7,"repetida":false}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"parche-m1-b","aciertos":1,"intentos":1,"segundos":3,"repetida":false}
+[evento de muestra] modulo_terminado {"modulo":"desprendible"}
+[evento de muestra] leccion_terminada {"modulo":"desprendible","leccion":"parche-m1-b","aciertos":1,"intentos":1,"segundos":3,"repetida":true}
+```
+
+Sin errores ni avisos en la consola; el cierre de lección (gotas, hoja, medalla) se vio igual que en #7. Después de la revisión se repitió el recorrido con dos clics seguidos en "Guardar mi predicción" (en el mismo tick): salió un solo `prediccion_neto` y los mismos 7 eventos.
+
+No verificado:
+- Los eventos en `events` de `makers-dev` (sin acceso a Supabase desde la sesión). La política de insert es la de la migración base, ya aplicada; esta tarea no agrega migraciones.
+- `modulo_terminado` del Módulo 0 en la web (hace falta recorrer las 6 lecciones); la regla es la misma que se vio con el Módulo 1.
+- La consulta en Supabase real y con los ids reales del Módulo 1, que aún no existen.
+- Teléfono (iOS, Android).
+
+Para #9: llamar `retoTerminado(modulo.id, { aciertos, de, ronda })` al terminar cada ronda; las gotas del reto van por la ruta que #9 cree en la API. Para #11 y #12: mandar los eventos con `registrarEvento` de `useLuca()`; ya están en el contrato.
+
+## Módulo 1: gotas, racha y primera hoja (12 de diciembre de 2026, issue #7)
+
+Rama `claude/m1-gamificacion-7`, cortada de `claude/m1-base`. Toca `packages/core`, `apps/api`, `supabase/migrations` (una nueva), `apps/mobile` (menos `assets`) y estos documentos. No toca `packages/contenido` ni `apps/mobile/assets`.
+
+**Cuentas** (`packages/core/src/gamificacion.ts`, con `gamificacion.test.ts`). Todo determinista; la app y la API llaman las mismas funciones.
+- `GOTAS`: `primerIntento` 10, `segundoIntento` 5, `leccion` 20, `reto` 50, `retoPerfecto` 20. Se ajustan solo ahí. `AGUA_INICIAL` = 0.
+- `pasoSeCalifica(paso)`: opción múltiple, ordenar, clasificar, emparejar, tocar zona y estimar (menos el de predicción). No dan gotas: idea, regla, acción, repartir, simular, voltear y la apuesta de comparar.
+- `gotasDelPaso(respuestas)`: el paso se resuelve en el intento `fallos + 1`, así que da 10 sin fallos, 5 con uno y 0 con más. En un paso de varias piezas (clasificar, emparejar, ubicar) cuentan los fallos de todas. Sin ningún acierto (un estimar lejos) da 0. Nunca resta.
+- `gotasDeLeccion(leccion, respuestas)` → `{ pasos, leccion, total }`. Ignora respuestas a pasos que no existen o no se califican, así que el techo es 10 por paso calificado más 20 (`gotasMaximasDeLeccion`).
+- `gotasDelReto({ aciertos, de })` → `{ reto: 50, perfecto: 20 si aciertos === de, total }`.
+- `calcularRacha(dias, hoy)` → `{ actual, mejor, hoy }`. Varias lecciones el mismo día cuentan una vez; si hoy no hay pero ayer sí, la racha sigue viva; un día entero sin lección la deja en 0. Ignora días después de hoy.
+- `INSIGNIAS`: `desprendible` → "Desprendible desbloqueado". Es también la lista explícita de módulos que dan su medalla al terminar las lecciones: `medallaAlTerminarLecciones(moduloId)`. Un módulo que no está ahí solo la da con su paso `accion`.
+
+**Contrato** (`esquemas.ts`): `RespuestaDePaso { paso, bien, intento }`, `LeccionTerminada { respuestas }`, `Racha`, `Gamificacion { gotas, agua, racha }`, `GotasDeLeccion`, `ResultadoDeLeccion { ganadas, primeraVez, estado, progreso }` (el progreso ya con la lección: la app lo une al suyo), `RetoAprobado { aciertos, de }`, `GotasDeReto`, `ResultadoDeReto { ganadas, estado }`. Los tres del reto quedan sin ruta hasta #9. No se tocó `EventoDeUso`.
+
+**Base** (`supabase/migrations/20261212000000_gamificacion.sql`, sin aplicar en `makers-dev`):
+- `drop_movements` (id, user_id, kind `leccion` | `reto` | `reto_perfecto`, ref, amount > 0, detail jsonb, created_at) con `unique (user_id, kind, ref)`: la clave hace idempotente la suma. `ref` es la lección o el módulo.
+- `activity_days` (user_id, day, created_at), llave (user_id, day): un día por persona.
+- `wallets` (user_id, drops_balance, water_balance en 0, updated_at). El saldo de gotas lo sube el trigger `drop_movements_sumar` (función `sumar_gotas`, `security definer`, `search_path` vacío, sin `execute` para nadie) en la misma transacción del movimiento.
+- RLS en las tres, con una sola política de lectura "solo el dueño". Insertar, cambiar y borrar está revocado para `anon` y `authenticated`: solo la API escribe (con la llave secreta). Si la app pudiera insertar, cualquiera se inventaría gotas.
+
+**API** (`apps/api/src/app.ts`, pruebas en `app.test.ts`):
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /gotas` | `Gamificacion`: saldo de gotas y agua, y la racha calculada con los días guardados y la fecha de hoy en Colombia |
+| `POST /lecciones/:id/terminar` | Cuerpo `LeccionTerminada`. Busca la lección en `@makers/contenido` (404 si no existe), calcula con `gotasDeLeccion`, guarda primero el día y la lección terminada y después suma el movimiento si no existía: si la suma falla, la lección no se pierde y reintentar es seguro. Devuelve `ResultadoDeLeccion` con el progreso; repetida o reintentada, `ganadas` en 0 y `primeraVez: false`. El día es el de Colombia en el servidor: una lección terminada a las 11:59 p. m. que llega después de medianoche cuenta para el día siguiente; la fecha del teléfono no se usa |
+
+**Sin ruta del reto hasta #9** (ya existe: ver la sección de #9, que la crea con estas validaciones y califica en el servidor). `POST /retos/:id/aprobar` se quitó: confiaba en `aciertos` y `de` del teléfono. Quedan `gotasDelReto`, su prueba y el contrato. Cuando #9 la cree, el servidor debe validar que el módulo tiene reto en `@makers/contenido`, que `de` es el número de preguntas de ese reto, que la persona terminó todas las lecciones del módulo y que `aciertos` pasa el umbral (4 de 5); si no, 400 o 409 sin gotas.
+
+`Dependencias.modulos()` da el contenido; en `index.ts` es un `import()` perezoso, para que una norma vencida tumbe solo estas rutas y no toda la API. `DELETE /yo` y `DELETE /cuenta` borran también `drop_movements`, `activity_days` y `wallets`. `leerDiasActivos` trae los 730 días más recientes (orden descendente): la racha actual siempre es exacta, la mejor racha puede quedarse corta para quien lleve más de dos años.
+
+**App**:
+- `components/respuesta.ts`: `Respuesta { bien, intento }` y `useResponder`. `PasoVista` recibe `alResponder` y cada paso calificado avisa cada respuesta (clasificar cada tarjeta, emparejar cada pareja completa, ubicar cada toque, Caza el error cada renglón nuevo, ordenar cada orden completo, estimar al revelar). La lección las guarda con su `paso`; el issue #10 puede sacar de ahí `aciertos` e `intentos`.
+- `components/gotas.tsx`: `ContadorGotas` (la gota SVG y el saldo; al subir rebota y suelta "+N"), `ContadorRacha` (🌱 y los días), `GotasGanadas` (la gota cae y salpica con `gota-cae-1..3`, "+N 💧", de dónde salió y la racha) y `HojaNueva` (brota con `hoja-brote-1..4` y queda `hoja`, girando desde el nacimiento). Con "Reducir movimiento" se ve el cuadro final, sin "+N".
+- **Inicio**: gotas y racha junto al avatar. **Lección**: el contador en la cabecera (en la bienvenida, junto a "Saltar"). Suma en vivo los pasos ya resueltos (el actual cuando deja seguir, así nunca baja) con `gotasDeLeccion`; el saldo de verdad llega de la API al terminar.
+- **Cierre de lección**: "+N 💧" con el desglose y la racha; si ya había dado sus gotas, "Esta lección ya te dio sus gotas. Repasarla igual cuenta para tu racha." Al terminar un módulo del núcleo, la hoja ("Tu primera hoja" si es el primero) y, si la medalla es nueva, el nombre de `INSIGNIAS` ("Desprendible desbloqueado") o el de siempre.
+- **Cierre mientras llega la respuesta**: "Contando tus gotas…" con un indicador. Si `POST /lecciones/:id/terminar` falla: "No pude sumar tus gotas de esta lección. Revisa tu conexión y vuelve a intentarlo: no se suman dos veces." con "Reintentar" (la suma es idempotente). El contador de la cabecera no baja sin explicación.
+- **Medalla al terminar las lecciones**: solo los módulos de `INSIGNIAS` (hoy el Módulo 1); la pantalla del módulo lo dice. La medalla se pide después de que `terminarLeccion` responde, para que su progreso no pise el de la lección.
+- `contexto.tsx`: `gamificacion`, `terminarLeccion(id, respuestas)` (async, devuelve el resultado o null) y `ganarMedalla` (async). El progreso que llega se une al que hay (nunca se reemplaza). Si `GET /gotas` falla, se entra en 0; si `POST /lecciones/:id/terminar` falla, la lección se guarda por `POST /progreso` como antes, sin gotas, y el cierre ofrece reintentar.
+- `ContadorGotas` y `GotasGanadas` dicen "1 gota" y "1 día" en singular, también al lector de pantalla. En la bienvenida, la cabecera (tajadas, contador y "Saltar") cabe a 320 px.
+- Demostración (`muestra.ts`): las mismas cuentas de core, en memoria, con la misma regla de una vez por lección.
+- Arreglo en la web: la medalla del cierre entraba con un `Keyframe` y quedaba con `position: absolute`, encima de su título. En la web entra sin animación.
+
+Verificado (primera entrega): `pnpm typecheck` limpio, `pnpm test` 131 de 131 (19 nuevas de core y 8 de la API), `pnpm eval` 7 de 7 y `expo lint` sin errores. La migración, en un Postgres 16 local con un esquema `auth` y `storage` mínimo y las cuatro migraciones en orden: saldo por trigger, idempotencia, `amount` negativo rechazado, aislamiento entre dos usuarios con `set role authenticated`, escritura denegada desde la app y `anon` sin filas. Recorrido en la web (Chromium a 390 × 844, "Probar sin cuenta"), claro, oscuro y oscuro con movimiento reducido: lección 1 del Módulo 0 con un fallo en clasificar (el contador sigue en 0 con "Uy, casi."; al terminar el paso, 5) y cierre con "+25 💧" y "Racha de 1 día"; Inicio con 25 y 1 día; las dos lecciones del Módulo 1 (+40 y +30), la primera hoja con la medalla "Desprendible desbloqueado"; repetir la lección 1 sin gotas; Inicio con 95. Consola sin errores. Capturas en `docs/arquitectura/capturas/issue-7/`. Como el Módulo 1 todavía no tiene lecciones en `packages/contenido`, el recorrido usó un parche local de dos lecciones que no se subió.
+
+Verificado (ajustes de la revisión): `pnpm typecheck` limpio, `pnpm test` 133 de 133 (nuevas: el orden de escritura con la suma que falla y el reintento, la ruta del reto en 404 y `medallaAlTerminarLecciones`; se quitó la del reto), `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web, el recorrido de arriba en claro (mismas cifras: 25, +40, +30, 95, consola sin errores) y el cierre con una fuente que falla una vez a propósito: "Contando tus gotas…", el error con "Reintentar" y, al reintentar, "+30 💧" con la racha. La cabecera de la bienvenida a 320 px. Captura nueva: `11-cierre-error-reintentar-claro.webp`.
+
+Límites conocidos:
+- Las lecciones terminadas antes de la migración no tienen movimiento: la próxima vez que se terminen dan sus gotas una vez.
+- La ruta no exige `publicado`: el Módulo 1 sigue en `publicado: false` hasta #13 y sus lecciones dan gotas igual.
+- Las respuestas por paso vienen del teléfono (ver `decisiones.md`); el techo es 10 por paso calificado más 20.
+
+No verificado:
+- La migración en `makers-dev` (sin acceso a Supabase desde la sesión) ni los avisos de seguridad de Supabase después de aplicarla. **Antes de desplegar la API nueva hay que aplicarla**: sin las tablas, `GET /gotas` falla (la app entra en 0) y `POST /lecciones/:id/terminar` falla (la app guarda la lección sin gotas).
+- Las rutas contra Supabase real (`index.ts`): el `upsert` con `ignoreDuplicates` y `.select()` que dice si se insertó se probó solo con el doble en memoria.
+- Simulador de iOS y Android, VoiceOver y TalkBack, letra grande del sistema en la cabecera de la lección (el contador le quita ancho a las tajadas).
+- El Módulo 1 de verdad: cuando el currículo escriba sus lecciones, revisar que ninguna tenga paso `accion` (o la medalla dejará de llegar al terminar) y que el cierre con hoja y medalla quepa en una pantalla.
+
+Para #9 (reto): crear la ruta con las validaciones de arriba y su llamada en la app; la propuesta es que la medalla del módulo llegue al aprobar el reto (ver `decisiones.md`). Para #10 (eventos): las respuestas por paso ya están en la pantalla de lección (`respuestas`); faltan los segundos.
+
+## Módulo 1: arte (11 de diciembre de 2026, issue #4)
+
+Solo toca `apps/mobile/assets`, `docs/marca` y `DESIGN.md`.
+
+- **5 escenas** en `apps/mobile/assets/escenas`, una por lección: `m1-cuanto-llega`, `m1-a-donde-van`, `m1-excepciones`, `m1-linea-por-linea`, `m1-tu-neto`. Son **provisionales**: salen de `docs/marca/direccion-1.0/fuente/modulo1.py componer`, que arma poses y objetos ya aprobados con las gotas y un gráfico del escalón en vector (`componer_m1.cjs`). Los prompts para generarlas con Codex, como las del Módulo 0, están en `modulo1.py` y en `prompts.md`. `lib/assets.ts` todavía no las nombra en `ESCENAS`: la app (#5 o quien escriba el contenido) las agrega y el contenido las pone en `Leccion.escena`.
+- **Gotas y primera hoja** en `apps/mobile/assets/grabado`, SVG con variante `-oscuro`: `gota`, `gota-cae-1` a `-3` (revelación de la lección 1), `hoja-brote-1` a `-4` (brote con el nacimiento fijo en (32, 60) del viewBox 64×64) y `hoja`. Salen de `vectores_m1.py`. La animación la hace la app (#7).
+- **Desprendible de Empresa Ejemplo S.A.S.**: componente `documento-zonas.tsx` de #5, no imagen. Datos y colores de las zonas A a D en la sección "Desprendible de ejemplo" de `DESIGN.md`; maqueta en `docs/marca/direccion-1.0/desprendible-ejemplo.webp`.
+- **Hoja de contacto** en claro y oscuro: `docs/marca/direccion-1.0/modulo1-hoja.webp` (`modulo1.py hoja`), con las escenas, los vectores, la maqueta y tres maquetas de la lección (franja de 0,6 del ancho y el panel encima, como en `[leccion].tsx`).
+
+No verificado: las escenas dentro de la app real (se revisaron en la maqueta de la hoja de contacto, no en el simulador), y el contraste de la tinta de las escenas en oscuro, que tiene el mismo límite que las del Módulo 0 (sin variante oscura).
 
 ## Módulo 1: neto con auxilio (11 de diciembre de 2026, issue #2)
 
@@ -48,13 +373,69 @@ Contrato para las pantallas (#5). Todo está en `packages/core/src/esquemas.ts`,
 
 - **Deslizador de `simular`**: a lo sumo 201 posiciones (`(max - min) / paso <= 200`), porque la curva calcula una por posición. $1.500.000 a $8.000.000 de a $50.000 son 131.
 
-Para #5, lo que hoy falla en `apps/mobile/src/components/pasos.tsx` cuando el contenido use lo nuevo:
+Para #5 (resuelto en la sección de arriba salvo `Simular` y `contenido.test.ts`, que son de #6), lo que fallaba en `apps/mobile/src/components/pasos.tsx`:
 - El `switch` de `PasoVista` no tiene `default` con `never`, así que tsc no avisa que faltan `voltear`, `emparejar` y `tocar_zona`.
 - `Clasificar` crea solo dos refs de caja (`cajaA`, `cajaB`): con tres cajas la tercera queda sin ref y `measure` falla. El aviso "Prueba en la otra caja" tampoco sirve con tres.
 - `Simular` siempre muestra el valor como años: con "neto" hay que mostrar pesos con `formatearCOP`.
 - En `contenido.test.ts`, la prueba de simular trata el valor como años en todo cálculo; separarla por `calculo` cuando haya un "neto" en contenido.
 
 Verificado: `pnpm typecheck` limpio (6 paquetes) y `pnpm test` con todo en verde salvo la norma de usura de siempre.
+
+## Módulo 1: la app pinta los ejercicios nuevos (11 de diciembre de 2026, issue #5)
+
+Rama `claude/project-thread-x4z6jr`, cortada de `v1`. Solo toca `apps/mobile` (menos `assets`) y este documento. No cambia `esquemas.ts`.
+
+- **Archivos**: `components/pasos-modulo1.tsx` (voltear, emparejar, tocar zona y Caza el error), `components/documento-zonas.tsx` (el documento con zonas, dibujado con tokens y no como imagen) y `components/nota.tsx` (la nota de Luca, que salió de `pasos.tsx`). En `pasos.tsx` cambian `Estimar`, `Clasificar` y el `switch`, que ahora tiene `default` con `never`: un tipo nuevo en core sin pantalla no compila. `Simular` no se tocó (es de #6).
+- **Tono al fallar**: todo empieza por "Uy, casi.", dice qué falló y cuál era la respuesta, y lo fallado vuelve al final de la ronda (la tarjeta al fondo del mazo en clasificar, el elemento al final en emparejar, la pregunta al final en "ubicar"). Nunca dice "incorrecto". El esquema no trae una explicación por tarjeta en clasificar ni por pareja en emparejar, así que la explicación es la respuesta correcta ("Va en Tu empresa", "Va así: Salud → EPS → Citas"). Si el contenido necesita un porqué, backend puede agregar un campo opcional `explicacion`.
+- **voltear**: se sigue cuando todas las tarjetas se voltearon una vez. **emparejar**: un elemento de la primera columna a la vez; su pareja se elige con botones en cada columna siguiente (no hay arrastre). **tocar_zona "ubicar"**: las zonas se ven como "Zona A, B…" hasta que se encuentran, para no regalar la respuesta; al tocar, Luca lee la `explicacion` de la zona tocada. **"error"**: cada renglón es un botón; el cazado se imprime en maíz y Luca dice `error.explicacion`. Colores de zona: A `linea`, B `verde`, C `maiz`, D `tajada` (acordados con #4, que los usa en su maqueta).
+- **clasificar con 3 cajas**: las cajas van una debajo de otra a todo el ancho (a lo ancho se cortaban las fichas). Cada tarjeta sigue con un botón por caja.
+- **estimar con `prediccion: true`**: el botón dice "Guardar mi predicción" y al revelar pone la predicción junto a la respuesta, sin visto ni "le pegaste". El valor vive solo en el paso; si una lección posterior lo necesita, hay que subirlo al reproductor.
+- **VoiceOver**: `accessibilityLiveRegion` solo funciona en Android, así que en iOS las notas, el fin de voltear y cada pregunta nueva de "ubicar" se anuncian con `AccessibilityInfo.announceForAccessibility`.
+- **Arreglo en la web (también afectaba al Módulo 0)**: Reanimated deja con `position: absolute` la vista que entra con un `Keyframe`, así que en la web la tarjeta de clasificar dejaba de ocupar su lugar y tapaba las cajas. En la web la tarjeta y las fichas entran sin animación.
+- **Escenas `m1-*`** agregadas a `ESCENAS` en `lib/assets.ts` (las dibuja #4, PR 18). Mientras no estén, se ve el marco grabado vacío.
+- **Lección de prueba**: suma seis pasos (predicción, 3 cajas, voltear, emparejar de 3 columnas, ubicar y Caza el error) sobre un desprendible ficticio de Empresa Ejemplo S.A.S. con las cifras de `netoConAuxilio`, nada a mano.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` todo en verde, `pnpm eval` 7 de 7 y `expo lint` sin errores. Recorrido completo en la web (Chromium a 390 × 844, "Probar sin cuenta", lección de prueba) en claro y en oscuro, con un fallo a propósito en cada ejercicio y un arrastre real a una caja. Capturas en `docs/arquitectura/capturas/modulo1/` (`apps/mobile/capturas` está en `.gitignore`).
+
+No verificado:
+- El simulador de iOS y Android: esta sesión no tiene simulador. Falta recorrer los seis pasos en Expo Go, sobre todo el arrastre a 3 cajas apiladas y el volteo.
+- VoiceOver y TalkBack reales.
+- Letra grande del sistema en los pasos nuevos.
+
+### Fusión con la UX del Módulo 0 (12 de diciembre, rama `claude/m1-base`)
+
+#20 se cortó de `v1` antes de #21 (UX del Módulo 0). Al fusionarlos se dejó todo lo de #21 y se sumó lo de #20:
+- **`Nota`** vive solo en `components/nota.tsx`, con lo de #21 (baja la pantalla con `useAlFinal`, cifras en negrilla con `conCifras`, verde si acierta, Luca de 60) y lo de #20 (`textoCasi`, anuncio a VoiceOver en iOS). `conCifras` se mudó ahí también; `pasos.tsx` lo reexporta. Nota nueva `neutra`: Luca "explica", sin verde ni gesto.
+- **`clasificar`**: la base es la de #21 (se toca la caja o se arrastra, la tarjeta vuela, puntos, aviso arriba de la tarjeta, montos y stickers). De #20: 2 o 3 cajas (tres van apiladas y siguen siendo botones, así que tocar la caja es la alternativa a arrastrar), lo fallado va al fondo del mazo con "Uy, casi." en el aviso, la tarjeta bloqueada mientras tiembla y sin `Keyframe` en la web (también el aviso y las fichas). Los botones por caja dentro de la tarjeta de #20 ya no existen: los reemplazan las cajas tocables de #21. Los nombres a mitad de frase pasan a minúscula solo en la primera letra, para no dañar siglas como "ARL".
+- **`estimar`**: el `veredicto` de #21 (dentro del 10 % cuenta como acierto) y, con `prediccion: true`, nada se califica: "Tu predicción" en la etiqueta, el botón "Guardar mi predicción", la tarjeta con la predicción junto a la respuesta y una nota neutra ("Predijiste…").
+
+Después se fusionó también #19 (calculadora de neto): la lección de prueba trae los pasos de los dos PR.
+
+Verificado el 12 de diciembre, con #18, #20 y #19 fusionados: `pnpm typecheck` limpio, `pnpm test` 104 de 104, `pnpm eval` 7 de 7 y `expo lint` sin errores. En la web (Chromium a 390 × 844, claro, "Probar sin cuenta", lección de prueba): clasificar de 2 cajas (un fallo con "Uy, casi." y la tarjeta al fondo del mazo, un arrastre real, toques en las cajas, stickers en la caja), estimar normal y con predicción, la calculadora de neto (deslizador cruzando el tope y "Tu neto"), clasificar de 3 cajas apiladas tocando las cajas, voltear, emparejar, ubicar y Caza el error, cada uno con un fallo; consola sin errores. Capturas fuera del repo.
+
+`Nota` baja la pantalla al final (`useAlFinal`); en `tocar_zona`, donde la nota va arriba del documento, se pinta con `bajar={false}` para que no quede fuera de la vista. No verificado: oscuro, simulador y lectores de pantalla después de la fusión.
+
+## Módulo 1: calculadora de neto (11 de diciembre de 2026, issue #6)
+
+Rama `claude/project-thread-57f5e2`, cortada de `v1`. Toca `apps/mobile` (componente nuevo y una línea de `pasos.tsx`) y, por el modo "Tu neto", un campo opcional en `esquemas.ts` y dos funciones en `cuentas.ts`.
+
+- **`components/calculadora-neto.tsx`**: lo pinta todo paso `simular` con `calculo: "neto"`. `Simular` de `pasos.tsx` solo decide a cuál ir (`CalculadoraNeto` o `SimularAños`, el de años de siempre). Muestra bruto, salud, pensión, solidaridad (si hay), auxilio y neto con cifras que ruedan, y un gráfico SVG del neto según el bruto con la línea punteada del tope, el escalón resaltado (tramo grueso, punto hueco y "−$249.095") y el punto de la persona con resorte. Ninguna cifra se calcula en la app: `simular`, `curvaDeSimular` y `netoConAuxilio` de core.
+- **Mensaje de Luca al cruzar el tope**: aparece cuando el bruto pasa de `topeAuxilioDeTransporte` ($3.501.810). Las cifras salen de core: los dos valores redondos de a $10.000 a cada lado del tope ($3.500.000 → $3.469.095 y $3.510.000 → $3.229.200). Al cruzar hay háptica firme y se anuncia al lector de pantalla.
+- **Retención**: tarjeta informativa (sin rol de alerta) desde `puedeTenerRetencion` ($7.201.425), con el texto "Cerca de $7.200.000".
+- **Modo "Tu neto"**: `entrada: "campo"` en el paso (nuevo, opcional; por defecto `"deslizador"`). Campo numérico que empieza en `variable.inicial` ($4.000.000 en la lección 5). Solo calcula desde `variable.min` y por debajo de `limiteDelNeto` (16 SMMLV, donde core lanza); mientras se escribe o fuera de eso no pinta cifras, y explica por qué. Si el salario queda fuera del rango del gráfico, el punto se esconde y lo dice. Con el ejemplo ya calculado, el paso deja seguir.
+- **Core**: `topeAuxilioDeTransporte(fecha)` (2 SMMLV, ahora lo usa `tieneAuxilioDeTransporte`) y `limiteDelNeto(fecha)` (16 SMMLV), con prueba. No hay normas nuevas.
+- **Sin normas del año** (desde el 1 de enero de 2027 hasta cargar las de 2027): la calculadora muestra "Todavía no tengo las cifras de este año" y deja seguir, en vez de tumbar la lección.
+- La lección de prueba de desarrollo trae los dos modos, justo después del `simular` de años.
+
+Para el contenido de las lecciones 3 y 5 (issues del Módulo 1): el paso es `{ tipo: "simular", calculo: "neto", parametros: {}, variable: { min: 1_500_000, max: 8_000_000, paso: 50_000, inicial }, etiquetas, entrada? }`. En `contenido.test.ts` la prueba de simular todavía trata el valor como años: separarla por `calculo` cuando entre el primer "neto".
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 104 de 104, `pnpm eval` y `expo lint` sin errores. Recorrido en la web (Chromium, 402 px de ancho, "Probar sin cuenta"), claro y oscuro: $3.000.000, $3.500.000 ($3.469.095), cruce a $3.550.000 con el mensaje, $8.000.000 con solidaridad y retención, "Tu neto" con $4.000.000, $3.510.000 ($3.229.200), "35" a medio escribir y $30.000.000. Capturas en `docs/arquitectura/capturas/issue-6`. Para entrar a la lección de prueba se puentearon a mano, sin subirlos, la bienvenida y el orden de los pasos.
+
+No verificado:
+- Simulador de iOS y Android: no había simulador en la sesión. Falta ver el deslizador con el dedo, la háptica y el teclado numérico.
+- VoiceOver y TalkBack (el anuncio al cruzar el tope).
+- El escalón se ve pequeño: la caída ($249.095) es cerca del 4 % del alto del gráfico. Por eso va resaltado y con la cifra; si en el demo se quiere más drama, se puede acortar el rango del deslizador.
+- El segundo quiebre, en 4 SMMLV ($7.003.620, entra la solidaridad), se ve como una rampa corta y no se explica.
 
 ## Módulo 0: backend (9 de diciembre de 2026)
 
@@ -290,6 +671,7 @@ Revisado en web con el árbol de accesibilidad: no hay controles sin nombre ni o
 | `POST /documentos/:id/explicar` | Llena `explicacion` en cada renglón |
 | `GET /eventos` | `EventoDePlata[]` de "Lo que viene" |
 | `GET /progreso`, `POST /progreso` | Lee y suma lecciones y medallas |
+| `GET /gotas`, `POST /lecciones/:id/terminar` | Gotas, agua y racha (issue #7, ver su sección) |
 | `POST /decisiones` | Crea una decisión con la pregunta |
 | `POST /decisiones/:id/conversar` | Conversación con `acompanar_decision` (NDJSON como `/ai/run`); la app manda el historial y los documentos sumados |
 | `POST /decisiones/:id/cerrar` | La persona registra su camino, motivos y nota |
@@ -335,6 +717,8 @@ vercel link --yes --scope juan-david-torres-casas-projects --project luca-api &&
 **20 de noviembre de 2026:** web (`luca-demo`) publicada de nuevo desde `4e179c3` con la pasada final; la API no cambió. Verificado en https://luca-demo-delta.vercel.app a 375 px: favicon de Luca (no el de Expo), estilo de foco visible (`#luca-foco`) cargado, recorrido con "Probar sin cuenta" de login a inicio con "Lo que viene", consola sin errores y ninguna petición a la API ni a Supabase. Sin llamadas al modelo ni cuentas nuevas.
 
 **20 de noviembre de 2026, más tarde:** API (`luca-api`) publicada de nuevo desde `d11cf34`, que trae `DELETE /cuenta`. Juan David la autorizó en la sesión de despliegue, porque el clasificador de permisos la había bloqueado. El despliegue quedó en Ready, el alias `luca-api-flax.vercel.app` apunta a él y `/health` da 200. La ruta está en el `app.ts` de la copia que se subió. No se probó con un token real: sin sesión, cualquier ruta responde 401, así que esa prueba queda para el build 4. La web no se volvió a publicar y no tiene la pantalla de Configuración.
+
+**13 de diciembre de 2026:** web (`luca-demo`) y API (`luca-api`) publicadas de nuevo desde `d0ae8bd` (`v1` con las PR #23 a #28 de Juan José). Antes: 188 pruebas y 7 evals en verde, y las 6 migraciones del repo aplicadas en `makers-dev`. Verificado: `/health` da 200 con `anthropic`, `/perfil` sin token da 401, y en la web Aprender muestra el Módulo 1 "Tu desprendible" con 5 lecciones e Inicio las gotas y la racha, sin errores de consola. El Módulo 0 sigue sin publicar. No se recorrieron las lecciones del Módulo 1 en producción ni el ingreso con cuenta real. Las PR de quien no es dueño del espacio de Vercel solo generan vistas previas: producción la publica Juan David.
 
 **Gasto real en modelo:** dos llamadas, unos US$0,0013 en total.
 

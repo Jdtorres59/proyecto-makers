@@ -6,6 +6,9 @@ export class ProblemaLuca extends Error {
   constructor(
     public tipo: TipoProblema,
     public mensaje: string,
+    /** El código HTTP y el cuerpo de la respuesta, cuando vino de la API (por ejemplo, el 409 del reto con `faltan`). */
+    public estado?: number,
+    public cuerpo?: unknown,
   ) {
     super(mensaje);
   }
@@ -25,7 +28,7 @@ export async function problemaDeRespuesta(r: { status: number; json(): Promise<u
   const tipo: TipoProblema = r.status === 429 ? 'tope' : r.status === 401 ? 'sesion' : r.status === 413 || r.status === 400 ? 'archivo' : 'servidor';
   // Los textos de la API ya están en español llano; los 5xx genéricos se cambian por el nuestro.
   const mensaje = tipo === 'tope' ? MENSAJES.tope : cuerpo?.error && r.status < 500 ? cuerpo.error : r.status === 502 && cuerpo?.error ? cuerpo.error : MENSAJES[tipo];
-  return new ProblemaLuca(tipo, mensaje);
+  return new ProblemaLuca(tipo, mensaje, r.status, cuerpo);
 }
 
 /** Cualquier error a un problema mostrable. fetch lanza TypeError cuando no hay red. */

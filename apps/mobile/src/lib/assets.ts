@@ -40,6 +40,12 @@ export const ESCENAS = [
   'm0-cobra',
   'm0-precios',
   'm0-tus-numeros',
+  // Módulo 1 (issue #4). Mientras no estén en assets, se ve el marco grabado vacío.
+  'm1-cuanto-llega',
+  'm1-a-donde-van',
+  'm1-excepciones',
+  'm1-linea-por-linea',
+  'm1-tu-neto',
 ] as const;
 
 export type Pose = (typeof POSES)[number];
@@ -112,6 +118,16 @@ const GRABADO = {
   'confeti-punto': [require('../../assets/grabado/confeti-punto.svg'), require('../../assets/grabado/confeti-punto-oscuro.svg')],
   grano: [require('../../assets/grabado/grano.png'), require('../../assets/grabado/grano-oscuro.png')],
   halo: [require('../../assets/grabado/halo.svg'), require('../../assets/grabado/halo.svg')],
+  // Gotas (los puntos) y la primera hoja de Luca (issue #4; la app las anima en #7).
+  gota: [require('../../assets/grabado/gota.svg'), require('../../assets/grabado/gota-oscuro.svg')],
+  'gota-cae-1': [require('../../assets/grabado/gota-cae-1.svg'), require('../../assets/grabado/gota-cae-1-oscuro.svg')],
+  'gota-cae-2': [require('../../assets/grabado/gota-cae-2.svg'), require('../../assets/grabado/gota-cae-2-oscuro.svg')],
+  'gota-cae-3': [require('../../assets/grabado/gota-cae-3.svg'), require('../../assets/grabado/gota-cae-3-oscuro.svg')],
+  'hoja-brote-1': [require('../../assets/grabado/hoja-brote-1.svg'), require('../../assets/grabado/hoja-brote-1-oscuro.svg')],
+  'hoja-brote-2': [require('../../assets/grabado/hoja-brote-2.svg'), require('../../assets/grabado/hoja-brote-2-oscuro.svg')],
+  'hoja-brote-3': [require('../../assets/grabado/hoja-brote-3.svg'), require('../../assets/grabado/hoja-brote-3-oscuro.svg')],
+  'hoja-brote-4': [require('../../assets/grabado/hoja-brote-4.svg'), require('../../assets/grabado/hoja-brote-4-oscuro.svg')],
+  hoja: [require('../../assets/grabado/hoja.svg'), require('../../assets/grabado/hoja-oscuro.svg')],
   'wordmark-claro': [require('../../assets/marca/wordmark-claro.svg'), require('../../assets/marca/wordmark-claro.svg')],
   'wordmark-oscuro': [require('../../assets/marca/wordmark-oscuro.svg'), require('../../assets/marca/wordmark-oscuro.svg')],
   'wordmark-maiz': [require('../../assets/marca/wordmark-maiz.svg'), require('../../assets/marca/wordmark-maiz.svg')],

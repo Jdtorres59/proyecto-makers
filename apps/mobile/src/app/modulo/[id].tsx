@@ -1,3 +1,4 @@
+import { medallaConReto } from '@makers/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -24,6 +25,9 @@ export default function ModuloPantalla() {
   const ancho = Math.min(width, 560) - Espacio.xl * 2;
   const ganada = progreso.medallas.includes(m.id);
   const terminado = moduloTerminado(m, progreso);
+  // Los módulos con reto final (Módulo 1) dan la medalla al aprobarlo.
+  const conReto = medallaConReto(m);
+  const leccionesListas = m.lecciones.every((l) => progreso.leccionesTerminadas.includes(l.id));
   const siguiente = m.lecciones.find((l) => !progreso.leccionesTerminadas.includes(l.id));
 
   return (
@@ -82,6 +86,39 @@ export default function ModuloPantalla() {
             </Pressable>
           );
         })}
+        {m.reto ? (
+          // El reto final va después de las lecciones; se abre cuando están todas.
+          <Pressable
+            onPress={() =>
+              leccionesListas
+                ? (haptica.toque(), router.push(ganada ? { pathname: '/cierre/[modulo]', params: { modulo: m.id } } : { pathname: '/reto/[modulo]', params: { modulo: m.id } }))
+                : undefined
+            }
+            disabled={!leccionesListas}
+            accessibilityRole="button"
+            aria-disabled={!leccionesListas}
+            accessibilityLabel={`Reto final: ${m.reto.titulo}. ${m.reto.minutos} minutos. ${ganada ? 'Aprobado' : leccionesListas ? 'Listo para empezar' : 'Se abre al terminar las lecciones'}`}
+            style={({ pressed }) => [
+              estilos.leccion,
+              {
+                borderColor: leccionesListas && !ganada ? tema.linea : tema.lineaSuave,
+                borderStyle: leccionesListas ? 'solid' : 'dashed',
+                backgroundColor: pressed ? tema.superficie : leccionesListas && !ganada ? tema.papel : 'transparent',
+                borderWidth: leccionesListas && !ganada ? Forma.contorno : 1.5,
+              },
+            ]}>
+            <View style={[estilos.numero, { backgroundColor: ganada ? tema.verde : leccionesListas ? tema.maiz : tema.superficie, borderColor: tema.linea }]}>
+              <Icono nombre={ganada ? 'check' : leccionesListas ? 'chispa' : 'candado'} tamano={16} color={ganada ? tema.sobreVerde : leccionesListas ? tema.sobreMaiz : tema.texto} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Texto tipo="cuerpoFuerte">Reto final: {m.reto.titulo}</Texto>
+              <Texto tipo="pequeno" suave>
+                {ganada ? 'Aprobado. Toca para ver tu cierre.' : leccionesListas ? `${m.reto.minutos} minutos · ${m.reto.preguntas.length} preguntas` : 'Se abre al terminar las lecciones'}
+              </Texto>
+            </View>
+            <Icono nombre="flecha" tamano={20} color={tema.textoSuave} />
+          </Pressable>
+        ) : null}
       </Entrada>
 
       <Entrada indice={3}>
@@ -94,7 +131,14 @@ export default function ModuloPantalla() {
           <View style={{ flex: 1, gap: 2 }}>
             <Texto tipo="cuerpoFuerte">{ganada ? 'Tu medalla' : 'La medalla de este módulo'}</Texto>
             <Texto tipo="pequeno" suave>
-              {terminado ? 'Terminaste el módulo y Luca creció.' : ganada ? 'Ya cumpliste la acción. Termina las lecciones para completarlo.' : 'Se gana cumpliendo la acción de la última lección.'}
+              {terminado
+                ? 'Terminaste el módulo y Luca creció.'
+                : ganada
+                  ? // Con reto, "la acción" no existe; una medalla de la regla vieja (al terminar lecciones) cae aquí.
+                    conReto
+                    ? 'Ya tienes la medalla. Termina las lecciones para completar el módulo.'
+                    : 'Ya cumpliste la acción. Termina las lecciones para completarlo.'
+                  : conReto ? 'Se gana al aprobar el reto final.' : 'Se gana cumpliendo la acción de la última lección.'}
             </Texto>
           </View>
         </Tarjeta>

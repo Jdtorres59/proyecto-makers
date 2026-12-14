@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { Boton } from '@/components/boton';
 import { Cifra } from '@/components/cifra';
 import { Entrada } from '@/components/entrada';
+import { ContadorGotas, ContadorRacha } from '@/components/gotas';
 import { HojaSubir } from '@/components/hoja-subir';
 import { Icono } from '@/components/icono';
 import { LoQueViene } from '@/components/lo-que-viene';
@@ -47,7 +48,7 @@ function detalle(e: EventoDePlata, empresa: string | null, cuotas: Map<string, n
 export default function Inicio() {
   const { sesion } = useSesion();
   const tema = useTema();
-  const { perfil, eventos, hoy, planPrima, modulos, progreso, decision, verBorradores, ofrecerNumeros } = useLuca();
+  const { perfil, eventos, hoy, planPrima, modulos, progreso, gamificacion, decision, verBorradores, ofrecerNumeros } = useLuca();
   if (!perfil) return null;
 
   const prima = eventos.find((e) => e.tipo === 'prima');
@@ -70,13 +71,17 @@ export default function Inicio() {
     <Pantalla conPestanas>
       <Entrada indice={0} style={estilos.saludo}>
         <Wordmark alto={34} />
-        <Pressable
+        <View style={estilos.derecha}>
+          <ContadorGotas gotas={gamificacion.gotas} />
+          <ContadorRacha racha={gamificacion.racha} />
+          <Pressable
           onPress={() => router.navigate('/yo')}
           accessibilityRole="button"
           accessibilityLabel="Lo que Luca sabe de ti"
           style={({ pressed }) => [estilos.avatar, { backgroundColor: pressed ? tema.superficie : tema.papel, borderColor: tema.linea }]}>
           <Texto tipo="titulo3">{inicial}</Texto>
-        </Pressable>
+          </Pressable>
+        </View>
       </Entrada>
 
       <Entrada indice={1}>
@@ -254,7 +259,8 @@ function FilaModulo({ titulo, detalle, portada, onPress }: { titulo: string; det
 }
 
 const estilos = StyleSheet.create({
-  saludo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  saludo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', rowGap: Espacio.s },
+  derecha: { flexDirection: 'row', alignItems: 'center', gap: Espacio.s, marginLeft: 'auto' },
   oferta: { flexDirection: 'row', alignItems: 'center', gap: Espacio.m },
   ofertaFila: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: -Espacio.s },
   avatar: { width: 48, height: 48, borderRadius: 24, borderWidth: Forma.contorno, alignItems: 'center', justifyContent: 'center' },

@@ -1,4 +1,21 @@
-import type { Bienvenida, Decision, DocumentoLeido, EventoDePlata, EventoIA, Modulo, PerfilFinanciero, Progreso, TipoDocumento } from '@makers/core';
+import type {
+  Bienvenida,
+  ChecklistGuardada,
+  Decision,
+  DocumentoLeido,
+  EventoDePlata,
+  EventoIA,
+  Gamificacion,
+  Modulo,
+  PerfilFinanciero,
+  Progreso,
+  RespuestaDePaso,
+  ResultadoDeLeccion,
+  ResultadoDeReto,
+  RondaDeReto,
+  RondaEmpezada,
+  TipoDocumento,
+} from '@makers/core';
 
 /** Un archivo elegido por la persona (selector o cámara). En el modo demostración solo trae `pista`. */
 export type Archivo = { uri: string; nombre: string; mime: string; pista?: TipoDocumento };
@@ -28,6 +45,18 @@ export interface FuenteDeDatos {
   progreso(): Promise<Progreso>;
   /** Suma lecciones y medallas; devuelve el progreso completo. */
   sumarProgreso(p: Progreso): Promise<Progreso>;
+  /** Gotas, agua y racha (GET /gotas). */
+  gotas(): Promise<Gamificacion>;
+  /** Termina una lección (POST /lecciones/:id/terminar): la deja en el progreso, cuenta para la racha y da sus gotas la primera vez. */
+  terminarLeccion(id: string, respuestas: RespuestaDePaso[]): Promise<ResultadoDeLeccion>;
+  /** Empieza una ronda del reto (POST /retos/:id/empezar): desde aquí cuenta, aunque la persona salga a la mitad. */
+  empezarReto(modulo: string): Promise<RondaEmpezada>;
+  /** Manda una ronda del reto final de un módulo (POST /retos/:id/aprobar): la califica y, si aprueba, da medalla y gotas. */
+  aprobarReto(modulo: string, ronda: RondaDeReto): Promise<ResultadoDeReto>;
+  /** Las listas que la persona guardó en su perfil (GET /checklists). */
+  checklists(): Promise<ChecklistGuardada[]>;
+  /** "Guardar en mi perfil" de un paso checklist; devuelve las guardadas. */
+  guardarChecklist(id: string): Promise<ChecklistGuardada[]>;
   crearDecision(pregunta: string): Promise<Decision>;
   /** Conversa con Luca sobre la decisión; avisa cada evento a medida que llega. */
   conversar(decisionId: string, mensaje: string, historial: Turno[], documentos: string[], alEvento: (e: EventoIA) => void): Promise<void>;

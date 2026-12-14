@@ -1,11 +1,22 @@
+import {
+  gotasDeLeccion,
+  INSIGNIAS,
+  medallaConReto,
+  medicionDeLeccion,
+  type Progreso,
+  type RespuestaDePaso,
+  type ResultadoDeLeccion,
+  segundosEntre,
+} from '@makers/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Boton } from '@/components/boton';
 import { Celebracion } from '@/components/celebracion';
 import { Entrada } from '@/components/entrada';
+import { ContadorGotas, GotasCargando, GotasConError, GotasGanadas, HojaNueva } from '@/components/gotas';
 import { Icono } from '@/components/icono';
 import { Ilustracion } from '@/components/luca';
 import { Pantalla } from '@/components/pantalla';
@@ -14,7 +25,7 @@ import { Tajadas } from '@/components/tajadas';
 import { Texto } from '@/components/texto';
 import { acento, Espacio, Forma, Movimiento, useTema } from '@/constants/tema';
 import type { NombreAsset } from '@/lib/assets';
-import { useLuca } from '@/lib/datos/contexto';
+import { moduloTerminado, nucleo, useLuca } from '@/lib/datos/contexto';
 import { leccionDePrueba } from '@/lib/datos/pasos-de-prueba';
 import { haptica } from '@/lib/haptica';
 
@@ -25,6 +36,8 @@ const MEDALLA = new Keyframe({
 })
   .delay(600)
   .duration(420);
+/** En la web, Reanimated deja con position: absolute lo que entra con un Keyframe y la medalla tapa su título. */
+const MEDALLA_SEGURA = Platform.OS === 'web' ? undefined : MEDALLA;
 
 /**
  * Reproductor de cualquier lección: un paso por pantalla, tajadas de progreso y cierre con celebración.
@@ -36,7 +49,7 @@ export default function LeccionPantalla() {
   const tema = useTema();
   const { width } = useWindowDimensions();
   const { modulo: idModulo, leccion: idLeccion } = useLocalSearchParams<{ modulo: string; leccion: string }>();
-  const { modulos, terminarLeccion, ganarMedalla, progreso, bienvenidaLista, registrarEvento } = useLuca();
+  const { modulos, terminarLeccion, ganarMedalla, progreso, gamificacion, bienvenidaLista, registrarEvento, perfil, actualizarPerfil } = useLuca();
   const modulo = modulos.find((m) => m.id === idModulo);
   const leccion = idModulo === 'prueba' && __DEV__ ? leccionDePrueba() : modulo?.lecciones.find((l) => l.id === idLeccion);
   const enBienvenida = !bienvenidaLista && modulo?.orden === 0;
@@ -54,12 +67,62 @@ export default function LeccionPantalla() {
   const compacta = useSharedValue(narrativo(tipoActual) ? 0 : 1);
   // Se fija al abrir: al ganarla, progreso cambia y la pantalla de cierre debe seguir viéndola como nueva.
   const [yaTeniaMedalla] = useState(() => !!modulo && progreso.medallas.includes(modulo.id));
+  // El progreso al abrir: para saber si esta lección termina el módulo y si es la primera hoja.
+  const [progresoAntes] = useState<Progreso>(() => progreso);
+  /** Las respuestas de los pasos calificados, con su paso: de aquí salen las gotas (core) y la medición (#10). */
+  const [respuestas, setRespuestas] = useState<RespuestaDePaso[]>([]);
+  /** El cierre: esperando a la API, con el resultado, o con un error que se puede reintentar. */
+  const [cierre, setCierre] = useState<'cargando' | 'error' | ResultadoDeLeccion>('cargando');
+  const medallaPedida = useRef(false);
+  /** "Tu neto" (lección 5): el bruto que quedó en el campo; se guarda en el perfil al seguir. */
+  const brutoParaGuardar = useRef<number | null>(null);
+  // El salario del perfil al abrir: el campo de "Tu neto" empieza con él (si no hay, con el ejemplo del paso).
+  const [salarioAlAbrir] = useState(() => perfil?.salario ?? undefined);
+  // Para `segundos` de leccion_terminada: desde que se abrió la lección.
+  const [abiertaEn] = useState(() => Date.now());
+  // El módulo de los eventos: en la lección de prueba de desarrollo no hay módulo, va "prueba".
+  const idModuloEvento = modulo?.id ?? idModulo;
+
+  // La medalla llega con la acción de la lección; en los módulos con reto (Módulo 1), al aprobar el reto (pantalla del reto).
+  const completaLecciones = !!modulo && !!leccion && modulo.lecciones.every((l) => l.id === leccion.id || progresoAntes.leccionesTerminadas.includes(l.id));
+  const ganaMedalla = !!modulo && !yaTeniaMedalla && accionCumplida;
+  // Terminó las lecciones de un módulo con reto que aún no aprueba: el cierre lleva al reto.
+  const tocaReto = !!modulo && medallaConReto(modulo) && completaLecciones && !yaTeniaMedalla;
+  const progresoDespues: Progreso = {
+    leccionesTerminadas: leccion ? [...progresoAntes.leccionesTerminadas, leccion.id] : progresoAntes.leccionesTerminadas,
+    medallas: ganaMedalla && modulo ? [...progresoAntes.medallas, modulo.id] : progresoAntes.medallas,
+  };
+  // La hoja de Luca: solo módulos del núcleo, y solo la vez que el módulo queda terminado.
+  const hojaNueva = !!modulo && modulo.orden > 0 && moduloTerminado(modulo, progresoDespues) && !moduloTerminado(modulo, progresoAntes);
+  const primeraHoja = hojaNueva && nucleo(modulos).every((m) => !moduloTerminado(m, progresoAntes));
+
+  /** Termina la lección en la API y después, si toca, pide la medalla: así las dos llamadas no compiten. Reintentar es seguro. */
+  const enviarCierre = async () => {
+    if (!modulo || !leccion) return;
+    const resultado = await terminarLeccion(leccion.id, respuestas);
+    if (ganaMedalla && !medallaPedida.current) {
+      medallaPedida.current = true;
+      await ganarMedalla(modulo.id);
+    }
+    setCierre(resultado ?? 'error');
+  };
 
   useEffect(() => {
     if (!terminada || !leccion) return;
+    // Medición (#10): cada vez que se termina, también al repasarla. Ver EventoDeUso en core.
+    registrarEvento({
+      name: 'leccion_terminada',
+      properties: {
+        modulo: idModuloEvento,
+        leccion: leccion.id,
+        ...medicionDeLeccion(leccion, respuestas),
+        segundos: segundosEntre(abiertaEn, Date.now()),
+        repetida: yaTerminada,
+      },
+    });
+    // La primera vez que quedan terminadas todas sus lecciones (no depende de la medalla).
+    if (modulo && !yaTerminada && completaLecciones) registrarEvento({ name: 'modulo_terminado', properties: { modulo: modulo.id } });
     if (modulo) {
-      terminarLeccion(leccion.id);
-      if (accionCumplida) ganarMedalla(modulo.id);
       if (modulo.orden === 0 && !proxima && !yaTerminada) registrarEvento({ name: 'modulo0_terminado', properties: {} });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,7 +142,12 @@ export default function LeccionPantalla() {
   if (!leccion) return null;
   const total = leccion.pasos.length;
   const ultimo = indice === total - 1;
-  const medallaNueva = accionCumplida && !yaTeniaMedalla && !!modulo;
+  const medallaNueva = ganaMedalla;
+  // Gotas en vivo: las de los pasos ya resueltos (el actual cuenta cuando deja seguir, así el contador nunca baja).
+  // Las de la lección y el saldo de verdad los da la API al terminar.
+  const resueltas = respuestas.filter((r) => r.paso < indice || (r.paso === indice && listo));
+  const enVivo = yaTerminada ? 0 : gotasDeLeccion(leccion, resueltas).pasos;
+  const contador = <ContadorGotas gotas={gamificacion.gotas + enVivo} />;
 
   const saltar = () => {
     haptica.toque();
@@ -91,7 +159,17 @@ export default function LeccionPantalla() {
 
   const seguir = () => {
     haptica.firme();
-    if (ultimo) return setTerminada(true);
+    // "Tu neto": guarda el bruto como el salario del perfil (mi_bruto). El neto se calcula con core al leerlo.
+    const actual = leccion.pasos[indice];
+    if (actual?.tipo === 'simular' && actual.calculo === 'neto' && actual.guardaEnPerfil) {
+      const bruto = brutoParaGuardar.current;
+      if (bruto !== null && bruto !== perfil?.salario) actualizarPerfil({ salario: bruto });
+    }
+    if (ultimo) {
+      setTerminada(true);
+      enviarCierre();
+      return;
+    }
     setIndice(indice + 1);
     setListo(false);
   };
@@ -124,6 +202,11 @@ export default function LeccionPantalla() {
         <Boton titulo={proxima ? 'Siguiente lección' : 'Seguir'} onPress={irAProxima} />
         {proxima ? <Boton titulo="Saltar el resto" variante="texto" onPress={saltar} /> : null}
       </>
+    ) : tocaReto ? (
+      <>
+        <Boton titulo="Ir al reto final" onPress={() => router.replace({ pathname: '/reto/[modulo]', params: { modulo: modulo!.id } })} />
+        <Boton titulo="Volver al módulo" variante="texto" onPress={() => router.back()} />
+      </>
     ) : (
       <Boton titulo={modulo ? 'Volver al módulo' : 'Volver'} onPress={() => router.back()} />
     );
@@ -140,18 +223,42 @@ export default function LeccionPantalla() {
             {leccion.titulo}
           </Texto>
         </Entrada>
+        {modulo ? (
+          <Entrada indice={2}>
+            {cierre === 'cargando' ? (
+              <GotasCargando />
+            ) : cierre === 'error' ? (
+              <GotasConError alReintentar={() => (setCierre('cargando'), enviarCierre())} />
+            ) : (
+              <GotasGanadas ganadas={cierre.ganadas} primeraVez={cierre.primeraVez} racha={cierre.estado.racha} />
+            )}
+          </Entrada>
+        ) : null}
+        {hojaNueva ? (
+          <Entrada indice={3}>
+            <HojaNueva primera={primeraHoja} />
+          </Entrada>
+        ) : null}
         {medallaNueva ? (
-          <Entrada indice={2} style={{ alignItems: 'center', gap: Espacio.s }}>
-            <Animated.View entering={MEDALLA}>
+          <Entrada indice={4} style={{ alignItems: 'center', gap: Espacio.s }}>
+            <Animated.View entering={MEDALLA_SEGURA}>
               <Ilustracion nombre={`medallas/${modulo!.medalla}` as NombreAsset} ancho={128} />
             </Animated.View>
             <Texto tipo="titulo2" style={[{ textAlign: 'center' }, acento]}>
-              Ganaste la medalla de {modulo!.titulo.toLowerCase()}
+              {INSIGNIAS[modulo!.id] ?? `Ganaste la medalla de ${modulo!.titulo.toLowerCase()}`}
             </Texto>
           </Entrada>
         ) : modulo ? (
-          <Entrada indice={2}>
-            <CaminoLecciones lecciones={modulo.lecciones} terminadas={[...progreso.leccionesTerminadas, leccion.id]} actual={leccion.id} medalla={modulo.medalla} titulo={modulo.titulo} />
+          <Entrada indice={3}>
+            <CaminoLecciones
+              lecciones={modulo.lecciones}
+              terminadas={[...progreso.leccionesTerminadas, leccion.id]}
+              actual={leccion.id}
+              medalla={modulo.medalla}
+              titulo={modulo.titulo}
+              ganada={yaTeniaMedalla}
+              conReto={medallaConReto(modulo)}
+            />
           </Entrada>
         ) : null}
       </Pantalla>
@@ -165,7 +272,23 @@ export default function LeccionPantalla() {
     </Texto>
   );
   /* La clave reinicia el paso: entradas, voz de Luca y estado. */
-  const paso = <PasoVista key={indice} paso={leccion.pasos[indice]} alListo={alListo} alCumplirAccion={() => setAccionCumplida(true)} conEscena={!!leccion.escena} />;
+  const paso = (
+    <PasoVista
+      key={indice}
+      paso={leccion.pasos[indice]}
+      alListo={alListo}
+      alCumplirAccion={() => setAccionCumplida(true)}
+      conEscena={!!leccion.escena}
+      alResponder={(r) => setRespuestas((rs) => [...rs, { paso: indice, ...r }])}
+      salarioInicial={salarioAlAbrir}
+      alBruto={(b) => (brutoParaGuardar.current = b)}
+      alPredecir={(predicho) => {
+        const actual = leccion.pasos[indice];
+        if (actual?.tipo !== 'estimar' || !actual.prediccion) return;
+        registrarEvento({ name: 'prediccion_neto', properties: { modulo: idModuloEvento, leccion: leccion.id, predicho, real: actual.respuesta } });
+      }}
+    />
+  );
 
   return (
     <Pantalla
@@ -174,13 +297,14 @@ export default function LeccionPantalla() {
         enBienvenida ? (
           <>
             <Tajadas total={total} actual={indice + 1} etiqueta={`Paso ${indice + 1} de ${total}`} />
+            {contador}
             {botonSaltar}
           </>
         ) : (
           <>
             {cerrar}
             <Tajadas total={total} actual={indice + 1} etiqueta={`Paso ${indice + 1} de ${total}`} />
-            <View style={{ width: 44 }} />
+            {contador}
           </>
         )
       }
@@ -215,7 +339,25 @@ export default function LeccionPantalla() {
 }
 
 /** Las lecciones del módulo como un camino: las hechas en verde, la recién terminada salta, las que faltan punteadas. */
-function CaminoLecciones({ lecciones, terminadas, actual, medalla, titulo }: { lecciones: { id: string; titulo: string }[]; terminadas: string[]; actual: string; medalla: string; titulo: string }) {
+function CaminoLecciones({
+  lecciones,
+  terminadas,
+  actual,
+  medalla,
+  titulo,
+  ganada,
+  conReto,
+}: {
+  lecciones: { id: string; titulo: string }[];
+  terminadas: string[];
+  actual: string;
+  medalla: string;
+  titulo: string;
+  /** Ya la tiene (repasa una lección): la medalla va encendida. */
+  ganada: boolean;
+  /** La medalla se gana con el reto final, no con la última lección. */
+  conReto: boolean;
+}) {
   const tema = useTema();
   return (
     <View accessible accessibilityLabel={`Llevas ${lecciones.filter((l) => terminadas.includes(l.id)).length} de ${lecciones.length} lecciones`}>
@@ -238,11 +380,11 @@ function CaminoLecciones({ lecciones, terminadas, actual, medalla, titulo }: { l
       })}
       {/* La meta del camino: la medalla, apagada hasta ganarla. */}
       <View style={[estilos.paradaCamino, { marginTop: Espacio.xs }]}>
-        <View style={{ width: 30, alignItems: 'center', opacity: 0.45 }}>
+        <View style={{ width: 30, alignItems: 'center', opacity: ganada ? 1 : 0.45 }}>
           <Ilustracion nombre={`medallas/${medalla}` as NombreAsset} ancho={40} />
         </View>
         <Texto tipo="pequeno" suave style={{ flex: 1 }}>
-          Al final, la medalla de {titulo.toLowerCase()}
+          {ganada ? `Ya tienes la medalla de ${titulo.toLowerCase()}` : conReto ? `Después de las lecciones, el reto final y la medalla de ${titulo.toLowerCase()}` : `Al final, la medalla de ${titulo.toLowerCase()}`}
         </Texto>
       </View>
     </View>

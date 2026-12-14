@@ -1,6 +1,19 @@
 import { hoyEnColombia } from '@makers/conocimiento';
 import { modulosPara } from '@makers/contenido';
-import type { Bienvenida, Decision, DocumentoLeido, EventoDePlata, EventoIA, PerfilFinanciero, Progreso } from '@makers/core';
+import type {
+  Bienvenida,
+  ChecklistGuardada,
+  Decision,
+  DocumentoLeido,
+  EventoDePlata,
+  EventoIA,
+  Gamificacion,
+  PerfilFinanciero,
+  Progreso,
+  ResultadoDeLeccion,
+  ResultadoDeReto,
+  RondaEmpezada,
+} from '@makers/core';
 
 import { api } from '../api';
 import { registrarEvento, supabase } from '../supabase';
@@ -97,6 +110,12 @@ export const fuenteDeApi: FuenteDeDatos = {
   modulos: async (perfil) => modulosPara(perfil, hoyEnColombia()),
   progreso: () => llamar(() => api.progreso.$get(), comoJson<Progreso>),
   sumarProgreso: (p) => llamar(() => api.progreso.$post({ json: p }), comoJson<Progreso>),
+  gotas: () => llamar(() => api.gotas.$get(), comoJson<Gamificacion>),
+  terminarLeccion: (id, respuestas) => llamar(() => api.lecciones[':id'].terminar.$post({ param: { id }, json: { respuestas } }), comoJson<ResultadoDeLeccion>),
+  empezarReto: (modulo) => llamar(() => api.retos[':id'].empezar.$post({ param: { id: modulo } }), comoJson<RondaEmpezada>),
+  aprobarReto: (modulo, ronda) => llamar(() => api.retos[':id'].aprobar.$post({ param: { id: modulo }, json: ronda }), comoJson<ResultadoDeReto>),
+  checklists: () => llamar(() => api.checklists.$get(), comoJson<ChecklistGuardada[]>),
+  guardarChecklist: (id) => llamar(() => api.checklists[':id'].guardar.$post({ param: { id } }), comoJson<ChecklistGuardada[]>),
 
   crearDecision: (pregunta) => llamar(() => api.decisiones.$post({ json: { pregunta, documentos: [] } }), comoJson<Decision>),
   conversar: (decisionId, mensaje, historial, documentos, alEvento) =>

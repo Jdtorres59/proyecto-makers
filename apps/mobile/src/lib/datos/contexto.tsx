@@ -1,4 +1,18 @@
-import type { Decision, DocumentoLeido, EventoDePlata, EventoDeUso, EventoIA, Modulo, PerfilFinanciero, Progreso } from '@makers/core';
+import {
+  type Decision,
+  type DocumentoLeido,
+  type EventoDePlata,
+  EventoDeUso,
+  type EventoIA,
+  type Gamificacion,
+  type Modulo,
+  type PerfilFinanciero,
+  type Progreso,
+  type RespuestaDePaso,
+  type ResultadoDeLeccion,
+  type ResultadoDeReto,
+  type RondaDeReto,
+} from '@makers/core';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 
 import { fuenteDeApi } from './api';
@@ -10,6 +24,21 @@ import { fuenteDeMuestra, perfilDesdeDesprendible, reiniciarMuestra } from './mu
 export type Destino = { id: string; nombre: string; monto: number };
 
 /** Lo que la pantalla de cierre y "Lo que viene" necesitan de la decisión además del contrato `Decision`. */
+/**
+ * Por qué no salió una llamada del reto, para decirlo distinto en la pantalla: faltan lecciones (409 con `faltan`), la
+ * ronda ya no está abierta (otro 409), las respuestas no calzan (400) o no hubo conexión o el servidor falló.
+ */
+export type FallaDeReto = { ok: false; tipo: 'lecciones'; faltan: string[] } | { ok: false; tipo: 'ronda' | 'invalido' | 'red' };
+
+function fallaDeReto(e: unknown): FallaDeReto {
+  const p = comoProblema(e);
+  if (p.estado === 409) {
+    const faltan = (p.cuerpo as { faltan?: unknown } | undefined)?.faltan;
+    return Array.isArray(faltan) && faltan.length ? { ok: false, tipo: 'lecciones', faltan: faltan.map(String) } : { ok: false, tipo: 'ronda' };
+  }
+  return { ok: false, tipo: p.estado === 400 ? 'invalido' : 'red' };
+}
+
 export type ResumenDecision = { total: number; primeraCuota: number; cuotas: number; abono: number };
 
 type Estado = {
@@ -28,6 +57,8 @@ type Estado = {
   eventos: EventoDePlata[];
   modulos: Modulo[];
   progreso: Progreso;
+  /** Gotas, agua y racha. Si la API no las pudo dar, en 0: no impide entrar. */
+  gamificacion: Gamificacion;
   planPrima: Destino[] | null;
   decision: (Decision & { resumen: ResumenDecision }) | null;
   /** La decisión abierta (creada y sin cerrar) y los dos papeles que la persona subió para ella. */
@@ -52,8 +83,29 @@ type Estado = {
   actualizarPerfil(cambios: Partial<PerfilFinanciero>): Promise<void>;
   /** POST /bienvenida y entra a la app. */
   terminarBienvenida(): Promise<void>;
-  terminarLeccion(id: string): void;
-  ganarMedalla(modulo: string): void;
+  /**
+   * Termina una lección con las respuestas de sus pasos calificados. Devuelve las gotas ganadas y el estado nuevo,
+   * o null si la API falló (la lección igual se intenta guardar). Reintentar es seguro: la API suma una sola vez.
+   */
+  terminarLeccion(id: string, respuestas: RespuestaDePaso[]): Promise<ResultadoDeLeccion | null>;
+  /**
+   * Para el reto final (issue #9): registra `reto_terminado` al terminar cada ronda, apruebe o no. `ronda` es 1 la
+   * primera vez que la persona hace el reto de ese módulo. Solo mide: las gotas del reto las decide #9 con la API.
+   */
+  retoTerminado(modulo: string, reto: { aciertos: number; de: number; ronda: number }): void;
+  /** Empieza una ronda del reto (issue #9): la API la cuenta desde ya, aunque la persona salga a la mitad. */
+  empezarReto(modulo: string): Promise<{ ok: true; ronda: number } | FallaDeReto>;
+  /**
+   * Manda una ronda del reto final (issue #9). La API califica la ronda abierta con el contenido y, si aprueba, suma la
+   * medalla y las gotas una vez. Reintentar es seguro.
+   */
+  aprobarReto(modulo: string, ronda: RondaDeReto): Promise<{ ok: true; resultado: ResultadoDeReto } | FallaDeReto>;
+  /** Ids de las listas (paso checklist) que la persona guardó en su perfil. */
+  checklists: string[];
+  /** "Guardar en mi perfil". true si quedó guardada. */
+  guardarChecklist(id: string): Promise<boolean>;
+  /** Suma la medalla. Va después de que `terminarLeccion` resuelva, para no competir con ella. */
+  ganarMedalla(modulo: string): Promise<void>;
   guardarPlanPrima(plan: Destino[]): void;
   iniciarDecision(pregunta: string): Promise<Decision>;
   /** `decisionId` explícito: justo después de crearla, el estado todavía no se actualizó. */
@@ -77,7 +129,13 @@ export function useLuca() {
 }
 
 const PROGRESO_VACIO: Progreso = { leccionesTerminadas: [], medallas: [] };
+export const GAMIFICACION_VACIA: Gamificacion = { gotas: 0, agua: 0, racha: { actual: 0, mejor: 0, hoy: false } };
 const sinRepetir = (lista: string[], id: string) => (lista.includes(id) ? lista : [...lista, id]);
+/** Une dos progresos sin perder nada: una respuesta vieja que llega tarde no borra una lección ni una medalla. */
+const unirProgreso = (a: Progreso, b: Progreso): Progreso => ({
+  leccionesTerminadas: [...new Set([...a.leccionesTerminadas, ...b.leccionesTerminadas])],
+  medallas: [...new Set([...a.medallas, ...b.medallas])],
+});
 const CLAVES_SALARIO = ['salario_basico', 'salario'];
 /** Evento que guarda el "Ahora no" de la oferta de Inicio: así no se repite en otra sesión ni en otro teléfono. */
 const NUMEROS_DESCARTADOS = 'inicio_numeros_descartado';
@@ -95,6 +153,15 @@ function primeraCuotaDesde(hoy: string) {
 export function ProveedorLuca({ children, demo, activo }: { children: ReactNode; demo: boolean; activo: boolean }) {
   const fuente: FuenteDeDatos = demo ? fuenteDeMuestra : fuenteDeApi;
   const hoy = fuente.hoy();
+  /**
+   * Manda un evento de uso sin esperar. Se valida con el contrato antes de salir (un evento mal armado se avisa en la
+   * consola y no se manda) y una falla nunca sube: registrar no puede romper la lección.
+   */
+  const registrar = (e: EventoDeUso) => {
+    const valido = EventoDeUso.safeParse(e);
+    if (!valido.success) return console.warn('Evento fuera del contrato, no se registra', e.name, valido.error.message);
+    fuente.registrarEvento(valido.data.name, valido.data.properties).catch((err) => console.warn('No se registró el evento', e.name, err));
+  };
   const [carga, setCarga] = useState<Estado['carga']>('cargando');
   const [intento, setIntento] = useState(0);
   const [perfil, setPerfil] = useState<PerfilFinanciero>();
@@ -103,6 +170,8 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
   const [eventosBase, setEventos] = useState<EventoDePlata[]>([]);
   const [modulos, setModulos] = useState<Modulo[]>([]);
   const [progreso, setProgreso] = useState<Progreso>(PROGRESO_VACIO);
+  const [gamificacion, setGamificacion] = useState<Gamificacion>(GAMIFICACION_VACIA);
+  const [checklists, setChecklists] = useState<string[]>([]);
   const [planPrima, setPlanPrima] = useState<Destino[] | null>(null);
   const [decision, setDecision] = useState<Estado['decision']>(null);
   const [decisionEnCurso, setDecisionEnCurso] = useState<Decision | null>(null);
@@ -127,19 +196,25 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     if (demo) reiniciarMuestra();
     (async () => {
       try {
-        const [p, docs, prog, bienvenida, descartados] = await Promise.all([
+        const [p, docs, prog, bienvenida, descartados, gotas, listas] = await Promise.all([
           fuente.perfil(),
           fuente.documentos(),
           fuente.progreso(),
           fuente.bienvenida(),
           // Si esto falla, a lo sumo se ofrece una vez más: no vale la pena bloquear la entrada.
           fuente.yaRegistrado(NUMEROS_DESCARTADOS).catch(() => false),
+          // Tampoco las gotas: con una API sin /gotas se entra igual, en 0.
+          fuente.gotas().catch(() => GAMIFICACION_VACIA),
+          // Una API sin la ruta nueva tampoco impide entrar: la lista se ve sin guardar.
+          fuente.checklists().catch(() => []),
         ]);
         const [ev, mods] = await Promise.all([fuente.eventos(p), fuente.modulos(p)]);
         if (!vigente) return;
         setPerfil(p);
         setDocumentos(docs);
         setProgreso(prog);
+        setGamificacion(gotas);
+        setChecklists(listas.map((l) => l.id));
         setEventos(ev);
         setModulos(mods);
         setBienvenidaLista(bienvenida.terminadaEn !== null);
@@ -185,6 +260,7 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     eventos,
     modulos,
     progreso,
+    gamificacion,
     planPrima,
     decision,
     decisionEnCurso,
@@ -194,9 +270,10 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
     ofrecerNumeros: bienvenidaLista && perfil?.salario === null && !numerosDescartados,
     descartarOfertaNumeros() {
       setNumerosDescartados(true);
-      fuente.registrarEvento(NUMEROS_DESCARTADOS, {});
+      registrar({ name: NUMEROS_DESCARTADOS, properties: {} });
     },
-    registrarEvento: (e) => void fuente.registrarEvento(e.name, e.properties),
+    registrarEvento: registrar,
+    retoTerminado: (modulo, { aciertos, de, ronda }) => registrar({ name: 'reto_terminado', properties: { modulo, aciertos, de, ronda } }),
     elegirArchivo: setArchivoPendiente,
     async leerDesprendible() {
       const archivo = archivoPendiente ?? { uri: '', nombre: 'desprendible', mime: 'application/pdf', pista: 'desprendible' as const };
@@ -233,13 +310,52 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       await fuente.terminarBienvenida().catch((e) => console.warn('No se marcó la bienvenida', e));
       setBienvenidaLista(true);
     },
-    terminarLeccion(id) {
+    async terminarLeccion(id, respuestas) {
       setProgreso((p) => ({ ...p, leccionesTerminadas: sinRepetir(p.leccionesTerminadas, id) }));
-      fuente.sumarProgreso({ leccionesTerminadas: [id], medallas: [] }).then(setProgreso, () => {});
+      try {
+        const resultado = await fuente.terminarLeccion(id, respuestas);
+        setProgreso((p) => unirProgreso(p, resultado.progreso));
+        setGamificacion(resultado.estado);
+        return resultado;
+      } catch (e) {
+        // Sin gotas esta vez, pero que la lección no se pierda (por ejemplo, con una API sin la ruta nueva).
+        console.warn('No se sumaron las gotas de la lección', e);
+        await fuente.sumarProgreso({ leccionesTerminadas: [id], medallas: [] }).then((p) => setProgreso((q) => unirProgreso(q, p)), () => {});
+        return null;
+      }
     },
-    ganarMedalla(modulo) {
+    async empezarReto(modulo) {
+      try {
+        return { ok: true, ronda: (await fuente.empezarReto(modulo)).ronda };
+      } catch (e) {
+        console.warn('No se pudo empezar el reto', e);
+        return fallaDeReto(e);
+      }
+    },
+    async aprobarReto(modulo, ronda) {
+      try {
+        const resultado = await fuente.aprobarReto(modulo, ronda);
+        setProgreso((p) => unirProgreso(p, resultado.progreso));
+        setGamificacion(resultado.estado);
+        return { ok: true, resultado };
+      } catch (e) {
+        console.warn('No se pudo mandar la ronda del reto', e);
+        return fallaDeReto(e);
+      }
+    },
+    checklists,
+    async guardarChecklist(id) {
+      try {
+        setChecklists((await fuente.guardarChecklist(id)).map((l) => l.id));
+        return true;
+      } catch (e) {
+        console.warn('No se guardó la lista', e);
+        return false;
+      }
+    },
+    async ganarMedalla(modulo) {
       setProgreso((p) => ({ ...p, medallas: sinRepetir(p.medallas, modulo) }));
-      fuente.sumarProgreso({ leccionesTerminadas: [], medallas: [modulo] }).then(setProgreso, () => {});
+      await fuente.sumarProgreso({ leccionesTerminadas: [], medallas: [modulo] }).then((p) => setProgreso((q) => unirProgreso(q, p)), () => {});
     },
     // shortcut: el plan de la prima vive solo en el teléfono; la API no tiene dónde guardarlo todavía.
     guardarPlanPrima: setPlanPrima,
@@ -263,6 +379,8 @@ export function ProveedorLuca({ children, demo, activo }: { children: ReactNode;
       await fuente.borrarTodo();
       setDocumentos([]);
       setProgreso(PROGRESO_VACIO);
+      setGamificacion(GAMIFICACION_VACIA);
+      setChecklists([]);
       setPlanPrima(null);
       setDecision(null);
       setDecisionEnCurso(null);
@@ -288,7 +406,7 @@ export function etapaDeCrecimiento(terminados: number) {
   return etapas[terminados === 0 ? 0 : terminados <= 3 ? 1 : terminados <= 7 ? 2 : terminados <= 11 ? 3 : 4];
 }
 
-/** Un módulo está terminado cuando ganó la medalla (cumplió su acción) y terminó todas sus lecciones. */
+/** Un módulo está terminado cuando ganó la medalla (cumplió su acción o aprobó su reto) y terminó todas sus lecciones. */
 export function moduloTerminado(m: Modulo, p: Progreso) {
   return p.medallas.includes(m.id) && m.lecciones.every((l) => p.leccionesTerminadas.includes(l.id));
 }
