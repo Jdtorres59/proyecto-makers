@@ -220,6 +220,17 @@ export function hoyEnColombia(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 }
 
+/**
+ * Fecha para las cifras de ejemplo del contenido (personajes ficticios): `fecha` si ya hay salario mínimo cargado
+ * para ese día; si no (enero, antes de cargar el decreto del año), el último día con uno. Así el contenido no se cae
+ * en el cambio de año. Nunca sirve para las cuentas de una persona real: esas dicen que falta la norma.
+ */
+export function fechaConNormas(fecha: string = hoyEnColombia()): string {
+  if (consultarNorma("smmlv", fecha)) return fecha;
+  const fines = NORMAS.filter((n) => n.clave === "smmlv" && n.vigenteHasta !== null && n.vigenteHasta < fecha).map((n) => n.vigenteHasta!);
+  return fines.sort().at(-1) ?? fecha;
+}
+
 /** La norma vigente en una fecha, o undefined si no hay una cargada para esa fecha. */
 export function consultarNorma(clave: string, fecha: string = hoyEnColombia()): Norma | undefined {
   return NORMAS.find(

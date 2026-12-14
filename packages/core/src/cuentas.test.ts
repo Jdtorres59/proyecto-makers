@@ -127,6 +127,12 @@ describe("lo que viene", () => {
     ]);
   });
 
+  test("en enero, sin el salario mínimo del año cargado, da las fechas sin montos en vez de lanzar", () => {
+    const eventos = eventosDePlata({ ...valentina, deudas: [] }, "2027-01-02");
+    expect(eventos.map((e) => e.tipo).sort()).toEqual(["cesantias", "intereses_cesantias", "prima", "sueldo"]);
+    expect(eventos.every((e) => e.monto === null)).toBe(true);
+  });
+
   test("después del 20 de diciembre la próxima prima es la de junio, con el semestre completo", () => {
     const eventos = eventosDePlata({ ...valentina, deudas: [] }, "2026-12-21");
     expect(eventos.find((e) => e.tipo === "prima")).toMatchObject({ fecha: "2027-06-30", monto: 1_800_000 });

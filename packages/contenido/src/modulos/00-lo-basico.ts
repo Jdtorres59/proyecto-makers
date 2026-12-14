@@ -305,7 +305,7 @@ function precios(): Leccion {
       {
         tipo: "simular",
         pregunta:
-          `Un ${formatearCOP(PLATA_QUIETA)} guardado debajo del colchón no cambia, pero los precios sí. Mueve los años y mira cuánto alcanza a comprar.`,
+          `${formatearCOP(PLATA_QUIETA)} guardados debajo del colchón no cambian, pero los precios sí. Mueve los años y mira cuánto alcanzan a comprar.`,
         calculo: "poder_de_compra",
         parametros: { monto: PLATA_QUIETA, inflacionAnual: INFLACION_EJEMPLO },
         variable: { etiqueta: "Años guardado", min: 0, max: AÑOS_SIMULADOR, paso: 1, inicial: AÑOS_QUIETA },
@@ -391,7 +391,7 @@ export function loBasico(hoy: string): Modulo {
     promesa: "Al terminar sabes a dónde se va la plata, por qué crece o cobra con el tiempo y qué le pasa cuando los precios suben.",
     portada: "00-lo-basico",
     medalla: "00-lo-basico",
-    publicado: false,
+    publicado: true,
     lecciones: [flujo(neto), necesidadGusto(), crece(), cobra(), precios(), tusNumeros(neto)],
   };
 }

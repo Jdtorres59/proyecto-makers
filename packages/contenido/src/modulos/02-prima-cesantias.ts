@@ -41,7 +41,7 @@ function tuyo(perfil: PerfilFinanciero | null, hoy: string, tipo: "prima" | "ces
   const evento = proximo(perfil, hoy, tipo);
   if (!evento) return null;
   if (evento.monto === null) {
-    return tieneAuxilioDeTransporte(perfil.salario, hoy)
+    return consultarNorma("smmlv", hoy) && tieneAuxilioDeTransporte(perfil.salario, hoy)
       ? "Con tu sueldo también recibes auxilio de transporte, y ese auxilio entra en la cuenta. Luca todavía no lo calcula, así que mira el valor exacto en tu desprendible."
       : null;
   }

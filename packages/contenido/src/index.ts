@@ -1,4 +1,4 @@
-import { hoyEnColombia } from "@makers/conocimiento";
+import { fechaConNormas, hoyEnColombia } from "@makers/conocimiento";
 import type { Modulo, PerfilFinanciero } from "@makers/core";
 import { loBasico } from "./modulos/00-lo-basico";
 import { desprendible } from "./modulos/01-desprendible";
@@ -21,12 +21,14 @@ export { primaYCesantias, SALARIO_EJEMPLO } from "./modulos/02-prima-cesantias";
 /**
  * El Módulo 0 (Lo básico) y los 12 módulos del núcleo, en orden, con las cifras de la fecha `hoy`. Con perfil, los pasos "idea"
  * llevan en `tuyo` los montos de la persona; sin perfil van con el ejemplo.
- * Lanza si falta una norma vigente en esa fecha, como las cuentas de core.
+ * Los ejemplos ficticios (módulos 0 y 1) usan `fechaConNormas`: en enero, antes de cargar el decreto, salen con las
+ * cifras del año anterior en vez de lanzar. Lo de la persona (módulo 2) usa `hoy` y dice cuando falta una norma.
  */
 export function modulosPara(perfil: PerfilFinanciero | null, hoy: string = hoyEnColombia()): Modulo[] {
+  const ejemplo = fechaConNormas(hoy);
   return [
-    loBasico(hoy),
-    desprendible(hoy),
+    loBasico(ejemplo),
+    desprendible(ejemplo),
     primaYCesantias(perfil, hoy),
     planDelMes,
     colchon,

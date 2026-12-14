@@ -2,7 +2,16 @@
 
 Documento de relevo. Quien termina una tarea lo actualiza para que la siguiente persona o agente sepa dónde va el trabajo.
 
-Última actualización: 13 de diciembre de 2026 (web y API publicadas desde `d0ae8bd`, con el Módulo 1).
+Última actualización: 13 de diciembre de 2026 (Módulo 0 publicado y arreglo de enero).
+
+## Módulo 0 publicado y arreglo de enero (13 de diciembre de 2026, PR #31)
+
+- **Módulo 0 "Lo básico" con `publicado: true`.** Revisado en el simulador: las 6 lecciones, clasificar con movimiento reducido (las tarjetas avanzan y las cajas suman), estimar y simular en la lección 5. La frase del colchón de la lección 5 ahora dice $1.000.000, la misma cifra del simulador.
+- **Arreglo de enero** (ver `decisiones.md`, 13 de diciembre): sin el salario mínimo 2027 cargado la app ya no se cae el 1 de enero. Las cifras de ejemplo usan 2026 y los montos de la persona salen vacíos hasta cargar el decreto.
+- **Qué falta en enero**: cargar salario mínimo, auxilio y UVT 2027 en `packages/conocimiento` con verificación de una persona (regla 4). El CI se pone en rojo el 1 de enero hasta que se carguen, a propósito.
+- **Qué falta del Módulo 0**: probar el tono con 3 a 5 personas del perfil y revisar que "no lo vendemos ni lo compartimos con bancos" coincida con la política de datos.
+
+Verificado: `pnpm typecheck` limpio, `pnpm test` 191 de 191 y `pnpm eval` 7 de 7.
 
 ## Módulo 1: validación y publicación (12 de diciembre de 2026, issue #13)
 
